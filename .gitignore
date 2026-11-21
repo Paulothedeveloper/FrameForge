@@ -12,6 +12,7 @@ $RECYCLE.BIN/
 # Logs
 *.log
 .logs/
+journal/
 
 # Temporary files
 *.tmp

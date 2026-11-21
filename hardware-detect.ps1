@@ -1,7 +1,9 @@
-﻿# Deteccao de hardware e apps instalados, somente leitura, sem exigir admin.
-# Projetado para rodar em qualquer PC: cada bloco tem fallback proprio, uma
-# falha isolada (ex: sem GPU dedicada, sem apps de video) nunca derruba o
-# restante da deteccao. Saida: um unico objeto JSON em stdout.
+﻿# Deteccao de hardware, apps instalados e perfil de uso da maquina. Somente
+# leitura, sem exigir admin. Projetado para rodar em qualquer PC: cada bloco
+# tem fallback proprio, uma falha isolada (ex: sem GPU dedicada, sem apps de
+# video) nunca derruba o restante da deteccao. Nos campos do perfil, falha de
+# leitura = $null (desconhecido), e as regras em lib\rules.ps1 tratam
+# desconhecido pelo lado seguro. Saida: um unico objeto JSON em stdout.
 
 $result = [ordered]@{
     diskType  = "unknown"
@@ -10,6 +12,18 @@ $result = [ordered]@{
     gpu       = [ordered]@{ vendor = "unknown"; name = "Desconhecido" }
     apps      = [ordered]@{ capcut = $false; obs = $false; davinci = $false; premiere = $false }
     isAdmin   = $false
+    isLaptop  = $null
+    onBattery = $null
+    memoryPressure   = [ordered]@{ resourceExhaustionEvents = $null; ramGB = $null; commitGB = $null; commitLimitGB = $null; pagefileSystemManaged = $null }
+    instability      = [ordered]@{ kernelPower41 = $null; whea = $null }
+    usesSearch       = $null
+    transparencyOn   = $null
+    hibernateEnabled = $null
+    hagsMode         = $null
+    topApps          = $null
+    vendorPowerTool  = $null
+    skips   = @()
+    notices = @()
 }
 
 # --- Disco (SSD vs HDD, mesma logica usada no optimizer.ps1) ---
@@ -20,10 +34,19 @@ try {
     elseif ($media -eq 'HDD') { $result.diskType = 'HDD' }
 } catch {}
 
-# --- RAM ---
+# --- RAM + pagefile gerenciado pelo sistema ---
 try {
-    $ramBytes = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).TotalPhysicalMemory
-    $result.ramGB = [math]::Round($ramBytes / 1GB)
+    $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
+    $result.ramGB = [math]::Round($cs.TotalPhysicalMemory / 1GB)
+    $result.memoryPressure.ramGB = [math]::Round($cs.TotalPhysicalMemory / 1GB, 1)
+    $result.memoryPressure.pagefileSystemManaged = [bool]$cs.AutomaticManagedPagefile
+} catch {}
+
+# --- Commit atual/limite (Win32_OperatingSystem informa em KB) ---
+try {
+    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+    $result.memoryPressure.commitLimitGB = [math]::Round($os.TotalVirtualMemorySize / 1MB, 1)
+    $result.memoryPressure.commitGB = [math]::Round(($os.TotalVirtualMemorySize - $os.FreeVirtualMemory) / 1MB, 1)
 } catch {}
 
 # --- CPU ---
@@ -46,25 +69,33 @@ try {
 } catch {}
 
 # --- Apps instalados: combina registro de desinstalacao (32/64 bit) + AppX (Store) + pastas comuns ---
+# A lista de nomes e lida uma vez so e reaproveitada por todas as buscas
+# (editores, streamers e utilitarios de fabricante).
+$script:installedNames = $null
+function Get-InstalledNames {
+    if ($null -ne $script:installedNames) { return $script:installedNames }
+    $names = @()
+    try {
+        $names += @(Get-ItemProperty -Path @(
+            'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+            'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+            'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
+        ) -ErrorAction SilentlyContinue | ForEach-Object { $_.DisplayName } | Where-Object { $_ })
+    } catch {}
+    try {
+        $names += @(Get-AppxPackage -ErrorAction SilentlyContinue | ForEach-Object { $_.Name; $_.PackageFullName } | Where-Object { $_ })
+    } catch {}
+    $script:installedNames = $names
+    return $names
+}
+
 function Test-AppInstalled {
     param([string[]]$NamePatterns, [string[]]$CommonPaths)
 
+    $names = Get-InstalledNames
     foreach ($pattern in $NamePatterns) {
-        try {
-            $hit = Get-ItemProperty -Path @(
-                'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
-                'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
-                'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
-            ) -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match $pattern } | Select-Object -First 1
-            if ($hit) { return $true }
-        } catch {}
+        if ($names | Where-Object { $_ -match $pattern } | Select-Object -First 1) { return $true }
     }
-    try {
-        foreach ($pattern in $NamePatterns) {
-            $appx = Get-AppxPackage -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $pattern -or $_.PackageFullName -match $pattern } | Select-Object -First 1
-            if ($appx) { return $true }
-        }
-    } catch {}
     foreach ($p in $CommonPaths) {
         if (Test-Path $p -ErrorAction SilentlyContinue) { return $true }
     }
@@ -94,4 +125,112 @@ try {
     $result.isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 } catch {}
 
-$result | ConvertTo-Json -Compress
+# --- Notebook / bateria: bateria presente OU chassis portatil ---
+$batteries = $null
+try { $batteries = @(Get-CimInstance Win32_Battery -ErrorAction Stop) } catch {}
+$portableChassis = $null
+try {
+    $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction Stop).ChassisTypes)
+    $portableChassis = [bool]($chassis | Where-Object { @(8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32) -contains $_ })
+} catch {}
+if ($null -ne $batteries -or $null -ne $portableChassis) {
+    $result.isLaptop = (($null -ne $batteries -and $batteries.Count -gt 0) -or ($portableChassis -eq $true))
+}
+if ($null -ne $batteries) {
+    # BatteryStatus 1 = descarregando (fora da tomada)
+    $result.onBattery = [bool]($batteries | Where-Object { $_.BatteryStatus -eq 1 })
+}
+
+# --- Log de eventos (ultimos 30 dias): pressao de memoria e instabilidade ---
+# Zero eventos faz o Get-WinEvent lancar "nenhum evento encontrado": isso e 0,
+# nao falha. Qualquer outro erro = $null (desconhecido).
+function Get-EventCount {
+    param([hashtable]$Filter)
+    try {
+        return @(Get-WinEvent -FilterHashtable $Filter -MaxEvents 1000 -ErrorAction Stop).Count
+    } catch {
+        if ($_.FullyQualifiedErrorId -match 'NoMatchingEventsFound') { return 0 }
+        return $null
+    }
+}
+$since = (Get-Date).AddDays(-30)
+$result.memoryPressure.resourceExhaustionEvents = Get-EventCount @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Resource-Exhaustion-Detector'; Id = 2004; StartTime = $since }
+$result.instability.kernelPower41 = Get-EventCount @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 41; StartTime = $since }
+$result.instability.whea = Get-EventCount @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WHEA-Logger'; StartTime = $since }
+
+# --- Busca do Windows em uso ---
+# ponytail: heuristica. "Em uso" = servico WSearch rodando E indice com pelo
+# menos um item (consulta SELECT somente leitura). Servico rodando sem
+# conseguir consultar = assume em uso. Nao mede se o usuario pesquisa de fato.
+try {
+    $ws = Get-Service -Name WSearch -ErrorAction Stop
+    if ($ws.Status -ne 'Running') {
+        $result.usesSearch = $false
+    } else {
+        $result.usesSearch = $true
+        try {
+            $conn = New-Object System.Data.OleDb.OleDbConnection "Provider=Search.CollatorDSO;Extended Properties='Application=Windows';"
+            $conn.Open()
+            try {
+                $cmd = $conn.CreateCommand()
+                $cmd.CommandTimeout = 5
+                $cmd.CommandText = 'SELECT TOP 1 System.ItemUrl FROM SystemIndex'
+                $result.usesSearch = ($null -ne $cmd.ExecuteScalar())
+            } finally { $conn.Close() }
+        } catch {}
+    }
+} catch {}
+
+# --- Aparencia, hibernacao e HAGS (leituras de registro) ---
+function Get-RegValueOrNull {
+    param([string]$Path, [string]$Name)
+    try { return (Get-ItemProperty -LiteralPath $Path -Name $Name -ErrorAction Stop).$Name } catch { return $null }
+}
+$v = Get-RegValueOrNull 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency'
+if ($null -ne $v) { $result.transparencyOn = ($v -eq 1) }
+$v = Get-RegValueOrNull 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' 'HibernateEnabled'
+if ($null -ne $v) { $result.hibernateEnabled = ($v -eq 1) }
+# HwSchMode: 2 = ligado, 1 = desligado, ausente ($null) = padrao do driver
+$result.hagsMode = Get-RegValueOrNull 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode'
+
+# --- Processos que mais usam CPU (tempo acumulado) e memoria agora ---
+try {
+    $groups = Get-Process -ErrorAction Stop | Where-Object { $_.ProcessName -ne 'Idle' } | Group-Object ProcessName | ForEach-Object {
+        [pscustomobject]@{
+            name       = $_.Name
+            cpuSeconds = [math]::Round([double](($_.Group | Measure-Object CPU -Sum).Sum), 0)
+            memoryMB   = [math]::Round([double](($_.Group | Measure-Object WorkingSet64 -Sum).Sum) / 1MB, 0)
+        }
+    }
+    $result.topApps = [ordered]@{
+        byCpu    = @($groups | Sort-Object cpuSeconds -Descending | Select-Object -First 5)
+        byMemory = @($groups | Sort-Object memoryMB -Descending | Select-Object -First 5)
+    }
+} catch {}
+
+# --- Utilitario do fabricante que gerencia energia/ventoinha ---
+try {
+    $tools = @()
+    $vendorApps = [ordered]@{
+        'PredatorSense'  = 'PredatorSense'
+        'NitroSense'     = 'NitroSense'
+        'Armoury Crate'  = 'Armoury\s?Crate'
+        'Lenovo Vantage' = 'Lenovo\s?Vantage|LenovoCompanion'
+        'MSI Center'     = 'MSI\s?Center'
+    }
+    foreach ($k in $vendorApps.Keys) {
+        if (Test-AppInstalled -NamePatterns @($vendorApps[$k]) -CommonPaths @()) { $tools += $k }
+    }
+    if (Get-Service -Name ipfsvc, dptftcs -ErrorAction SilentlyContinue) { $tools += 'Intel Dynamic Tuning (DTT)' }
+    $result.vendorPowerTool = $tools
+} catch {}
+
+# --- Regras: o que sera pulado nesta maquina e por que (mesma funcao que o optimizer usa) ---
+try {
+    . (Join-Path $PSScriptRoot 'lib\rules.ps1')
+    $rules = Get-MachineRules $result
+    $result.skips = @($rules.skips)
+    $result.notices = @($rules.notices)
+} catch {}
+
+$result | ConvertTo-Json -Compress -Depth 6

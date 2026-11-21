@@ -11,7 +11,7 @@
 
 Forge maximum performance for **CapCut**, **OBS Studio**, **DaVinci Resolve**, **Premiere Pro** and video editing
 
-**18 real optimization modules** · **Auto hardware detection** · **Smart presets** · **Real-time progress**
+**18 optimization modules** · **Reads the machine first** · **Per-item change journal and undo** · **Real-time progress**
 
 </div>
 
@@ -46,34 +46,46 @@ Forge maximum performance for **CapCut**, **OBS Studio**, **DaVinci Resolve**, *
 
 ## O que é
 
-FrameForge é um otimizador de Windows com interface web local, focado em quem edita vídeo ou transmite ao vivo (CapCut, DaVinci Resolve, Premiere Pro, OBS Studio). Ele lê o hardware real da sua máquina, sugere um ponto de partida e aplica 18 otimizações reais — cada uma reversível por ponto de restauração.
+FrameForge é um otimizador de Windows com interface web local, focado em quem edita vídeo ou transmite ao vivo (CapCut, DaVinci Resolve, Premiere Pro, OBS Studio). Ele não aplica a mesma receita em todo PC: lê a máquina antes, pula o que é arriscado para ela, registra cada mudança num diário e desfaz item a item.
 
 ## Destaques
 
-- **Detecção real de hardware** — SSD/HDD, RAM, CPU, GPU (NVIDIA/AMD/Intel) e quais editores/streaming apps você já tem instalados, lido direto do seu PC (nada sai da máquina)
-- **Presets inteligentes** — "Máximo Desempenho", "Edição de Vídeo", "Streaming ao Vivo" e "Privacidade e Essencial", com o melhor já pré-selecionado conforme o que foi detectado
-- **18 módulos reais**, cada um testado individualmente de ponta a ponta (não é teoria — veja a seção de módulos)
-- **Interface web moderna** com progresso em tempo real via Server-Sent Events
-- **Seguro e reversível** — ponto de restauração automático antes de qualquer mudança
-- **Validado contra segurança real**: sem CORS aberto, sem injeção de comando, origem restrita a localhost
+- **Lê a máquina antes de mexer** — além de SSD/HDD, RAM, CPU, GPU e editores instalados: notebook ou desktop, na bateria ou não, reinícios inesperados e erros de hardware (WHEA) nos últimos 30 dias, esgotamento de memória virtual, busca do Windows em uso, transparência, hibernação, HAGS e utilitário do fabricante (PredatorSense/NitroSense, Armoury Crate, Lenovo Vantage, MSI Center, Intel DTT). Tudo lido localmente, sem admin; nada sai da máquina
+- **Pula o que é arriscado e diz por quê** — a lista do que será pulado aparece na tela antes de aplicar e de novo no resultado
+- **Diário de mudanças + desfazer por item** — valor anterior de cada chave de registro, serviço e ajuste de energia gravado em `%LOCALAPPDATA%\FrameForge\journal\`
+- **Presets** — "Máximo Desempenho", "Edição de Vídeo", "Streaming ao Vivo" e "Privacidade e Essencial"
+- **Interface web** com progresso em tempo real via Server-Sent Events
+- **Servidor restrito a localhost**, com lista fechada de opções: nenhuma entrada do cliente vira comando
 
 ---
 
 ## O que é otimizado (18 módulos)
 
-| Categoria | Módulos |
-|---|---|
-| **Sistema** | Plano de energia máximo, desabilitar hibernação, 30+ tweaks de registro, otimizar boot |
-| **Disco** | Limpeza profunda (WinSxS, cache do Update, lixeira), TRIM automático em SSD / desfragmentação em HDD |
-| **Serviços** | Desabilita 12 serviços pesados (telemetria, Xbox, busca, etc.), mantém áudio/vídeo/rede/USB |
-| **Privacidade** | Reduz telemetria e rastreamento, Windows Update em modo manual |
-| **Memória** | PageFile calculado automaticamente com base na sua RAM |
-| **GPU** | Hardware Scheduling, tweaks específicos por fabricante (NVIDIA/AMD) |
-| **Rede** | Zero throttling, TCP otimizado para streaming |
-| **Apps** | Exclusões no Defender e prioridade automática para CapCut/OBS |
-| **Inicialização** | Remove apps pesados conhecidos do boot |
+| Módulo | O que faz | Regra por máquina | Desfazer |
+|---|---|---|---|
+| **Plano de energia** | Seleciona o plano "Alto desempenho"; na tomada (AC): tela, disco e suspensão sem tempo limite, estado máximo do processador em 100% | **Bloqueado** se houve reinício inesperado (Kernel-Power 41) ou evento WHEA em 30 dias. Com utilitário do fabricante presente, só seleciona o plano. Nunca altera os valores de bateria (DC) | Automático |
+| **Hibernação** | Desliga a hibernação | Só em desktop; em notebook é pulado | Automático |
+| **Registro** | 6 ajustes de responsividade (prioridade de primeiro plano, perfil multimídia, atraso de menu e de inicialização) + efeitos visuais em "melhor desempenho" | Efeitos visuais são pulados se a transparência estiver ligada; quando aplicados, é avisado | Automático |
+| **Serviços** | Desabilita 10 serviços (telemetria, Xbox, mapas, fax, demo, registro remoto, carteira) + SysMain em SSD | Busca do Windows (WSearch) só é desabilitada se não estiver em uso. O serviço de relatório de erros do Windows nunca é desabilitado | Automático |
+| **Telemetria** | Políticas de telemetria/anúncios e 7 tarefas agendadas de coleta | — | Automático |
+| **Windows Update manual** | Serviço em início manual | — | Automático |
+| **Inicialização** | Remove do boot apps pesados conhecidos (Teams, Spotify, Discord, Skype, OneDrive, Steam...) | — | Automático (recria a entrada) |
+| **Vídeo / Background / GPU** | Prioridade de GPU no perfil multimídia, apps em segundo plano, ajuste por fabricante (NVIDIA/AMD) | — | Automático |
+| **Prioridade CapCut/OBS** | Tarefa agendada que põe CapCut/OBS em prioridade alta a cada 5 min | **Bloqueado** em máquina instável | Automático (remove a tarefa) |
+| **Memória virtual** | Garante PageFile **gerenciado pelo sistema**. Nunca fixa tamanho | Não faz nada se já estiver assim | Manual (o diário guarda os tamanhos anteriores) |
+| **Rede** | `netsh` TCP (CTCP, ECN, RSS) + `TcpAckFrequency` | — | Registro: automático. `netsh`: manual |
+| **Boot** | `bcdedit` timeout 3s, sem animação | — | Manual |
+| **Defender** | Exclusões para CapCut e OBS | — | Manual |
+| **Armazenamento** | TRIM em SSD (e `DisableLastAccess`) / desfragmentação em HDD | — | Sem volta (nada a desfazer no TRIM) |
+| **Temporários** e **Limpeza de disco** | Apaga temporários, lixeira, cache do Update, logs CBS, limpeza de componentes (DISM) | — | **Sem volta** |
 
-> Todos os 18 módulos foram testados individualmente em hardware real, um por vez, com monitoramento de estabilidade entre cada teste. Dois módulos (limpeza de disco via DISM e exclusões do Defender) são conhecidos por levar mais tempo — a interface avisa quando isso acontece, para não parecer travado.
+**Opção extra, desmarcada por padrão:** *Agendamento de GPU por hardware (HAGS)*. Não entra em nenhum preset nem em "Selecionar Tudo", porque muda como a VRAM é gerenciada e pode piorar em alguns editores. Desfazer automático.
+
+O que **não** é mais feito em nenhum PC: travar a CPU fora do estado ocioso, manter todos os núcleos sempre acordados (só geravam calor constante), fixar o tamanho do PageFile e desabilitar o relatório de erros do Windows.
+
+Quando uma leitura da máquina falha, o item que depende dela é pulado (lado seguro), não aplicado.
+
+> Dois módulos (limpeza de disco via DISM e exclusões do Defender) são conhecidos por levar mais tempo — a interface avisa quando isso acontece, para não parecer travado.
 
 ---
 
@@ -118,39 +130,71 @@ Para aplicar otimizações reais, rode `node server.js` numa janela de terminal 
 
 ## Como usar
 
-1. Abra `http://localhost:3000` — o hardware é detectado automaticamente em segundos
-2. Veja o preset recomendado (ou escolha outro manualmente)
-3. Ajuste quais otimizações aplicar individualmente, se quiser
-4. Clique em **Otimizar Agora** e acompanhe o progresso em tempo real
+1. Abra `http://localhost:3000` — o hardware e o perfil da máquina são lidos em alguns segundos
+2. Confira, no cartão de hardware, os **itens que serão pulados nesta máquina** e o motivo
+3. Veja o preset recomendado (ou escolha outro manualmente) e ajuste as opções
+4. Clique em **Otimizar Agora** e acompanhe o progresso em tempo real; o resultado lista o que foi pulado, o que não tem desfazer automático e o nome do diário
 5. Ao final, você decide se quer reiniciar o PC (nunca acontece sozinho)
 
 ---
 
 ## Segurança
 
-- **Ponto de restauração automático** antes de cada execução (com timeout de segurança — nunca trava a otimização indefinidamente)
-- **Servidor restrito a localhost**: nenhuma origem externa consegue acionar uma otimização pelo seu navegador
-- **Lista fechada de opções válidas** no backend — nenhuma entrada do cliente chega a ser executada como comando
-- **Windows Defender permanece ativo** (apenas exclusões de pasta para CapCut/OBS são adicionadas)
-- **Nada é desinstalado, nenhum driver é removido, nenhum arquivo pessoal é tocado**
+- **Diário por item**: cada mudança é gravada (valor anterior e novo) antes de ser aplicada; o que não dá para ler antes não é alterado (ajustes de energia)
+- **Ponto de restauração** antes de cada execução, como rede extra — é tentado com timeout de 20s e a otimização segue mesmo se ele não ficar pronto, então não conte só com ele
+- **Servidor restrito a localhost**: nenhuma origem externa consegue acionar uma otimização ou um desfazer pelo seu navegador
+- **Lista fechada de opções válidas** no backend — nenhuma entrada do cliente chega a ser executada como comando; a rota de desfazer não recebe parâmetro nenhum
+- **Windows Defender permanece ativo** (apenas exclusões para CapCut/OBS são adicionadas)
+- **Nenhum programa é desinstalado e nenhum driver é removido.** Os módulos de limpeza apagam arquivos temporários, a lixeira e caches do Windows — isso não tem volta
 
 ---
 
 ## Como reverter
 
+### 1. Desfazer pelo diário (item a item)
+
+Na interface, clique em **Desfazer última otimização**. Ou, num PowerShell como Administrador, na pasta do FrameForge:
+
+```powershell
+.\optimizer.ps1 -Undo                          # desfaz o diário mais recente
+.\optimizer.ps1 -Undo -Module registry         # só um módulo
+.\optimizer.ps1 -Undo -Journal "$env:LOCALAPPDATA\FrameForge\journal\<arquivo>.json"
+```
+
+O desfazer percorre o diário em ordem inversa e restaura: o valor e o tipo anteriores de cada chave de registro (ou remove o valor, se ele não existia), o tipo de inicialização anterior de cada serviço (e o inicia de novo se estava rodando), o plano de energia e os índices AC anteriores, a hibernação, as tarefas agendadas e os itens de inicialização removidos. Rodar duas vezes não muda nada na segunda.
+
+O que o desfazer **não** faz, e lista à parte com a instrução manual:
+
+- arquivos apagados pelas limpezas (temporários, lixeira, cache do Update, DISM) — não voltam;
+- `netsh`, `bcdedit`, exclusões do Defender, `DisableLastAccess` e o PageFile — o diário guarda o comando ou o caminho para voltar à mão.
+
+O botão desfaz apenas a **última** execução que alterou algo; para as anteriores use `-Journal`. Otimizações feitas com versões antigas do FrameForge, sem diário, só podem ser revertidas pelo ponto de restauração.
+
+### 2. Ponto de restauração (rede extra)
+
 1. Pressione `Win + R`, digite `rstrui.exe`
-2. Escolha o ponto de restauração criado pelo FrameForge
+2. Escolha o ponto "FrameForge - Antes"
 3. Restaure o sistema
+
+### Testar o mecanismo de desfazer
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\journal.test.ps1
+```
+
+Roda sem admin e só toca uma chave de teste em `HKCU:\Software\FrameForgeTest`, apagada no fim.
 
 ---
 
 ## FAQ
 
-**É seguro usar?** Sim — cria um ponto de restauração antes de qualquer mudança, e todo o código está neste repositório para auditar.
+**É seguro usar?** Ele altera configurações do sistema; o que reduz o risco é ler a máquina antes, pular o que não serve para ela, registrar cada mudança e permitir desfazer. Todo o código está neste repositório para auditar.
 
 **Preciso ter CapCut/OBS/DaVinci instalados?** Não. O FrameForge detecta o que você tem e recomenda um preset, mas você pode rodar qualquer módulo mesmo sem esses apps instalados.
 
-**Funciona em notebooks?** Sim. O plano de energia é ajustado adequadamente.
+**Funciona em notebooks?** Sim, com menos mudanças: a hibernação é mantida, só os valores de energia na tomada são alterados, e com utilitário do fabricante instalado apenas o plano é selecionado.
+
+**Minha máquina está reiniciando sozinha. Posso usar?** Os módulos de energia e de prioridade de CPU ficam bloqueados enquanto houver reinícios inesperados ou eventos WHEA nos últimos 30 dias. Resolva a instabilidade primeiro.
 
 **Posso rodar de novo depois?** Sim, quantas vezes quiser.
 
