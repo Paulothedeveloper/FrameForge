@@ -1,10 +1,17 @@
 ﻿#Requires -RunAsAdministrator
 param(
     [string]$Options,
-    [string]$LogFile = "$env:TEMP\frameforge-progress.log"
+    [string]$LogFile = "$env:TEMP\frameforge-progress.log",
+    [switch]$Undo,
+    [string]$Journal,
+    [string]$Module
 )
 
 $selectedOptions = $Options -split ','
+
+# Diario de mudancas (Set-*Tracked, Undo-Journal) e regras por perfil da maquina.
+. (Join-Path $PSScriptRoot 'lib\journal.ps1')
+. (Join-Path $PSScriptRoot 'lib\rules.ps1')
 
 # Write-Host, quando capturado via pipe redirecionado por um processo externo,
 # tem encoding imprevisivel neste PowerShell 5.1 (confirmado: corrompe acentos
@@ -25,8 +32,54 @@ function Send-Status {
     [System.IO.File]::AppendAllText($LogFile, "[STATUS:$Message]`n", $utf8NoBom)
 }
 
+# --- Modo desfazer: optimizer.ps1 -Undo [-Journal <arquivo>] [-Module <nome>] ---
+# Restaura, em ordem inversa, o que o diario registrou. Sem -Journal usa o
+# diario mais recente. Nao cria ponto de restauracao nem aplica nada novo.
+if ($Undo) {
+    try {
+        if (-not $Journal) { $Journal = Get-LatestJournal }
+        if (-not $Journal -or -not (Test-Path -LiteralPath $Journal)) {
+            Send-Status "Nenhum diario de mudancas encontrado: nada a desfazer."
+            Send-Progress 100
+            exit 0
+        }
+        Send-Status "Desfazendo o diario $(Split-Path $Journal -Leaf)..."
+        $undoResult = Undo-Journal -Path $Journal -Module $Module
+        foreach ($m in $undoResult.messages) { Send-Status $m }
+        Send-Status "Desfazer concluido: $($undoResult.restored) item(ns) restaurado(s), $($undoResult.failed) falha(s), $($undoResult.manual) sem desfazer automatico."
+        Send-Progress 100
+        exit 0
+    } catch {
+        [System.IO.File]::AppendAllText($LogFile, "[ERROR:$($_.Exception.Message)]`n", $utf8NoBom)
+        exit 1
+    }
+}
+
+# --- Perfil da maquina: ler antes de mexer ---
+# O detector e somente leitura. Se falhar, $machine fica nulo e todas as regras
+# caem no lado seguro (pulam o item).
+$machine = $null
+try {
+    $machine = & (Join-Path $PSScriptRoot 'hardware-detect.ps1') | ConvertFrom-Json
+} catch {}
+$rules = Get-MachineRules $machine
+$script:skipCount = 0
+
+# Devolve $true (e avisa o motivo) quando a regra da maquina manda pular.
+function Test-Skip {
+    param([string]$Mod, [string]$Item = '*')
+    $hit = $rules.skips | Where-Object { $_.module -eq $Mod -and $_.item -eq $Item } | Select-Object -First 1
+    if ($hit) {
+        Send-Status "Pulado: $($hit.label) - $($hit.reason)"
+        $script:skipCount++
+        return $true
+    }
+    return $false
+}
+
 try {
     Send-Status "Criando ponto de restauração..."
+    # Rede extra, nao o unico desfazer: o diario abaixo desfaz item a item.
     # Checkpoint-Computer pode travar indefinidamente (VSS lento/ocupado em alguns
     # discos). Roda em Job com timeout: se nao terminar em 20s, segue a otimizacao
     # mesmo assim em vez de travar o processo inteiro por causa do restore point.
@@ -41,44 +94,76 @@ try {
     }
     Remove-Job $restoreJob -Force -ErrorAction SilentlyContinue
 
+    if (-not $machine) {
+        Send-Status "Aviso: nao foi possivel ler o perfil da maquina; itens que dependem dele serao pulados."
+    }
+    foreach ($n in $rules.notices) { Send-Status "Aviso: $n" }
+
     $total = $selectedOptions.Count
     $current = 0
 
     foreach ($option in $selectedOptions) {
         $current++
         $percent = [int](($current / $total) * 100)
+        Set-JournalModule $option
 
         switch ($option) {
             'power' {
                 Send-Status "[$current/$total] Configurando Plano de Energia..."
-                powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>&1 | Out-Null
-                powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c
-                powercfg -change -monitor-timeout-ac 0
-                powercfg -change -disk-timeout-ac 0
-                powercfg -change -standby-timeout-ac 0
-                powercfg /setacvalueindex scheme_current sub_processor PROCTHROTTLEMAX 100
-                powercfg /setacvalueindex scheme_current sub_processor CPMINCORES 100 2>&1 | Out-Null
-                powercfg /setacvalueindex scheme_current sub_processor IDLEDISABLE 1 2>&1 | Out-Null
-                powercfg /setactive scheme_current
+                if (-not (Test-Skip 'power')) {
+                    # Alto desempenho (plano padrao do Windows). Nada de travar a
+                    # CPU fora do estado ocioso nem de manter todos os nucleos
+                    # acordados: so gera calor constante, sem ganho em edicao.
+                    if (-not (Set-PowerSchemeTracked '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c')) {
+                        Send-Status "Pulado: plano Alto desempenho - indisponivel nesta maquina, plano atual mantido."
+                    }
+                    if (-not (Test-Skip 'power' 'settings')) {
+                        # So indices AC (na tomada): na bateria o notebook continua
+                        # apagando a tela e suspendendo normalmente.
+                        $scheme = Get-ActivePowerScheme
+                        $acSettings = @(
+                            @('SUB_VIDEO', 'VIDEOIDLE', 0),
+                            @('SUB_DISK', 'DISKIDLE', 0),
+                            @('SUB_SLEEP', 'STANDBYIDLE', 0),
+                            @('SUB_PROCESSOR', 'PROCTHROTTLEMAX', 100)
+                        )
+                        foreach ($s in $acSettings) {
+                            if (-not (Set-PowerTracked -Scheme $scheme -SubGroup $s[0] -Setting $s[1] -Ac $s[2])) {
+                                Send-Status "Pulado: ajuste de energia $($s[1]) - valor anterior ilegivel ou recusado, nao alterado."
+                            }
+                        }
+                        if ($scheme) { powercfg /setactive $scheme 2>&1 | Out-Null }
+                    }
+                }
             }
 
             'hibernation' {
                 Send-Status "[$current/$total] Desabilitando Hibernação..."
-                powercfg /hibernate off
+                if (-not (Test-Skip 'hibernation')) {
+                    Set-HibernateTracked $false
+                }
             }
 
             'registry' {
                 Send-Status "[$current/$total] Aplicando Otimizações de Registro..."
-                Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects" -Name "VisualFXSetting" -Value 2 -Force -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl" -Name "Win32PrioritySeparation" -Value 38 -Force -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\WSearch" -Name "Start" -Value 4 -Force -ErrorAction SilentlyContinue
-                New-Item -Path "HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" -Force -ErrorAction SilentlyContinue | Out-Null
-                Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" -Name "HwSchMode" -Value 2 -Force -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" -Name "SystemResponsiveness" -Value 0 -Force -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" -Name "NetworkThrottlingIndex" -Value 0xffffffff -Force -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name "MenuShowDelay" -Value "0" -Force -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name "AutoEndTasks" -Value "1" -Force -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Serialize" -Name "StartupDelayInMSec" -Value 0 -Force -ErrorAction SilentlyContinue
+                if (-not (Test-Skip 'registry' 'VisualFXSetting')) {
+                    Send-Status "Aviso: efeitos visuais ajustados para melhor desempenho (VisualFXSetting=2); o desfazer restaura o valor anterior."
+                    Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects" -Name "VisualFXSetting" -Value 2
+                }
+                Set-RegTracked -Path "HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl" -Name "Win32PrioritySeparation" -Value 38
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" -Name "SystemResponsiveness" -Value 0
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" -Name "NetworkThrottlingIndex" -Value 0xffffffff -Type DWord
+                Set-RegTracked -Path "HKCU:\Control Panel\Desktop" -Name "MenuShowDelay" -Value "0"
+                Set-RegTracked -Path "HKCU:\Control Panel\Desktop" -Name "AutoEndTasks" -Value "1"
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Serialize" -Name "StartupDelayInMSec" -Value 0
+            }
+
+            'hags' {
+                # Opcao explicita, desmarcada por padrao na interface: nunca entra
+                # em preset nem em "Selecionar Tudo".
+                Send-Status "[$current/$total] Agendamento de GPU por hardware (HAGS)..."
+                Send-Status "Aviso: HAGS ligado a pedido; muda como a VRAM e gerenciada e so vale apos reiniciar. Se o editor piorar, use o desfazer."
+                Set-RegTracked -Path "HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" -Name "HwSchMode" -Value 2 -Type DWord
             }
 
             'services' {
@@ -92,24 +177,23 @@ try {
                     }
                 } catch {}
 
-                $services = @('DiagTrack','dmwappushservice','WSearch','XblAuthManager','XblGameSave','XboxNetApiSvc','MapsBroker','Fax','WerSvc','RetailDemo','RemoteRegistry','WalletService')
+                # O servico de relatorio de erros do Windows nunca entra nesta
+                # lista: sem ele some o diagnostico de travamentos.
+                $services = @('DiagTrack','dmwappushservice','XblAuthManager','XblGameSave','XboxNetApiSvc','MapsBroker','Fax','RetailDemo','RemoteRegistry','WalletService')
+                if (-not (Test-Skip 'services' 'WSearch')) { $services += 'WSearch' }
                 if ($isSSD) { $services += 'SysMain' }
                 foreach ($svc in $services) {
-                    Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue
-                    Set-Service -Name $svc -StartupType Disabled -ErrorAction SilentlyContinue
+                    Set-ServiceTracked -Name $svc -StartupType Disabled -Stop
                 }
             }
 
             'telemetry' {
                 Send-Status "[$current/$total] Reduzindo Telemetria e Rastreamento..."
-                New-Item -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection" -Force -ErrorAction SilentlyContinue | Out-Null
-                Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection" -Name "AllowTelemetry" -Value 0 -Force -ErrorAction SilentlyContinue
-                New-Item -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo" -Force -ErrorAction SilentlyContinue | Out-Null
-                Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo" -Name "Enabled" -Value 0 -Force -ErrorAction SilentlyContinue
-                New-Item -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy" -Force -ErrorAction SilentlyContinue | Out-Null
-                Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy" -Name "TailoredExperiencesWithDiagnosticDataEnabled" -Value 0 -Force -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search" -Name "BingSearchEnabled" -Value 0 -Force -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search" -Name "CortanaConsent" -Value 0 -Force -ErrorAction SilentlyContinue
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection" -Name "AllowTelemetry" -Value 0 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo" -Name "Enabled" -Value 0 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy" -Name "TailoredExperiencesWithDiagnosticDataEnabled" -Value 0 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search" -Name "BingSearchEnabled" -Value 0
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search" -Name "CortanaConsent" -Value 0
 
                 $tasks = @(
                     "\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser",
@@ -123,28 +207,31 @@ try {
                 foreach ($t in $tasks) {
                     $name = Split-Path $t -Leaf
                     $path = Split-Path $t -Parent
-                    Disable-ScheduledTask -TaskName $name -TaskPath "$path\" -ErrorAction SilentlyContinue | Out-Null
+                    Disable-TaskTracked -TaskPath "$path\" -TaskName $name
                 }
             }
 
             'network' {
                 Send-Status "[$current/$total] Otimizando Rede..."
+                Add-JournalNote -Target 'netsh int tcp set global' -Manual 'Para voltar ao padrao do Windows: netsh int tcp set global autotuninglevel=normal congestionprovider=default ecncapability=default rss=enabled'
                 netsh int tcp set global autotuninglevel=normal 2>&1 | Out-Null
                 netsh int tcp set global chimney=enabled 2>&1 | Out-Null
                 netsh int tcp set global congestionprovider=ctcp 2>&1 | Out-Null
                 netsh int tcp set global rss=enabled 2>&1 | Out-Null
                 netsh int tcp set global ecncapability=enabled 2>&1 | Out-Null
-                Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" -Name "TcpAckFrequency" -Value 1 -Force -ErrorAction SilentlyContinue
+                Set-RegTracked -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" -Name "TcpAckFrequency" -Value 1
             }
 
             'temp' {
                 Send-Status "[$current/$total] Limpando Arquivos Temporários..."
+                Add-JournalNote -Target 'Arquivos temporarios' -Manual 'Arquivos apagados nao voltam.'
                 Remove-Item -Path "$env:TEMP\*" -Recurse -Force -ErrorAction SilentlyContinue
                 Remove-Item -Path "C:\Windows\Temp\*" -Recurse -Force -ErrorAction SilentlyContinue
             }
 
             'diskcleanup' {
                 Send-Status "[$current/$total] Limpando Disco (WinSxS, Update cache, Lixeira)..."
+                Add-JournalNote -Target 'Lixeira, cache do Windows Update, logs CBS e WinSxS (DISM)' -Manual 'Arquivos apagados nao voltam; o Windows Update baixa de novo o que precisar.'
                 Clear-RecycleBin -Force -ErrorAction SilentlyContinue
                 Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
                 Remove-Item -Path "$env:SystemRoot\SoftwareDistribution\Download\*" -Recurse -Force -ErrorAction SilentlyContinue
@@ -159,9 +246,11 @@ try {
                     $diskNum = (Get-Partition -DriveLetter C -ErrorAction SilentlyContinue).DiskNumber
                     $media = (Get-PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.DeviceId -eq $diskNum }).MediaType
                     if ($media -eq 'SSD') {
+                        Add-JournalNote -Target 'TRIM em C: e fsutil DisableLastAccess=1' -Manual 'TRIM nao tem o que desfazer. Para voltar o ultimo acesso ao padrao: fsutil behavior set DisableLastAccess 2'
                         Optimize-Volume -DriveLetter C -ReTrim -ErrorAction SilentlyContinue
                         fsutil behavior set DisableLastAccess 1 2>&1 | Out-Null
                     } else {
+                        Add-JournalNote -Target 'Desfragmentacao de C:' -Manual 'Desfragmentacao nao tem o que desfazer.'
                         Optimize-Volume -DriveLetter C -Defrag -ErrorAction SilentlyContinue
                     }
                 } catch {
@@ -170,38 +259,32 @@ try {
             }
 
             'pagefile' {
-                Send-Status "[$current/$total] Otimizando Memória Virtual (PageFile)..."
-                $ramBytes = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
-                $ramMB = [math]::Round($ramBytes / 1MB)
-                if ($ramMB -le 16384) {
-                    $initial = [math]::Round($ramMB * 1.5)
-                    $maximum = [math]::Round($ramMB * 2)
-                } else {
-                    $initial = 4096
-                    $maximum = 8192
-                }
-
-                # Usa CIM (API moderna), nao WMI legado: Get-WmiObject/Set-WmiInstance
-                # falham silenciosamente neste tipo de sistema (confirmado em teste real -
-                # InitialSize/MaximumSize ficavam 0/0 mesmo sem erro reportado).
-                try {
-                    $cs = Get-CimInstance Win32_ComputerSystem
-                    Set-CimInstance -InputObject $cs -Property @{AutomaticManagedPagefile = $false} -ErrorAction Stop
-
-                    $pf = Get-CimInstance Win32_PageFileSetting -ErrorAction SilentlyContinue
-                    if ($pf) {
-                        Set-CimInstance -InputObject $pf -Property @{InitialSize = $initial; MaximumSize = $maximum} -ErrorAction Stop
-                    } else {
-                        New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name = "C:\pagefile.sys"; InitialSize = $initial; MaximumSize = $maximum} -ErrorAction Stop | Out-Null
+                Send-Status "[$current/$total] Verificando Memória Virtual (PageFile)..."
+                # Nunca fixa tamanho: tamanho fixo abaixa o limite de commit e e a
+                # causa classica de "memoria virtual esgotada". O modulo so garante
+                # que o Windows gerencia o arquivo; se ja gerencia, nao faz nada.
+                if (-not (Test-Skip 'pagefile')) {
+                    # Usa CIM (API moderna), nao WMI legado: Get-WmiObject/Set-WmiInstance
+                    # falham silenciosamente neste tipo de sistema (confirmado em teste real).
+                    try {
+                        $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
+                        if ($cs.AutomaticManagedPagefile) {
+                            Send-Status "PageFile ja e gerenciado pelo sistema: nada a fazer."
+                        } else {
+                            $old = (@(Get-CimInstance Win32_PageFileSetting -ErrorAction SilentlyContinue) | ForEach-Object { "$($_.Name) $($_.InitialSize)-$($_.MaximumSize) MB" }) -join '; '
+                            Add-JournalNote -Target 'PageFile gerenciado pelo sistema' -Manual "Antes era tamanho fixo ($old). Para voltar: Propriedades do Sistema > Avancado > Desempenho > Memoria virtual."
+                            Set-CimInstance -InputObject $cs -Property @{AutomaticManagedPagefile = $true} -ErrorAction Stop
+                            Send-Status "PageFile voltou a ser gerenciado pelo sistema (antes: $old). Vale apos reiniciar."
+                        }
+                    } catch {
+                        Send-Status "Erro ao configurar PageFile: $_"
                     }
-                    Send-Status "PageFile configurado: $initial MB - $maximum MB (baseado em $ramMB MB de RAM)"
-                } catch {
-                    Send-Status "Erro ao configurar PageFile: $_"
                 }
             }
 
             'defender' {
                 Send-Status "[$current/$total] Configurando Defender..."
+                Add-JournalNote -Target 'Exclusoes do Defender (CapCut, OBS)' -Manual 'Para remover: Remove-MpPreference -ExclusionPath "C:\Program Files\CapCut","C:\Program Files\obs-studio" -ExclusionProcess "CapCut.exe","obs64.exe"'
                 # Add-MpPreference pode ter "cold start" lento (observado em teste real:
                 # > 100s na primeira chamada apos boot, quando o MpCmdRun ainda nao esta
                 # totalmente pronto). Roda em Job com timeout para nao travar o restante
@@ -222,20 +305,18 @@ try {
 
             'updates' {
                 Send-Status "[$current/$total] Configurando Windows Update..."
-                Stop-Service -Name "wuauserv" -Force -ErrorAction SilentlyContinue
-                Set-Service -Name "wuauserv" -StartupType Manual -ErrorAction SilentlyContinue
+                Set-ServiceTracked -Name "wuauserv" -StartupType Manual -Stop
             }
 
             'video' {
                 Send-Status "[$current/$total] Otimizando para Vídeo..."
-                New-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Pro Audio" -Force -ErrorAction SilentlyContinue | Out-Null
-                Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Pro Audio" -Name "GPU Priority" -Value 8 -Force -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Pro Audio" -Name "Priority" -Value 1 -Force -ErrorAction SilentlyContinue
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Pro Audio" -Name "GPU Priority" -Value 8 -CreateKey
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Pro Audio" -Name "Priority" -Value 1 -CreateKey
             }
 
             'background' {
                 Send-Status "[$current/$total] Desabilitando Apps em Background..."
-                Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications" -Name "GlobalUserDisabled" -Value 1 -Force -ErrorAction SilentlyContinue
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications" -Name "GlobalUserDisabled" -Value 1
             }
 
             'startup' {
@@ -246,10 +327,9 @@ try {
                     foreach ($item in $items) {
                         foreach ($h in $heavyStartup) {
                             if ($item.Name -like "*$h*") {
-                                $regPath = $item.Location
-                                try {
-                                    Remove-ItemProperty -Path "Registry::$regPath" -Name $item.Name -ErrorAction SilentlyContinue
-                                } catch {}
+                                # O comando removido fica no diario: o desfazer recria
+                                # o valor exatamente como era.
+                                Remove-RegTracked -Path "Registry::$($item.Location)" -Name $item.Name
                             }
                         }
                     }
@@ -258,24 +338,27 @@ try {
 
             'boot' {
                 Send-Status "[$current/$total] Otimizando Boot..."
+                Add-JournalNote -Target 'bcdedit timeout=3 e bootux=disabled' -Manual 'Para voltar ao padrao: bcdedit /timeout 30 e bcdedit /deletevalue bootux'
                 bcdedit /timeout 3 2>&1 | Out-Null
                 bcdedit /set bootux disabled 2>&1 | Out-Null
             }
 
             'priority' {
                 Send-Status "[$current/$total] Configurando Prioridade Automática..."
-                $script = @'
+                if (-not (Test-Skip 'priority')) {
+                    $script = @'
 $capcut = Get-Process -Name "CapCut" -ErrorAction SilentlyContinue
 if ($capcut) { $capcut.PriorityClass = "High" }
 $obs = Get-Process -Name "obs64" -ErrorAction SilentlyContinue
 if ($obs) { $obs.PriorityClass = "High" }
 '@
-                $script | Out-File -FilePath "$env:APPDATA\VideoAppsPriority.ps1" -Force
+                    $script | Out-File -FilePath "$env:APPDATA\VideoAppsPriority.ps1" -Force
 
-                $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -File `"$env:APPDATA\VideoAppsPriority.ps1`""
-                $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration ([TimeSpan]::MaxValue)
-                $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
-                Register-ScheduledTask -TaskName "VideoAppsOptimizer" -Action $action -Trigger $trigger -Principal $principal -Force -ErrorAction SilentlyContinue | Out-Null
+                    $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -File `"$env:APPDATA\VideoAppsPriority.ps1`""
+                    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration ([TimeSpan]::MaxValue)
+                    $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+                    Register-TaskTracked -TaskName "VideoAppsOptimizer" -Action $action -Trigger $trigger -Principal $principal
+                }
             }
 
             'gpu' {
@@ -284,15 +367,13 @@ if ($obs) { $obs.PriorityClass = "High" }
                     $gpus = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue
                     foreach ($g in $gpus) {
                         if ($g.Name -match 'NVIDIA') {
-                            Set-ItemProperty -Path "HKCU:\Software\NVIDIA Corporation\Global\NVTweak\Devices\D3D" -Name "PerfLevelSrc" -Value 8738 -Force -ErrorAction SilentlyContinue
+                            Set-RegTracked -Path "HKCU:\Software\NVIDIA Corporation\Global\NVTweak\Devices\D3D" -Name "PerfLevelSrc" -Value 8738
                         }
                         elseif ($g.Name -match 'AMD|Radeon') {
-                            New-Item -Path "HKLM:\SOFTWARE\AMD\CN" -Force -ErrorAction SilentlyContinue | Out-Null
-                            Set-ItemProperty -Path "HKLM:\SOFTWARE\AMD\CN" -Name "PP_GPUPowerPlay" -Value 1 -Force -ErrorAction SilentlyContinue
+                            Set-RegTracked -Path "HKLM:\SOFTWARE\AMD\CN" -Name "PP_GPUPowerPlay" -Value 1 -CreateKey
                         }
                         elseif ($g.Name -match 'Intel') {
-                            # Intel nao expoe tweak de registro publico/estavel; Hardware
-                            # Scheduling global (ja aplicado em 'registry') cobre o ganho principal.
+                            # Intel nao expoe tweak de registro publico/estavel.
                         }
                     }
                 } catch {}
@@ -301,6 +382,19 @@ if ($obs) { $obs.PriorityClass = "High" }
 
         Send-Progress $percent
         Start-Sleep -Milliseconds 100
+    }
+
+    # Resumo do diario: o que da para desfazer sozinho e o que nao da.
+    $entries = @($script:FFJournalEntries)
+    $manualEntries = @($entries | Where-Object { -not $_.reversible })
+    foreach ($m in $manualEntries) { Send-Status "Sem desfazer automatico: $($m.target)" }
+    $failedCount = @($entries | Where-Object { $_.failed }).Count
+    $reversibleCount = @($entries | Where-Object { $_.reversible -and -not $_.failed }).Count
+    if ($failedCount -gt 0) { Send-Status "Aviso: $failedCount mudanca(s) nao puderam ser aplicadas (detalhes no diario)." }
+    if ($script:FFJournalPath) {
+        Send-Status "Diario $(Split-Path $script:FFJournalPath -Leaf): $reversibleCount mudanca(s) com desfazer automatico, $($manualEntries.Count) sem, $($script:skipCount) item(ns) pulado(s)."
+    } else {
+        Send-Status "Nenhuma mudanca aplicada: tudo ja estava no alvo ou foi pulado ($($script:skipCount) item(ns) pulado(s))."
     }
 
     Send-Status "Otimização completa!"

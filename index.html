@@ -461,6 +461,12 @@
                     </svg>
                     Desselecionar Tudo
                 </button>
+                <button class="btn btn-secondary" id="undo-btn">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M7.5 5.833L3.333 10 7.5 14.167M3.333 10h9.167a4.167 4.167 0 0 1 0 8.333" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Desfazer última otimização
+                </button>
             </div>
 
             <div style="text-align: center;">
@@ -507,32 +513,39 @@
 
     <script>
         const options = [
-            { id: 'power', title: 'Plano de Energia Máximo', desc: 'Configura para máximo desempenho', checked: true },
-            { id: 'hibernation', title: 'Desabilitar Hibernação', desc: 'Libera espaço em disco', checked: true },
-            { id: 'registry', title: 'Otimizações de Registro', desc: '30+ tweaks de performance', checked: true },
-            { id: 'services', title: 'Desabilitar Serviços Desnecessários', desc: 'Remove 10+ serviços pesados', checked: true },
+            { id: 'power', title: 'Plano de Energia Alto Desempenho', desc: 'Só na tomada; respeita notebook e utilitário do fabricante', checked: true },
+            { id: 'hibernation', title: 'Desabilitar Hibernação', desc: 'Libera espaço em disco (só em desktop)', checked: true },
+            { id: 'registry', title: 'Otimizações de Registro', desc: 'Tweaks de responsividade do sistema', checked: true },
+            { id: 'services', title: 'Desabilitar Serviços Desnecessários', desc: 'Telemetria, Xbox, mapas e afins', checked: true },
             { id: 'network', title: 'Otimizar Rede para Streaming', desc: 'Zero throttling', checked: true },
             { id: 'temp', title: 'Limpar Arquivos Temporários', desc: 'Remove cache e temp files', checked: true },
             { id: 'diskcleanup', title: 'Limpeza Profunda de Disco', desc: 'WinSxS, cache do Update, lixeira', checked: true },
             { id: 'ssdopt', title: 'Otimizar Armazenamento (SSD/HDD)', desc: 'TRIM em SSD, desfrag em HDD, automático', checked: true },
             { id: 'telemetry', title: 'Reduzir Telemetria', desc: 'Desativa coleta de dados e rastreamento', checked: true },
             { id: 'startup', title: 'Limpar Inicialização', desc: 'Remove apps pesados conhecidos do boot', checked: true },
-            { id: 'pagefile', title: 'Otimizar Memória Virtual', desc: 'PageFile calculado pela sua RAM', checked: true },
+            { id: 'pagefile', title: 'Memória Virtual Gerenciada', desc: 'Garante PageFile gerenciado pelo sistema, nunca tamanho fixo', checked: true },
             { id: 'defender', title: 'Exclusões no Defender', desc: 'Adiciona CapCut e OBS', checked: true },
             { id: 'updates', title: 'Windows Update Manual', desc: 'Você controla quando atualizar', checked: true },
             { id: 'video', title: 'Otimizações para Vídeo/GPU', desc: 'GPU Priority Level 8', checked: true },
             { id: 'background', title: 'Desabilitar Apps em Background', desc: 'Economiza recursos', checked: true },
             { id: 'boot', title: 'Otimizar Tempo de Boot', desc: 'Inicialização mais rápida', checked: true },
             { id: 'priority', title: 'Prioridade Automática CapCut/OBS', desc: 'Prioridade HIGH a cada 5min', checked: true },
-            { id: 'gpu', title: 'Otimizar GPU', desc: 'Hardware Scheduling habilitado', checked: true }
+            { id: 'gpu', title: 'Otimizar GPU', desc: 'Tweaks por fabricante (NVIDIA/AMD)', checked: true },
+            // optIn: nunca entra em preset nem em "Selecionar Tudo"; so com clique direto.
+            { id: 'hags', title: 'Agendamento de GPU por Hardware (HAGS)', desc: 'Opcional: muda o uso de VRAM, pode piorar em alguns editores', checked: false, optIn: true }
         ];
+
+        // Tudo que vem do PC (nomes de processo, de GPU, motivos) passa por aqui
+        // antes de entrar em innerHTML.
+        const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        let machineSkips = [];
 
         const presets = [
             {
                 id: 'max',
                 title: 'Máximo Desempenho',
                 desc: 'Todas as 18 otimizações. Recomendado para máquinas dedicadas a produção de vídeo.',
-                items: options.map(o => o.id)
+                items: options.filter(o => !o.optIn).map(o => o.id)
             },
             {
                 id: 'editing',
@@ -655,6 +668,45 @@
                     </div>
                 `;
 
+                // Perfil da maquina: lido antes de mexer. null = nao foi possivel ler.
+                const known = v => v !== null && v !== undefined;
+                const yesNo = v => !known(v) ? 'Não identificado' : (v ? 'Sim' : 'Não');
+                const mem = hw.memoryPressure || {};
+                const inst = hw.instability || {};
+                const top = (hw.topApps && hw.topApps.byCpu) || [];
+                const vendor = hw.vendorPowerTool;
+                const profileItems = [
+                    ['Tipo', !known(hw.isLaptop) ? 'Não identificado' : (hw.isLaptop ? 'Notebook' + (hw.onBattery ? ' (na bateria)' : '') : 'Desktop')],
+                    ['Estabilidade (30 dias)', known(inst.kernelPower41) && known(inst.whea) ? `${inst.kernelPower41} reinícios inesperados, ${inst.whea} eventos WHEA` : 'Não identificado'],
+                    ['Memória virtual', (known(mem.commitGB) ? `${mem.commitGB} de ${mem.commitLimitGB} GB em uso` : 'Não identificado') + (known(mem.resourceExhaustionEvents) ? `, ${mem.resourceExhaustionEvents} esgotamentos em 30 dias` : '')],
+                    ['PageFile gerenciado pelo sistema', yesNo(mem.pagefileSystemManaged)],
+                    ['Busca do Windows em uso', yesNo(hw.usesSearch)],
+                    ['Transparência ligada', yesNo(hw.transparencyOn)],
+                    ['Hibernação ligada', yesNo(hw.hibernateEnabled)],
+                    ['HAGS', hw.hagsMode === 2 ? 'Ligado' : hw.hagsMode === 1 ? 'Desligado' : 'Padrão do driver'],
+                    ['Utilitário do fabricante', !known(vendor) ? 'Não identificado' : (vendor.length ? vendor.join(', ') : 'Nenhum')],
+                    ['Mais tempo de CPU agora', top.length ? top.map(p => p.name).join(', ') : 'Não identificado']
+                ];
+                hwGrid.innerHTML += profileItems.map(([label, value]) => `
+                    <div class="hardware-item">
+                        <div class="hardware-label">${esc(label)}</div>
+                        <div class="hardware-value">${esc(value)}</div>
+                    </div>`).join('');
+
+                // O que NAO sera feito nesta maquina, e por que, antes de aplicar.
+                machineSkips = Array.isArray(hw.skips) ? hw.skips : [];
+                const notices = Array.isArray(hw.notices) ? hw.notices : [];
+                if (machineSkips.length || notices.length) {
+                    hwGrid.innerHTML += `
+                    <div class="hardware-item" style="grid-column: 1 / -1;">
+                        <div class="hardware-label">Itens que serão pulados nesta máquina</div>
+                        <ul class="results-list" style="margin-top:0.25rem;">
+                            ${machineSkips.map(s => `<li><span><strong>${esc(s.label)}</strong>: ${esc(s.reason)}</span></li>`).join('')}
+                            ${notices.map(n => `<li><span>Aviso: ${esc(n)}</span></li>`).join('')}
+                        </ul>
+                    </div>`;
+                }
+
                 // Recomendacao: edicao de video tem prioridade sobre streaming
                 // quando ambos os tipos de app estao presentes, pois o preset
                 // "editing" ja cobre GPU/disco/boot que streaming tambem usa.
@@ -665,13 +717,13 @@
 
                 if (hasEditing && hasStreaming) {
                     recommendedId = 'editing';
-                    recommendedText = '💡 Detectamos apps de edição e de streaming. Recomendamos o preset "Edição de Vídeo" primeiro — ele já cobre GPU, disco e boot que o streaming também usa.';
+                    recommendedText = 'Detectamos apps de edição e de streaming. Recomendamos o preset "Edição de Vídeo" primeiro — ele já cobre GPU, disco e boot que o streaming também usa.';
                 } else if (hasEditing) {
                     recommendedId = 'editing';
-                    recommendedText = '💡 Detectamos um editor de vídeo instalado. Recomendamos o preset "Edição de Vídeo".';
+                    recommendedText = 'Detectamos um editor de vídeo instalado. Recomendamos o preset "Edição de Vídeo".';
                 } else if (hasStreaming) {
                     recommendedId = 'streaming';
-                    recommendedText = '💡 Detectamos o OBS Studio instalado. Recomendamos o preset "Streaming ao Vivo".';
+                    recommendedText = 'Detectamos o OBS Studio instalado. Recomendamos o preset "Streaming ao Vivo".';
                 }
 
                 if (recommendedId) {
@@ -694,12 +746,35 @@
         }
 
         selectAllBtn.addEventListener('click', () => {
+            const optIn = options.filter(o => o.optIn).map(o => o.id);
             document.querySelectorAll('.option-item').forEach(el => {
-                el.classList.add('active');
+                el.classList.toggle('active', !optIn.includes(el.dataset.id));
             });
             document.querySelectorAll('.preset-item').forEach(el => {
                 el.classList.toggle('selected', el.dataset.id === 'max');
             });
+        });
+
+        // Desfazer a ultima otimizacao: o servidor roda o diario mais recente em
+        // ordem inversa. Nada e enviado alem do POST vazio.
+        document.getElementById('undo-btn').addEventListener('click', async (ev) => {
+            if (!confirm('Desfazer a última otimização?\n\nRegistro, serviços e energia voltam ao valor anterior registrado no diário. Limpezas de arquivos não têm volta.')) {
+                return;
+            }
+            const btn = ev.currentTarget;
+            btn.disabled = true;
+            try {
+                const res = await fetch('/undo', { method: 'POST' });
+                const data = await res.json();
+                const lines = data.lines || [data.error || 'Falha ao desfazer'];
+                results.classList.add('active');
+                results.querySelector('.results-title').lastChild.textContent = ' Desfazer';
+                resultsList.innerHTML = lines.map(l => `<li>${esc(l)}</li>`).join('');
+            } catch (error) {
+                alert('Erro ao desfazer: ' + error.message);
+            } finally {
+                btn.disabled = false;
+            }
         });
 
         deselectAllBtn.addEventListener('click', () => {
@@ -718,7 +793,12 @@
                 return;
             }
 
-            if (!confirm('Isso vai otimizar profundamente o Windows!\n\nUm ponto de restauração será criado.\n\nContinuar?')) {
+            // Mostra, antes de aplicar, o que sera pulado dentre o que foi marcado.
+            const skipped = machineSkips.filter(s => selected.includes(s.module));
+            const skipText = skipped.length
+                ? '\n\nSerão pulados nesta máquina:\n' + skipped.map(s => '- ' + s.label + ': ' + s.reason).join('\n')
+                : '';
+            if (!confirm('Isso vai alterar configurações do Windows.\n\nCada mudança fica registrada num diário e pode ser desfeita depois; um ponto de restauração também será criado.' + skipText + '\n\nContinuar?')) {
                 return;
             }
 
@@ -765,7 +845,8 @@
                             if (data.complete) {
                                 progressContainer.classList.remove('active');
                                 results.classList.add('active');
-                                resultsList.innerHTML = data.results.map(r => `<li>${r}</li>`).join('');
+                                results.querySelector('.results-title').lastChild.textContent = ' Otimização Completa!';
+                                resultsList.innerHTML = (data.results || []).map(r => `<li>${esc(r)}</li>`).join('');
 
                                 // Sem confirm() nativo aqui: um confirm() encadeado pode ser
                                 // auto-aceito por um override global de window.confirm (ex: em

@@ -13,8 +13,11 @@ const PORT = process.env.PORT || 3000;
 const VALID_OPTIONS = new Set([
     'power', 'hibernation', 'registry', 'services', 'network', 'temp',
     'diskcleanup', 'ssdopt', 'telemetry', 'startup', 'pagefile', 'defender',
-    'updates', 'video', 'background', 'boot', 'priority', 'gpu'
+    'updates', 'video', 'background', 'boot', 'priority', 'gpu', 'hags'
 ]);
+
+// Uma execucao elevada por vez: otimizar e desfazer escrevem no mesmo diario.
+let busy = false;
 
 // So aceita requisicoes vindas da propria maquina (sem Origin = navegacao
 // direta; localhost = a propria interface). Bloqueia qualquer site de
@@ -32,11 +35,13 @@ app.use(express.json());
 app.use(localOnly);
 app.use(express.static(__dirname));
 
-// Deteccao de hardware/apps instalados: so leitura, nao precisa de admin,
-// roda assim que a pagina abre (antes mesmo da elevacao do servidor).
+// Deteccao de hardware/apps instalados + perfil da maquina (notebook, log de
+// eventos, utilitario do fabricante) e a lista do que sera pulado: so leitura,
+// nao precisa de admin, roda assim que a pagina abre (antes mesmo da elevacao
+// do servidor). O perfil nunca volta do cliente: o optimizer.ps1 le de novo.
 app.get('/hardware', (req, res) => {
     const psCommand = `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${path.join(__dirname, 'hardware-detect.ps1')}"`;
-    exec(psCommand, { cwd: __dirname, timeout: 10000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout) => {
+    exec(psCommand, { cwd: __dirname, timeout: 30000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout) => {
         if (err) {
             return res.status(500).json({ error: 'Falha ao detectar hardware' });
         }
@@ -57,6 +62,10 @@ app.post('/optimize', (req, res) => {
     if (options.length === 0) {
         return res.status(400).json({ error: 'Nenhuma otimização válida selecionada' });
     }
+    if (busy) {
+        return res.status(409).json({ error: 'Já existe uma execução em andamento' });
+    }
+    busy = true;
 
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -90,6 +99,9 @@ app.post('/optimize', (req, res) => {
 
     let lastReadPos = 0;
     let finished = false;
+    // O que o optimizer realmente relatou (itens pulados, avisos, resumo do
+    // diario). Linhas "[n/total] ..." sao so progresso e ficam de fora.
+    const summary = [];
 
     const pollLog = () => {
         if (finished) return;
@@ -106,9 +118,13 @@ app.post('/optimize', (req, res) => {
                         const match = line.match(/\[PROGRESS:(\d+)\]/);
                         if (match) sendEvent({ progress: parseInt(match[1]) });
                     } else if (line.startsWith('[STATUS:')) {
-                        sendEvent({ status: line.replace('[STATUS:', '').replace(/\]$/, '') });
+                        const status = line.replace('[STATUS:', '').replace(/\]$/, '');
+                        if (!status.startsWith('[') && !summary.includes(status)) summary.push(status);
+                        sendEvent({ status });
                     } else if (line.startsWith('[ERROR:')) {
-                        sendEvent({ status: 'Erro: ' + line.replace('[ERROR:', '').replace(/\]$/, '') });
+                        const status = 'Erro: ' + line.replace('[ERROR:', '').replace(/\]$/, '');
+                        summary.push(status);
+                        sendEvent({ status });
                     }
                 });
             });
@@ -127,26 +143,48 @@ app.post('/optimize', (req, res) => {
         pollLog(); // uma ultima leitura para pegar qualquer linha final
 
         setTimeout(() => {
+            busy = false;
             fs.unlink(logFile, () => {});
-            const results = [
-                '✓ Plano de energia otimizado',
-                '✓ Serviços desnecessários desabilitados',
-                '✓ Registro otimizado',
-                '✓ GPU com prioridade máxima',
-                '✓ Rede otimizada para streaming',
-                '✓ Memória virtual configurada',
-                '✓ CapCut e OBS com prioridade automática',
-                '✓ Sistema pronto para produção de vídeo!'
-            ];
-
             sendEvent({
                 progress: 100,
                 complete: true,
                 status: code === 0 ? 'Otimização completa!' : `Processo terminou com código ${code}`,
-                results
+                results: summary
             });
             res.end();
         }, 400); // da tempo da ultima leitura do arquivo terminar
+    });
+});
+
+// Desfazer a ultima otimizacao: roda o optimizer.ps1 em modo -Undo sobre o
+// diario mais recente. Nenhuma entrada do cliente entra no comando (nem
+// caminho de diario, nem modulo): a linha de comando e fixa.
+app.post('/undo', (req, res) => {
+    if (busy) {
+        return res.status(409).json({ error: 'Já existe uma execução em andamento' });
+    }
+    busy = true;
+
+    const logDir = path.join(__dirname, '.logs');
+    if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+    const logFile = path.join(logDir, `undo-${Date.now()}.log`);
+    const psCommand = `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${path.join(__dirname, 'optimizer.ps1')}" -Undo -LogFile "${logFile}"`;
+
+    exec(psCommand, { cwd: __dirname, timeout: 120000, maxBuffer: 10 * 1024 * 1024 }, (err) => {
+        fs.readFile(logFile, 'utf8', (readErr, text) => {
+            busy = false;
+            fs.unlink(logFile, () => {});
+            const lines = (text || '').split('\n')
+                .map(l => l.trim().match(/^\[(STATUS|ERROR):(.*)\]$/))
+                .filter(Boolean)
+                .map(m => (m[1] === 'ERROR' ? 'Erro: ' : '') + m[2]);
+            if (err && lines.length === 0) {
+                // Sem log = o script nem comecou (#Requires -RunAsAdministrator).
+                return res.status(500).json({ error: 'Não foi possível desfazer. O servidor precisa estar rodando como Administrador.' });
+            }
+            if (err) lines.push('Erro: o desfazer não terminou; rode de novo para concluir.');
+            res.json({ ok: !err, lines });
+        });
     });
 });
 
