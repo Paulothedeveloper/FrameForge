@@ -1,0 +1,143 @@
+// Logica da pagina que nao toca no DOM: catalogo dos modulos (o que cada um faz
+// em palavras), pontos de partida, plano (o que roda e o que fica de fora nesta
+// maquina), perfil por aplicativo e o estado de uma execucao. Funciona no
+// navegador (window.FFModel) e no Node (tests/model.test.js).
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) module.exports = factory();
+    else root.FFModel = factory();
+}(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    // undo: 'auto' = o diario desfaz sozinho; 'parcial' = parte volta, parte so a mao;
+    // 'nenhum' = nao tem volta. optIn: nunca entra em ponto de partida nem em "marcar tudo".
+    const MODULES = [
+        { id: 'power', title: 'Plano de energia', undo: 'auto',
+          what: 'Troca para o plano Alto desempenho. Na tomada, a tela, o disco e o sistema deixam de desligar sozinhos e o processador pode chegar a 100 %. Na bateria nada muda.' },
+        { id: 'hibernation', title: 'Hibernação', undo: 'auto',
+          what: 'Desliga a hibernação e libera o arquivo hiberfil.sys, que ocupa vários GB. Só em desktop.' },
+        { id: 'registry', title: 'Respostas do sistema', undo: 'auto',
+          what: 'Dá mais prioridade ao programa em primeiro plano, zera a reserva de CPU para tarefas de fundo e o limite de rede durante mídia, e tira o atraso dos menus e da inicialização.' },
+        { id: 'services', title: 'Serviços dispensáveis', undo: 'auto',
+          what: 'Desativa telemetria, Xbox, mapas, fax, demonstração de loja, registro remoto e carteira. A busca do Windows e o SysMain só entram se a máquina permitir.' },
+        { id: 'network', title: 'Rede para transmissão', undo: 'parcial',
+          what: 'Ajusta o TCP (autoajuste, CTCP, RSS, ECN) e a confirmação imediata de pacotes. Os comandos netsh não têm volta automática; o diário guarda o comando para voltar à mão.' },
+        { id: 'temp', title: 'Arquivos temporários', undo: 'nenhum',
+          what: 'Apaga o conteúdo das pastas temporárias do usuário e do Windows. O que for apagado não volta.' },
+        { id: 'diskcleanup', title: 'Limpeza profunda de disco', undo: 'nenhum',
+          what: 'Esvazia a lixeira, o cache do Windows Update e os logs do CBS, e roda a limpeza de componentes (DISM). Pode levar vários minutos e não tem volta.' },
+        { id: 'ssdopt', title: 'Armazenamento', undo: 'nenhum',
+          what: 'SSD: executa o TRIM e para de gravar o horário do último acesso. HDD: desfragmenta. Nenhum dos dois tem o que desfazer.' },
+        { id: 'telemetry', title: 'Telemetria e rastreamento', undo: 'auto',
+          what: 'Reduz a coleta de dados do Windows, o ID de publicidade, as experiências personalizadas, o Bing no menu Iniciar e desativa as tarefas de telemetria.' },
+        { id: 'startup', title: 'Inicialização', undo: 'auto',
+          what: 'Tira da inicialização do usuário programas pesados conhecidos. O comando original fica no diário e volta ao desfazer.' },
+        { id: 'pagefile', title: 'Memória virtual', undo: 'parcial',
+          what: 'Confere se o arquivo de paginação é gerenciado pelo Windows e, se estiver com tamanho fixo, devolve ao sistema. Nunca fixa um tamanho.' },
+        { id: 'defender', title: 'Exclusões do Defender', undo: 'nenhum',
+          what: 'Tira as pastas e os processos do CapCut e do OBS da varredura em tempo real. Para remover, o diário traz o comando.' },
+        { id: 'updates', title: 'Windows Update manual', undo: 'auto',
+          what: 'Deixa o serviço do Windows Update em modo manual: você decide quando atualizar.' },
+        { id: 'video', title: 'Perfil multimídia', undo: 'auto',
+          what: 'Sobe a prioridade de GPU e de CPU do perfil de áudio profissional que editores e transmissão usam.' },
+        { id: 'background', title: 'Apps em segundo plano', undo: 'auto',
+          what: 'Impede que apps da Loja rodem em segundo plano e gastem CPU e memória.' },
+        { id: 'boot', title: 'Tempo de boot', undo: 'nenhum',
+          what: 'Reduz o menu de boot a 3 segundos e desliga o logo de inicialização. Os comandos bcdedit não têm volta automática; o diário guarda o comando.' },
+        { id: 'priority', title: 'Prioridade do CapCut e do OBS', undo: 'parcial',
+          what: 'Cria uma tarefa que, a cada 5 minutos, põe o CapCut e o OBS em prioridade alta. A tarefa volta ao desfazer; o arquivo do script fica.' },
+        { id: 'gpu', title: 'Ajustes por fabricante de GPU', undo: 'auto',
+          what: 'NVIDIA: preferir desempenho. AMD: PowerPlay ligado. Intel não tem ajuste público e fica como está.' },
+        { id: 'hags', title: 'Agendamento de GPU por hardware', undo: 'auto', optIn: true,
+          what: 'Opcional. Liga o HAGS, que muda o uso de VRAM e pode piorar alguns editores. Só vale depois de reiniciar.' }
+    ];
+    const BY_ID = Object.fromEntries(MODULES.map(m => [m.id, m]));
+    const DEFAULT_ON = MODULES.filter(m => !m.optIn).map(m => m.id);
+
+    const PRESETS = [
+        { id: 'max', title: 'Máquina dedicada', desc: 'Todos os ajustes, menos os opcionais. Para um PC usado só para produzir vídeo.', items: DEFAULT_ON },
+        { id: 'editing', title: 'Edição de vídeo', desc: 'CapCut, DaVinci Resolve e Premiere. Foco em CPU, disco e renderização.',
+          items: ['power', 'hibernation', 'registry', 'services', 'temp', 'diskcleanup', 'ssdopt', 'pagefile', 'defender', 'video', 'boot', 'gpu'] },
+        { id: 'streaming', title: 'Transmissão ao vivo', desc: 'OBS Studio e transmissão em tempo real. Foco em rede, GPU e prioridade do processo.',
+          items: ['power', 'registry', 'services', 'network', 'defender', 'video', 'background', 'priority', 'gpu', 'boot'] },
+        { id: 'privacy', title: 'Privacidade e limpeza', desc: 'Limpeza e privacidade, sem mexer em registro de desempenho nem em drivers.',
+          items: ['telemetry', 'services', 'updates', 'background', 'temp', 'diskcleanup'] }
+    ];
+
+    // Qual ponto de partida combina com os programas instalados. null = nenhum.
+    function recommendPreset(apps) {
+        if (!apps) return null;
+        if (apps.davinci || apps.premiere || apps.capcut) return 'editing';
+        if (apps.obs) return 'streaming';
+        return null;
+    }
+
+    // machine = resposta de /hardware, ou null se a leitura falhou.
+    // Devolve, para cada modulo: state 'apply' | 'partial' | 'skip' | 'unread', reason e as
+    // linhas parciais. Mesma regra do lib/rules.ps1: item '*' pula o modulo inteiro.
+    function buildPlan(machine, selected) {
+        const sel = new Set(selected || []);
+        const skips = machine && Array.isArray(machine.skips) ? machine.skips : null;
+        return MODULES.map(m => {
+            const base = { id: m.id, title: m.title, what: m.what, undo: m.undo, optIn: !!m.optIn, selected: sel.has(m.id), state: 'apply', reason: '', parts: [] };
+            if (!skips) {
+                // Sem leitura: o que depende dela e pulado por seguranca (igual ao optimizer.ps1).
+                if (['power', 'hibernation', 'priority'].includes(m.id)) { base.state = 'unread'; base.reason = 'A leitura da máquina falhou, então este módulo é pulado por segurança.'; }
+                else if (['services', 'registry'].includes(m.id)) { base.state = 'partial'; base.parts = [{ label: m.id === 'services' ? 'Serviço de busca (WSearch)' : 'Efeitos visuais', reason: 'A leitura falhou; esta parte é pulada por segurança.' }]; }
+                return base;
+            }
+            const mine = skips.filter(s => s.module === m.id);
+            const whole = mine.find(s => s.item === '*');
+            if (whole) { base.state = 'skip'; base.reason = whole.reason; }
+            else if (mine.length) { base.state = 'partial'; base.parts = mine.map(s => ({ label: s.label, reason: s.reason })); }
+            return base;
+        });
+    }
+
+    // Aplicativos de video: o que o FrameForge faz POR eles (dedicated) e o que
+    // so vale em geral. Reflete o optimizer.ps1: prioridade e Defender so citam CapCut e OBS.
+    const APPS = [
+        { id: 'davinci', name: 'DaVinci Resolve', dedicated: [], general: ['power', 'video', 'gpu', 'hags'] },
+        { id: 'premiere', name: 'Premiere Pro', dedicated: [], general: ['power', 'video', 'gpu', 'hags'] },
+        { id: 'capcut', name: 'CapCut', dedicated: ['defender', 'priority'], general: ['video', 'gpu', 'power'] },
+        { id: 'obs', name: 'OBS Studio', dedicated: ['defender', 'priority', 'network'], general: ['video', 'gpu', 'power'] }
+    ];
+
+    // profiles = machine.appProfiles ([{id, installed, running, cpuSeconds, memoryMB}] ou null),
+    // live = perf.apps ({id: {running, memoryMB}} ou null), plan = buildPlan(...).
+    function buildAppProfiles(profiles, live, plan) {
+        const state = Object.fromEntries(plan.map(p => [p.id, p]));
+        const byId = Object.fromEntries((profiles || []).map(p => [p.id, p]));
+        return APPS.map(a => {
+            const p = byId[a.id];
+            const l = live && live[a.id];
+            const running = l ? l.running : (p ? p.running : null);
+            const memoryMB = l ? l.memoryMB : (p && p.running ? p.memoryMB : null);
+            const view = mods => mods.map(id => ({ id, title: BY_ID[id].title, state: state[id].state, selected: state[id].selected, reason: state[id].reason || (state[id].parts[0] && state[id].parts[0].reason) || '' }));
+            return {
+                id: a.id, name: a.name,
+                installed: p ? p.installed : null,
+                running, memoryMB,
+                dedicated: view(a.dedicated), general: view(a.general)
+            };
+        });
+    }
+
+    // ---- execucao: eventos do /optimize viram estado ----
+    function newRun(dryRun, selected) {
+        const modules = {};
+        for (const id of selected) modules[id] = 'wait';
+        return { dryRun: !!dryRun, running: true, progress: 0, status: '', modules, items: [], notes: [], complete: false, failed: false, error: null };
+    }
+
+    function applyEvent(run, ev) {
+        const r = Object.assign({}, run, { modules: Object.assign({}, run.modules), items: run.items.slice(), notes: run.notes.slice() });
+        if (typeof ev.progress === 'number') r.progress = ev.progress;
+        if (typeof ev.status === 'string') r.status = ev.status;
+        if (ev.module && ev.state) r.modules[ev.module] = ev.state === 'start' ? 'run' : ev.state;
+        if (ev.item) r.items.push(ev.item);
+        if (ev.complete) { r.complete = true; r.running = false; r.failed = !!ev.failed; r.notes = Array.isArray(ev.results) ? ev.results.slice() : []; }
+        return r;
+    }
+
+    return { MODULES, BY_ID, DEFAULT_ON, PRESETS, APPS, recommendPreset, buildPlan, buildAppProfiles, newRun, applyEvent };
+}));
