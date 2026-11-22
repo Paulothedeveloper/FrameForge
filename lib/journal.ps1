@@ -126,6 +126,29 @@ function Get-PathOwner {
     return $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
 }
 
+# Num processo elevado o Windows poe o USUARIO (nao o grupo Administradores)
+# como dono do que e criado (visto nesta maquina: pasta e arquivo nasceram com
+# o SID do usuario). O dono sempre pode reescrever a ACL do proprio objeto,
+# entao sem isto a protecao seria so aparente, e a conferencia de dono
+# recusaria o diario do proprio otimizador. Fora de um processo elevado nao
+# faz nada (os testes rodam sem admin).
+function Set-AdminOwner {
+    param([string]$Path, [switch]$File)
+    if (-not (Test-IsElevated)) { return }
+    $adm = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'
+    if ($File) {
+        # Tambem zera as regras proprias do arquivo: ficam so as herdadas da pasta.
+        $sec = New-Object System.Security.AccessControl.FileSecurity
+        $sec.SetOwner($adm)
+        $sec.SetAccessRuleProtection($false, $false)
+        [System.IO.File]::SetAccessControl($Path, $sec)
+    } else {
+        $sec = New-Object System.Security.AccessControl.DirectorySecurity
+        $sec.SetOwner($adm)
+        [System.IO.Directory]::SetAccessControl($Path, $sec)
+    }
+}
+
 function Test-ReparsePoint {
     param([string]$Path)
     return [bool]([System.IO.File]::GetAttributes($Path) -band [System.IO.FileAttributes]::ReparsePoint)
@@ -148,7 +171,12 @@ function Initialize-ProtectedJournalDir {
     )
     $dirs = @((Split-Path -Parent $Dir), $Dir)
     foreach ($d in $dirs) {
-        if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -ErrorAction Stop | Out-Null }
+        # So a pasta que ESTA execucao criou ganha dono Administradores; uma que
+        # ja existia com outro dono continua recusada logo abaixo.
+        if (-not (Test-Path -LiteralPath $d)) {
+            New-Item -ItemType Directory -Path $d -ErrorAction Stop | Out-Null
+            Set-AdminOwner $d
+        }
         # Uma juncao aqui faria a conferencia de dono (e a troca de ACL) cair
         # em outra pasta.
         if (Test-ReparsePoint $d) { throw "Pasta do diario e um link/juncao: $d. Apague-a como Administrador e rode de novo." }
@@ -384,7 +412,11 @@ function Save-Journal {
     $dir = Split-Path -Parent $Path
     if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
     $doc = [ordered]@{ version = 2; entries = @($Entries) }
+    $isNew = -not (Test-Path -LiteralPath $Path)
     [System.IO.File]::WriteAllText($Path, (ConvertTo-Json -InputObject $doc -Depth 6), $script:FFUtf8NoBom)
+    # Diario novo na pasta de producao: dono Administradores (ver Set-AdminOwner).
+    # Um arquivo que ja estava la com outro dono nao e "adotado": o desfazer o recusa.
+    if ($isNew -and $dir -eq (Get-ProductionJournalDir)) { Set-AdminOwner $Path -File }
 }
 
 # O arquivo so nasce na primeira entrada: uma execucao que nao muda nada nao
