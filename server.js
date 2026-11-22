@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { checkRequest } = require('./lib/request-guard');
 const { JOURNAL_NAME, viewEntry, viewRuns, parseUndoRequest } = require('./lib/journal-view');
+const perf = require('./lib/perf');
 
 const app = express();
 // Porta: --port N (o lancador passa assim porque a elevacao nao herda o ambiente),
@@ -118,7 +119,7 @@ app.get('/hardware', (req, res) => {
         // Perfil escolhido por nome, so entre os arquivos que existem em tests/fixtures.
         const wanted = String(req.query.perfil || demoFixture);
         if (wanted === 'falha') return res.status(500).json({ error: 'Falha ao detectar hardware' });
-        const known = fs.readdirSync(FIXTURE_DIR).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
+        const known = fs.readdirSync(FIXTURE_DIR).filter(f => f.endsWith('.json') && f !== 'perf-demo.json').map(f => f.slice(0, -5));
         if (known.includes(wanted)) demoFixture = wanted;
         args.push('-FromFile', path.join(FIXTURE_DIR, demoFixture + '.json'));
     }
@@ -134,6 +135,15 @@ app.get('/hardware', (req, res) => {
             res.status(500).json({ error: 'Resposta de deteccao invalida' });
         }
     });
+});
+
+// Leitura ao vivo (CPU, memoria, GPU, processos) para a tela Desempenho. So leitura.
+app.get('/perf', async (req, res) => {
+    if (DEMO_DIR) {
+        const base = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, 'perf-demo.json'), 'utf8'));
+        return res.json(perf.demoPerf(base, Date.now()));
+    }
+    try { res.json(await perf.readPerf()); } catch (e) { res.status(500).json({ error: 'Falha ao ler o desempenho' }); }
 });
 
 // Diarios da pasta, em palavras, para a tela Historico. So leitura. Arquivo

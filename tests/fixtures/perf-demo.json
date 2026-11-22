@@ -1,0 +1,17 @@
+{
+  "cpu": 41,
+  "ram": { "usedGB": 21.4, "totalGB": 31.7, "percent": 68 },
+  "gpu": { "util": 63, "memUsedMB": 5120, "memTotalMB": 8188, "tempC": 71 },
+  "top": [
+    { "name": "Resolve", "memoryMB": 6890 },
+    { "name": "node", "memoryMB": 2140 },
+    { "name": "obs64", "memoryMB": 512 },
+    { "name": "explorer", "memoryMB": 301 }
+  ],
+  "apps": {
+    "davinci": { "running": true, "memoryMB": 6890 },
+    "premiere": { "running": false, "memoryMB": 0 },
+    "capcut": { "running": false, "memoryMB": 0 },
+    "obs": { "running": true, "memoryMB": 512 }
+  }
+}

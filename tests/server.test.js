@@ -123,6 +123,33 @@ check('execucoes vem da mais nova para a mais antiga e item antigo do mesmo alvo
     assert.strictEqual(runs[2].pending, 2);
 });
 
+// --- Desempenho: leitura ao vivo ---
+const perf = require('../lib/perf');
+check('tasklist em pt-BR e en-US vira nome e MB; linha torta e ignorada', () => {
+    const csv = '"Resolve.exe","1234","Console","1","1.234.567 K"\r\n"node.exe","55","Console","1","12,288 K"\r\nlixo sem aspas\r\n"obs64.exe","9","Console","1","N/D"\r\n';
+    const p = perf.parseTasklist(csv);
+    assert.deepStrictEqual(p.map(x => x.name), ['Resolve.exe', 'node.exe']);
+    assert.deepStrictEqual(p.map(x => x.memoryMB), [1206, 12]);
+});
+check('processos de mesmo nome somam; apps de video aparecem como abertos; top vem ordenado e sem .exe', () => {
+    const s = perf.summarize([
+        { name: 'Resolve.exe', memoryMB: 4000 }, { name: 'obs64.exe', memoryMB: 300 }, { name: 'obs64.exe', memoryMB: 200 },
+        { name: 'chrome.exe', memoryMB: 900 }, { name: 'chrome.exe', memoryMB: 900 }
+    ]);
+    assert.deepStrictEqual(s.apps.obs, { running: true, memoryMB: 500 });
+    assert.deepStrictEqual(s.apps.capcut, { running: false, memoryMB: 0 });
+    assert.deepStrictEqual(s.top.map(x => x.name), ['Resolve', 'chrome', 'obs64']);
+    assert.strictEqual(s.top[1].memoryMB, 1800);
+});
+check('CPU: percentual entre instantaneos; sem intervalo vira null; nvidia-smi torto vira null', () => {
+    assert.strictEqual(perf.cpuPercent({ idle: 100, total: 200 }, { idle: 150, total: 300 }), 50);
+    assert.strictEqual(perf.cpuPercent({ idle: 1, total: 1 }, { idle: 1, total: 1 }), null);
+    assert.deepStrictEqual(perf.parseNvidiaSmi('37, 2210, 8188, 54\n'), { util: 37, memUsedMB: 2210, memTotalMB: 8188, tempC: 54 });
+    assert.strictEqual(perf.parseNvidiaSmi('36, 1954, 8188, 59.82').tempC, 60);
+    assert.strictEqual(perf.parseNvidiaSmi('N/A, 1, 2, 3'), null);
+    assert.strictEqual(perf.parseNvidiaSmi(''), null);
+});
+
 // --- pagina ---
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
