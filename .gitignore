@@ -28,3 +28,4 @@ journal/
 .taste-skill/
 node_modules/
 package-lock.json
+app-profile/
