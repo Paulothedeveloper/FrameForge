@@ -40,10 +40,23 @@ function newLogFile(prefix) {
     return path.join(logDir, `${prefix}-${Date.now()}.log`);
 }
 
-// execFile com lista de argumentos: nao passa por cmd.exe, entao o timeout
-// mata o proprio powershell.exe (com exec, morria so o cmd e o script seguia
-// rodando com "busy" ja liberado).
+// execFile com lista de argumentos (nada passa por cmd.exe). No estouro do
+// tempo a ARVORE inteira e encerrada com taskkill /T: matar so o powershell
+// deixaria DISM e jobs rodando com "busy" ja liberado. O retorno e chamado em
+// QUALQUER saida (fim normal, erro ao iniciar, tempo esgotado), e so depois
+// que o processo morreu.
 const POWERSHELL = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'];
+function runPowerShell(args, timeoutMs, done) {
+    let timedOut = false;
+    const child = execFile('powershell.exe', [...POWERSHELL, ...args],
+        { cwd: __dirname, maxBuffer: 10 * 1024 * 1024 },
+        (err) => { clearTimeout(timer); done(err, timedOut); });
+    const timer = setTimeout(() => {
+        timedOut = true;
+        execFile('taskkill', ['/T', '/F', '/PID', String(child.pid)], () => {});
+    }, timeoutMs);
+    return child;
+}
 const OPTIMIZE_TIMEOUT_MS = 60 * 60 * 1000; // DISM pode levar dezenas de minutos
 const UNDO_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -108,12 +121,9 @@ app.post('/optimize', (req, res) => {
 
     sendEvent({ progress: 0, status: 'Criando ponto de restauração...' });
 
-    // O retorno do execFile e chamado em QUALQUER saida (fim normal, erro ao
-    // iniciar, timeout), entao "busy" sempre e liberado.
-    const child = execFile('powershell.exe',
-        [...POWERSHELL, path.join(__dirname, 'optimizer.ps1'), '-Options', options.join(','), '-LogFile', logFile],
-        { cwd: __dirname, timeout: OPTIMIZE_TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 },
-        (err) => finish(err));
+    const child = runPowerShell(
+        [path.join(__dirname, 'optimizer.ps1'), '-Options', options.join(','), '-LogFile', logFile],
+        OPTIMIZE_TIMEOUT_MS, (err, timedOut) => finish(err, timedOut));
 
     let lastReadPos = 0;
     let finished = false;
@@ -157,9 +167,9 @@ app.post('/optimize', (req, res) => {
         });
     }
 
-    function finish(err) {
+    function finish(err, timedOut) {
         let endStatus = 'Otimização completa!';
-        if (err && err.killed) endStatus = 'Tempo esgotado: a otimização foi interrompida. O que já foi aplicado está no diário e pode ser desfeito.';
+        if (timedOut) endStatus = 'Tempo esgotado: a otimização foi interrompida. O que já foi aplicado está no diário e pode ser desfeito.';
         else if (err) endStatus = `Processo terminou com código ${err.code}`;
         finished = true;
         clearInterval(pollInterval);
@@ -194,8 +204,7 @@ app.post('/undo', (req, res) => {
     }
     busy = true;
 
-    execFile('powershell.exe', [...POWERSHELL, path.join(__dirname, 'optimizer.ps1'), '-Undo', '-LogFile', logFile],
-        { cwd: __dirname, timeout: UNDO_TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 }, (err) => {
+    runPowerShell([path.join(__dirname, 'optimizer.ps1'), '-Undo', '-LogFile', logFile], UNDO_TIMEOUT_MS, (err) => {
         fs.readFile(logFile, 'utf8', (readErr, text) => {
             busy = false;
             fs.unlink(logFile, () => {});
