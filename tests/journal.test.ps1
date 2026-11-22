@@ -8,6 +8,7 @@
 
 $key = 'HKCU:\Software\FrameForgeTest'
 $journal = Join-Path $env:TEMP ("frameforge-journal-test-" + [guid]::NewGuid().ToString('N') + '.json')
+$jdir = Join-Path $env:TEMP ("frameforge-journal-dir-" + [guid]::NewGuid().ToString('N'))
 $script:fails = 0
 
 function Assert {
@@ -114,11 +115,79 @@ try {
     $bad = Get-MachineRules $desktop
     $mods = @($bad.skips | ForEach-Object { "$($_.module)/$($_.item)" })
     Assert (($mods -contains 'power/*') -and ($mods -contains 'priority/*') -and @($bad.notices).Count -eq 1) 'WHEA recente bloqueia energia/CPU; eventos 2004 geram aviso do limite de commit'
+
+    # --- desfazer UM item (-Index) e a ordem entre execucoes ---
+    # Duas execucoes numa pasta propria: a 1 muda A e B, a 2 muda A de novo.
+    New-Item -ItemType Directory -Path $jdir | Out-Null
+    Enable-JournalTestMode -JournalDir $jdir
+    Set-ItemProperty -Path $key -Name 'A' -Value 1 -Type DWord
+    Set-ItemProperty -Path $key -Name 'B' -Value 1 -Type DWord
+    Start-Journal
+    Set-JournalModule 'test'
+    Set-RegTracked -Path $key -Name 'A' -Value 2
+    Set-RegTracked -Path $key -Name 'B' -Value 2
+    Add-JournalNote -Target 'limpeza' -Manual 'nao volta'
+    $run1 = $script:FFJournalPath
+    Start-Journal
+    Set-RegTracked -Path $key -Name 'A' -Value 3
+    $run2 = $script:FFJournalPath
+    Assert ((Split-Path $run1 -Leaf) -match '^000001-' -and (Split-Path $run2 -Leaf) -match '^000002-') 'duas execucoes geram dois diarios numerados em ordem'
+
+    $r = Undo-Journal -Path $run1 -Index 1
+    $e1 = @((Get-Content -LiteralPath $run1 -Raw -Encoding UTF8 | ConvertFrom-Json).entries)
+    Assert ($r.restored -eq 1 -and (Get-RegState $key 'B').value -eq 1 -and (Get-RegState $key 'A').value -eq 3) '-Index 1 desfaz so aquele item (B voltou, A intocado)'
+    Assert ($e1[1].undone -eq $true -and $e1[0].undone -eq $false -and $e1[2].undone -eq $false) '-Index marca so aquele item como desfeito no diario'
+
+    $r = Undo-Journal -Path $run1 -Index 0
+    Assert ($r.restored -eq 0 -and $r.refused -eq 1 -and (Get-RegState $key 'A').value -eq 3) 'item cujo alvo foi alterado de novo por execucao mais nova e recusado (A continua 3)'
+    Assert ("$($r.messages)" -match '000002-') 'a recusa diz qual execucao mais nova precisa ser desfeita antes'
+    $r = Undo-Journal -Path $run1
+    Assert ($r.restored -eq 0 -and $r.refused -eq 1 -and (Get-RegState $key 'A').value -eq 3) 'desfazer a execucao antiga inteira tambem nao passa por cima da mais nova'
+
+    $r = Undo-Journal -Path $run1 -Index 7
+    Assert ($r.restored -eq 0 -and $r.failed -eq 1) '-Index fora do diario: falha relatada, nada restaurado'
+    $r = Undo-Journal -Path $run1 -Index 1
+    Assert ($r.restored -eq 0 -and $r.failed -eq 0 -and $r.refused -eq 0) '-Index de item ja desfeito nao faz nada'
+
+    $r = Undo-Journal -Path $run2 -Index 0
+    Assert ($r.restored -eq 1 -and (Get-RegState $key 'A').value -eq 2) 'desfeita a mais nova, A volta ao valor da execucao anterior (2)'
+    $r = Undo-Journal -Path $run1 -Index 0
+    Assert ($r.restored -eq 1 -and (Get-RegState $key 'A').value -eq 1) 'agora o item antigo desfaz: A volta ao original (1)'
+
+    # Mesmo alvo duas vezes no mesmo diario: o item mais antigo espera o mais novo.
+    Start-Journal
+    Set-RegTracked -Path $key -Name 'A' -Value 5
+    Set-RegTracked -Path $key -Name 'A' -Value 6
+    $run3 = $script:FFJournalPath
+    $r = Undo-Journal -Path $run3 -Index 0
+    Assert ($r.refused -eq 1 -and (Get-RegState $key 'A').value -eq 6) 'no mesmo diario, item antigo do mesmo alvo e recusado enquanto o mais novo esta pendente'
+    $r = Undo-AllJournals
+    Assert ($r.failed -eq 0 -and $r.refused -eq 0 -and (Get-RegState $key 'A').value -eq 1) 'desfazer tudo continua indo da mais nova para a mais antiga (A = 1)'
+
+    # --- simulacao: mesma decisao, nenhuma escrita ---
+    $filesBefore = @(Get-ChildItem -LiteralPath $jdir -Filter '*.json').Count
+    Enable-JournalDryRun
+    Set-JournalModule 'test'
+    Set-RegTracked -Path $key -Name 'A' -Value 9
+    Set-RegTracked -Path $key -Name 'Novo' -Value 1
+    Set-RegTracked -Path $key -Name 'B' -Value 1          # ja no alvo: nao conta
+    Remove-RegTracked -Path $key -Name 'B'
+    Add-JournalNote -Target 'limpeza' -Manual 'nao volta'
+    $sim = @($script:FFJournalEntries)
+    Assert ((Get-RegState $key 'A').value -eq 1 -and -not (Get-RegState $key 'Novo').exists -and (Get-RegState $key 'B').value -eq 1) 'simulacao: nenhum valor de registro mudou'
+    Assert (@(Get-ChildItem -LiteralPath $jdir -Filter '*.json').Count -eq $filesBefore -and $null -eq $script:FFJournalPath) 'simulacao: nenhum diario gravado nem aberto (a pasta protegida nem chega a ser criada)'
+    Assert ($sim.Count -eq 4 -and $sim[0].before.value -eq 1 -and $sim[0].after.value -eq 9 -and $sim[3].type -eq 'manual') "simulacao: as 4 mudancas que seriam feitas ficam na memoria, com antes e depois (tem $($sim.Count))"
+    Disable-JournalDryRun
+    Start-Journal
+    Set-RegTracked -Path $key -Name 'A' -Value 9
+    Assert ((Get-RegState $key 'A').value -eq 9) 'simulacao desligada: volta a aplicar de verdade'
 }
 finally {
+    Disable-JournalDryRun
     Disable-JournalTestMode
     if (Test-Path $key) { Remove-Item $key -Recurse -Force }
     if (Test-Path $journal) { Remove-Item $journal -Force }
+    if (Test-Path -LiteralPath $jdir) { Remove-Item -LiteralPath $jdir -Recurse -Force }
 }
 
 Assert (-not (Test-Path $key)) 'chave de teste removida'

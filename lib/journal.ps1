@@ -23,6 +23,10 @@ $script:FFUtf8NoBom = New-Object System.Text.UTF8Encoding $false
 $script:FFGuidPattern = '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
 $script:FFTestJournalDir = $null
 $script:FFTestRegRoot = 'HKCU:\Software\FrameForgeTest'
+# Simulacao (optimizer.ps1 -DryRun): as funcoes *Tracked leem e decidem como
+# sempre, guardam na memoria o que mudariam e saem antes de alterar a maquina.
+# Nenhum diario e gravado. tests\dryrun.test.ps1 confere a saida de cada uma.
+$script:FFDryRun = $false
 # Administradores e SYSTEM
 $script:FFTrustedOwners = @('S-1-5-32-544', 'S-1-5-18')
 
@@ -107,6 +111,16 @@ function Enable-JournalTestMode {
 
 function Disable-JournalTestMode {
     $script:FFTestJournalDir = $null
+}
+
+function Enable-JournalDryRun {
+    $script:FFDryRun = $true
+    $script:FFJournalPath = $null
+    $script:FFJournalEntries = New-Object System.Collections.ArrayList
+}
+
+function Disable-JournalDryRun {
+    $script:FFDryRun = $false
 }
 
 # ======================= ONDE O DIARIO FICA =======================
@@ -409,6 +423,7 @@ function Set-JournalModule {
 
 function Save-Journal {
     param([string]$Path = $script:FFJournalPath, $Entries = $script:FFJournalEntries)
+    if ($script:FFDryRun) { return }
     $dir = Split-Path -Parent $Path
     if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
     $doc = [ordered]@{ version = 2; entries = @($Entries) }
@@ -439,6 +454,10 @@ function Add-JournalEntry {
     if ($Type -ne 'manual') {
         $why = Get-JournalTargetRefusal $e
         if ($why) { throw "Recusado pela lista fechada: $why" }
+    }
+    if ($script:FFDryRun) {
+        [void]$script:FFJournalEntries.Add($e)
+        return $e
     }
     if (-not $script:FFJournalPath) { Start-Journal }
     [void]$script:FFJournalEntries.Add($e)
@@ -556,6 +575,7 @@ function Set-RegTracked {
     $data.createdKeys = $created
     $after = @{ exists = $true; kind = $Type; value = $Value }
     $e = Add-JournalEntry -Type 'reg' -Target "$Path\$Name" -Before $before -After $after -Data $data
+    if ($script:FFDryRun) { return }
     try { Set-RegState $Path $Name $after } catch { Set-JournalFailed $e $_.Exception.Message }
 }
 
@@ -571,6 +591,7 @@ function Remove-RegTracked {
         Set-JournalFailed $e "leitura do valor anterior falhou: $($before.error); nao alterado"
         return
     }
+    if ($script:FFDryRun) { return }
     try { Set-RegState $Path $Name $after } catch { Set-JournalFailed $e $_.Exception.Message }
 }
 
@@ -615,6 +636,7 @@ function Stop-ServiceTracked {
     $status = "$($svc.Status)"
     if ($status -eq 'Stopped') { return $status }
     $e = Add-JournalEntry -Type 'servicestop' -Target $Name -Before @{ status = $status } -After @{ status = 'Stopped' }
+    if ($script:FFDryRun) { return $status }
     try { Stop-Service -Name $Name -Force -ErrorAction Stop } catch { Set-JournalFailed $e $_.Exception.Message }
     return $status
 }
@@ -628,6 +650,7 @@ function Set-ServiceTracked {
     $detail = Get-ServiceDetail $Name
     $before = @{ startType = "$($svc.StartType)"; start = $detail.start; delayedAutostart = $detail.delayedAutostart; hasTrigger = $detail.hasTrigger }
     $e = Add-JournalEntry -Type 'service' -Target $Name -Before $before -After @{ startType = $StartupType }
+    if ($script:FFDryRun) { return }
     try { Set-Service -Name $Name -StartupType $StartupType -ErrorAction Stop } catch { Set-JournalFailed $e $_.Exception.Message }
 }
 
@@ -664,6 +687,7 @@ function Set-PowerSchemeTracked {
     if (-not $before) { return $false }
     if ($before -eq $scheme) { return $true }
     $e = Add-JournalEntry -Type 'powerscheme' -Target $scheme -Before $before -After $scheme
+    if ($script:FFDryRun) { return $true }
     powercfg /setactive $scheme 2>&1 | Out-Null
     if ((Get-ActivePowerScheme) -ne $scheme) {
         Set-JournalFailed $e 'powercfg /setactive nao ativou o plano'
@@ -684,6 +708,7 @@ function Set-PowerTracked {
     if (-not $q) { return $false }
     if ($q.ac -eq $Ac) { return $true }
     $e = Add-JournalEntry -Type 'power' -Target $Name -Before @{ ac = $q.ac; dc = $q.dc } -After @{ ac = $Ac; dc = $q.dc } -Data @{ scheme = $scheme; subgroup = $t.subgroup; setting = $t.setting }
+    if ($script:FFDryRun) { return $true }
     powercfg /setacvalueindex $scheme $t.subgroup $t.setting $Ac 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Set-JournalFailed $e "powercfg /setacvalueindex saiu com codigo $LASTEXITCODE"
@@ -705,6 +730,7 @@ function Set-HibernateTracked {
     $data = @{}
     if ($null -ne $hiberboot.exists) { $data.hiberboot = $hiberboot }
     $e = Add-JournalEntry -Type 'hibernate' -Target 'hibernate' -Before $before -After $Enabled -Data $data
+    if ($script:FFDryRun) { return }
     $arg = 'off'
     if ($Enabled) { $arg = 'on' }
     powercfg /hibernate $arg 2>&1 | Out-Null
@@ -731,6 +757,7 @@ function Disable-TaskTracked {
     $before = Get-TaskState $TaskPath $TaskName
     if ($before -eq 'Absent' -or $before -eq 'Disabled' -or $before -eq 'Unknown') { return }
     $e = Add-JournalEntry -Type 'task' -Target "$TaskPath$TaskName" -Before $before -After 'Disabled' -Data @{ taskPath = $TaskPath; taskName = $TaskName }
+    if ($script:FFDryRun) { return }
     try { Disable-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName -ErrorAction Stop | Out-Null } catch { Set-JournalFailed $e $_.Exception.Message }
 }
 
@@ -748,6 +775,7 @@ function Register-TaskTracked {
         try { $data.xml = "$(Export-ScheduledTask -TaskPath '\' -TaskName $TaskName -ErrorAction Stop)" } catch { return $false }
     }
     $e = Add-JournalEntry -Type 'task' -Target "\$TaskName" -Before $before -After 'Ready' -Data $data
+    if ($script:FFDryRun) { return $true }
     try {
         Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Principal $Principal -Force -ErrorAction Stop | Out-Null
     } catch {
@@ -832,13 +860,49 @@ function Undo-JournalEntry {
     return $notes
 }
 
+# Mudanca reversivel, aplicada e ainda nao desfeita.
+function Test-EntryPending {
+    param($e)
+    return (-not $e.failed -and -not $e.undone -and $e.type -ne 'manual' -and $e.reversible -ne $false)
+}
+
+function Get-EntryKey {
+    param($e)
+    return "$($e.type)|$($e.target)"
+}
+
+# Alvos com mudanca pendente em diarios MAIS NOVOS que o indicado (mesma pasta):
+# chave "tipo|alvo" -> nome do diario. Desfazer um item antigo por cima de uma
+# mudanca mais nova no mesmo alvo gravaria o valor errado, entao e recusado.
+function Get-NewerPendingTargets {
+    param([string]$Path)
+    $map = @{}
+    $dir = Split-Path -Parent $Path
+    $leaf = Split-Path -Leaf $Path
+    if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { return $map }
+    foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter '*.json' -File | Where-Object { $_.Name -match '^\d{6}-' -and [string]::CompareOrdinal($_.Name, $leaf) -gt 0 } | Sort-Object Name)) {
+        try {
+            $doc = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        } catch { continue }
+        foreach ($x in @($doc.entries)) {
+            if ($x -and (Test-EntryPending $x)) { $map[(Get-EntryKey $x)] = $f.BaseName }
+        }
+    }
+    return $map
+}
+
 # Restaura em ordem inversa. Entradas ja desfeitas, que falharam ao aplicar ou
 # de outro modulo (quando -Module e informado) sao ignoradas, entao rodar duas
 # vezes da o mesmo resultado. Entrada fora da lista fechada e recusada e
 # reportada, nunca aplicada. Num processo elevado, arquivo que nao esta na
 # pasta protegida e recusado inteiro.
+# -Index N desfaz so a entrada N (a posicao dela no arquivo). Em qualquer modo,
+# uma entrada cujo alvo tem mudanca pendente mais nova (outro diario, ou mais
+# adiante neste e fora do que esta sendo desfeito agora) e recusada: primeiro
+# desfaz-se a mais nova. -IgnoreNewer e do Undo-AllJournals, que ja percorre
+# da mais nova para a mais antiga.
 function Undo-Journal {
-    param([string]$Path, [string]$Module)
+    param([string]$Path, [string]$Module, [int]$Index = -1, [switch]$IgnoreNewer)
     $messages = New-Object System.Collections.ArrayList
     $result = @{ restored = 0; failed = 0; manual = 0; refused = 0; messages = $messages }
 
@@ -856,9 +920,17 @@ function Undo-Journal {
         return $result
     }
     $changed = $false
+    if ($Index -ge $entries.Count) {
+        $result.failed = 1
+        [void]$messages.Add("Item $Index nao existe no diario $(Split-Path $Path -Leaf).")
+        return $result
+    }
+    $newer = @{}
+    if (-not $IgnoreNewer) { $newer = Get-NewerPendingTargets $Path }
 
     for ($i = $entries.Count - 1; $i -ge 0; $i--) {
         $e = $entries[$i]
+        if ($Index -ge 0 -and $i -ne $Index) { continue }
         if ($Module -and $e.module -ne $Module) { continue }
         if ($e.failed -or $e.undone) { continue }
         if ($e.type -eq 'manual' -or $e.reversible -eq $false) {
@@ -870,6 +942,17 @@ function Undo-Journal {
             continue
         }
         $why = Get-JournalEntryRefusal $e
+        if (-not $why) {
+            $k = Get-EntryKey $e
+            if ($newer.ContainsKey($k)) {
+                $why = "o mesmo alvo foi alterado depois pela execucao $($newer[$k]); desfaca ela primeiro"
+            } elseif ($Index -ge 0 -or $Module) {
+                # So no desfazer parcial: no completo a ordem inversa ja cuida disso.
+                for ($j = $i + 1; $j -lt $entries.Count; $j++) {
+                    if ((Test-EntryPending $entries[$j]) -and (Get-EntryKey $entries[$j]) -eq $k) { $why = 'o mesmo alvo tem uma mudanca mais nova nesta execucao; desfaca ela primeiro' }
+                }
+            }
+        }
         if ($why) {
             $result.refused++
             [void]$messages.Add("Recusado: $($e.target) - $why")
@@ -904,7 +987,7 @@ function Undo-AllJournals {
     if (-not (Test-Path -LiteralPath $dir)) { return $total }
     $files = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' -File | Sort-Object Name -Descending)
     foreach ($f in $files) {
-        $r = Undo-Journal -Path $f.FullName -Module $Module
+        $r = Undo-Journal -Path $f.FullName -Module $Module -IgnoreNewer
         if (($r.restored + $r.failed + $r.manual + $r.refused) -eq 0) { continue }
         $total.runs++
         [void]$messages.Add("Execucao $($f.BaseName): $($r.restored) restaurado(s), $($r.failed) falha(s), $($r.manual) sem desfazer automatico, $($r.refused) recusado(s).")

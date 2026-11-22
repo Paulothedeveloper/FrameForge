@@ -4,6 +4,21 @@
 # video) nunca derruba o restante da deteccao. Nos campos do perfil, falha de
 # leitura = $null (desconhecido), e as regras em lib\rules.ps1 tratam
 # desconhecido pelo lado seguro. Saida: um unico objeto JSON em stdout.
+#
+# -FromFile <json>: nao le a maquina; carrega um perfil pronto e so aplica as
+# regras. Serve a simulacao sobre perfis de teste (tests\fixtures) e ao modo de
+# demonstracao do servidor. O optimizer.ps1 so aceita isso junto com -DryRun.
+param([string]$FromFile)
+
+if ($FromFile) {
+    . (Join-Path $PSScriptRoot 'lib\rules.ps1')
+    $loaded = Get-Content -LiteralPath $FromFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $rules = Get-MachineRules $loaded
+    $loaded | Add-Member -NotePropertyName skips -NotePropertyValue @($rules.skips) -Force
+    $loaded | Add-Member -NotePropertyName notices -NotePropertyValue @($rules.notices) -Force
+    $loaded | ConvertTo-Json -Compress -Depth 6
+    exit 0
+}
 
 $result = [ordered]@{
     diskType  = "unknown"
@@ -22,6 +37,8 @@ $result = [ordered]@{
     hagsMode         = $null
     topApps          = $null
     vendorPowerTool  = $null
+    appProfiles      = $null
+    powerPlan        = $null
     skips   = @()
     notices = @()
 }
@@ -223,6 +240,32 @@ try {
         byCpu    = @($groups | Sort-Object cpuSeconds -Descending | Select-Object -First 5)
         byMemory = @($groups | Sort-Object memoryMB -Descending | Select-Object -First 5)
     }
+} catch {}
+
+# --- Perfil por aplicativo: instalado, aberto agora e quanto esta usando ---
+# running = $null quando a lista de processos nao pode ser lida.
+try {
+    $appProc = [ordered]@{ davinci = '^Resolve$'; premiere = '^Adobe Premiere Pro$'; capcut = '^CapCut$'; obs = '^obs(64|32)$' }
+    $list = @()
+    foreach ($k in $appProc.Keys) {
+        $g = @($groups | Where-Object { $_.name -match $appProc[$k] })
+        $running = $null
+        if ($null -ne $result.topApps) { $running = ($g.Count -gt 0) }
+        $list += [ordered]@{
+            id         = $k
+            installed  = [bool]$result.apps[$k]
+            running    = $running
+            cpuSeconds = [double](($g | Measure-Object cpuSeconds -Sum).Sum)
+            memoryMB   = [double](($g | Measure-Object memoryMB -Sum).Sum)
+        }
+    }
+    $result.appProfiles = $list
+} catch {}
+
+# --- Plano de energia ativo (so leitura) ---
+try {
+    $m = [regex]::Match((powercfg /getactivescheme 2>$null | Out-String), '([0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})')
+    if ($m.Success) { $result.powerPlan = $m.Groups[1].Value.ToLower() }
 } catch {}
 
 # --- Utilitario do fabricante que gerencia energia/ventoinha ---

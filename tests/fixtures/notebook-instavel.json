@@ -1,0 +1,124 @@
+{
+  "diskType": "SSD",
+  "ramGB": 32,
+  "cpuName": "Intel(R) Core(TM) i7-14700HX",
+  "gpu": {
+    "vendor": "NVIDIA",
+    "name": "NVIDIA GeForce RTX 4060 Laptop GPU"
+  },
+  "apps": {
+    "capcut": false,
+    "obs": true,
+    "davinci": true,
+    "premiere": false
+  },
+  "isAdmin": false,
+  "isLaptop": true,
+  "onBattery": false,
+  "memoryPressure": {
+    "resourceExhaustionEvents": 52,
+    "ramGB": 31.7,
+    "commitGB": 41.3,
+    "commitLimitGB": 63.4,
+    "pagefileSystemManaged": true
+  },
+  "instability": {
+    "kernelPower41": 8,
+    "whea": 12
+  },
+  "usesSearch": true,
+  "transparencyOn": true,
+  "hibernateEnabled": true,
+  "hagsMode": 2,
+  "topApps": {
+    "byCpu": [
+      {
+        "name": "Resolve",
+        "cpuSeconds": 5210,
+        "memoryMB": 6890
+      },
+      {
+        "name": "node",
+        "cpuSeconds": 1840,
+        "memoryMB": 2140
+      },
+      {
+        "name": "python",
+        "cpuSeconds": 960,
+        "memoryMB": 730
+      },
+      {
+        "name": "obs64",
+        "cpuSeconds": 410,
+        "memoryMB": 512
+      },
+      {
+        "name": "explorer",
+        "cpuSeconds": 205,
+        "memoryMB": 301
+      }
+    ],
+    "byMemory": [
+      {
+        "name": "Resolve",
+        "cpuSeconds": 5210,
+        "memoryMB": 6890
+      },
+      {
+        "name": "node",
+        "cpuSeconds": 1840,
+        "memoryMB": 2140
+      },
+      {
+        "name": "msedge",
+        "cpuSeconds": 190,
+        "memoryMB": 1620
+      },
+      {
+        "name": "python",
+        "cpuSeconds": 960,
+        "memoryMB": 730
+      },
+      {
+        "name": "obs64",
+        "cpuSeconds": 410,
+        "memoryMB": 512
+      }
+    ]
+  },
+  "vendorPowerTool": [
+    "PredatorSense",
+    "Intel Dynamic Tuning (DTT)"
+  ],
+  "appProfiles": [
+    {
+      "id": "davinci",
+      "installed": true,
+      "running": true,
+      "cpuSeconds": 5210,
+      "memoryMB": 6890
+    },
+    {
+      "id": "premiere",
+      "installed": false,
+      "running": false,
+      "cpuSeconds": 0,
+      "memoryMB": 0
+    },
+    {
+      "id": "capcut",
+      "installed": false,
+      "running": false,
+      "cpuSeconds": 0,
+      "memoryMB": 0
+    },
+    {
+      "id": "obs",
+      "installed": true,
+      "running": true,
+      "cpuSeconds": 410,
+      "memoryMB": 512
+    }
+  ],
+  "powerPlan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+}
