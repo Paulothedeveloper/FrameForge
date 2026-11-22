@@ -72,23 +72,37 @@ try {
 # A lista de nomes e lida uma vez so e reaproveitada por todas as buscas
 # (editores, streamers e utilitarios de fabricante).
 $script:installedNames = $null
+# $true quando alguma das fontes nao pode ser lida: a lista pode estar
+# incompleta, entao "nao achei" deixa de significar "nao esta instalado".
+$script:installedIncomplete = $false
 function Get-InstalledNames {
     if ($null -ne $script:installedNames) { return $script:installedNames }
     $names = @()
+    foreach ($root in @(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    )) {
+        # Chave ausente = nada instalado ali, nao e falha.
+        if (-not (Test-Path -LiteralPath $root)) { continue }
+        try {
+            # GetValue direto: Get-ItemProperty com curinga lanca erro de
+            # conversao numa unica entrada malformada e perde o resto.
+            foreach ($k in Get-ChildItem -LiteralPath $root -ErrorAction Stop) {
+                $n = $k.GetValue('DisplayName')
+                if ($n) { $names += "$n" }
+            }
+        } catch { $script:installedIncomplete = $true }
+    }
     try {
-        $names += @(Get-ItemProperty -Path @(
-            'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
-            'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
-            'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
-        ) -ErrorAction SilentlyContinue | ForEach-Object { $_.DisplayName } | Where-Object { $_ })
-    } catch {}
-    try {
-        $names += @(Get-AppxPackage -ErrorAction SilentlyContinue | ForEach-Object { $_.Name; $_.PackageFullName } | Where-Object { $_ })
-    } catch {}
+        $names += @(Get-AppxPackage -ErrorAction Stop | ForEach-Object { $_.Name; $_.PackageFullName } | Where-Object { $_ })
+    } catch { $script:installedIncomplete = $true }
     $script:installedNames = $names
     return $names
 }
 
+# $true = achou; $false = procurou em tudo e nao achou; $null = nao achou, mas
+# alguma fonte falhou (desconhecido).
 function Test-AppInstalled {
     param([string[]]$NamePatterns, [string[]]$CommonPaths)
 
@@ -99,26 +113,29 @@ function Test-AppInstalled {
     foreach ($p in $CommonPaths) {
         if (Test-Path $p -ErrorAction SilentlyContinue) { return $true }
     }
+    if ($script:installedIncomplete) { return $null }
     return $false
 }
 
+# Nos apps de video o desconhecido conta como "nao encontrado": so muda qual
+# preset e sugerido, nunca o que e aplicado.
 try {
-    $result.apps.capcut = Test-AppInstalled -NamePatterns @('CapCut') -CommonPaths @(
+    $result.apps.capcut = [bool](Test-AppInstalled -NamePatterns @('CapCut') -CommonPaths @(
         "$env:ProgramFiles\CapCut", "$env:LOCALAPPDATA\CapCut", "${env:ProgramFiles(x86)}\CapCut"
-    )
+    ))
 } catch {}
 try {
-    $result.apps.obs = Test-AppInstalled -NamePatterns @('OBS Studio') -CommonPaths @(
+    $result.apps.obs = [bool](Test-AppInstalled -NamePatterns @('OBS Studio') -CommonPaths @(
         "$env:ProgramFiles\obs-studio", "${env:ProgramFiles(x86)}\obs-studio"
-    )
+    ))
 } catch {}
 try {
-    $result.apps.davinci = Test-AppInstalled -NamePatterns @('DaVinci Resolve') -CommonPaths @(
+    $result.apps.davinci = [bool](Test-AppInstalled -NamePatterns @('DaVinci Resolve') -CommonPaths @(
         "$env:ProgramFiles\Blackmagic Design\DaVinci Resolve"
-    )
+    ))
 } catch {}
 try {
-    $result.apps.premiere = Test-AppInstalled -NamePatterns @('Adobe Premiere Pro') -CommonPaths @()
+    $result.apps.premiere = [bool](Test-AppInstalled -NamePatterns @('Adobe Premiere Pro') -CommonPaths @())
 } catch {}
 
 try {
@@ -218,11 +235,17 @@ try {
         'Lenovo Vantage' = 'Lenovo\s?Vantage|LenovoCompanion'
         'MSI Center'     = 'MSI\s?Center'
     }
+    $unknown = $false
     foreach ($k in $vendorApps.Keys) {
-        if (Test-AppInstalled -NamePatterns @($vendorApps[$k]) -CommonPaths @()) { $tools += $k }
+        $hit = Test-AppInstalled -NamePatterns @($vendorApps[$k]) -CommonPaths @()
+        if ($hit) { $tools += $k }
+        elseif ($null -eq $hit) { $unknown = $true }
     }
     if (Get-Service -Name ipfsvc, dptftcs -ErrorAction SilentlyContinue) { $tools += 'Intel Dynamic Tuning (DTT)' }
-    $result.vendorPowerTool = $tools
+    # Lista vazia so quer dizer "nenhum" se deu para ler os programas
+    # instalados. Leitura incompleta sem nenhum achado = desconhecido ($null),
+    # e as regras pulam os ajustes finos de energia.
+    if ($tools.Count -gt 0 -or -not $unknown) { $result.vendorPowerTool = $tools }
 } catch {}
 
 # --- Regras: o que sera pulado nesta maquina e por que (mesma funcao que o optimizer usa) ---
