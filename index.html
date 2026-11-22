@@ -539,6 +539,33 @@
         // antes de entrar em innerHTML.
         const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         let machineSkips = [];
+        // Todo POST leva este cabecalho: o servidor recusa o que vier sem ele.
+        const FF_HEADERS = { 'Content-Type': 'application/json', 'X-FrameForge': '1' };
+
+        // Leitor do fluxo de eventos do /optimize. Uma leitura da rede pode
+        // cortar um evento (ou um caractere acentuado) no meio: o que sobra
+        // sem quebra de linha fica guardado ate a proxima leitura.
+        // <sse-reader>
+        function createSseReader(onEvent) {
+            const decoder = new TextDecoder();
+            let buf = '';
+            const drain = (final) => {
+                const lines = buf.split('\n');
+                buf = final ? '' : lines.pop();
+                lines.forEach(line => {
+                    line = line.trim();
+                    if (!line.startsWith('data: ')) return;
+                    let data;
+                    try { data = JSON.parse(line.slice(6)); } catch (e) { return; }
+                    onEvent(data);
+                });
+            };
+            return {
+                push(bytes) { buf += decoder.decode(bytes, { stream: true }); drain(false); },
+                end() { buf += decoder.decode(); drain(true); }
+            };
+        }
+        // </sse-reader>
 
         const presets = [
             {
@@ -656,11 +683,11 @@
                     </div>
                     <div class="hardware-item">
                         <div class="hardware-label">Processador</div>
-                        <div class="hardware-value">${hw.cpuName || 'Não identificado'}</div>
+                        <div class="hardware-value">${esc(hw.cpuName || 'Não identificado')}</div>
                     </div>
                     <div class="hardware-item">
                         <div class="hardware-label">GPU</div>
-                        <div class="hardware-value">${(hw.gpu && hw.gpu.name) || 'Não identificado'}</div>
+                        <div class="hardware-value">${esc((hw.gpu && hw.gpu.name) || 'Não identificado')}</div>
                     </div>
                     <div class="hardware-item" style="grid-column: 1 / -1;">
                         <div class="hardware-label">Apps de vídeo/streaming encontrados</div>
@@ -764,7 +791,7 @@
             const btn = ev.currentTarget;
             btn.disabled = true;
             try {
-                const res = await fetch('/undo', { method: 'POST' });
+                const res = await fetch('/undo', { method: 'POST', headers: FF_HEADERS });
                 const data = await res.json();
                 const lines = data.lines || [data.error || 'Falha ao desfazer'];
                 results.classList.add('active');
@@ -814,25 +841,17 @@
                 selected.some(id => slowModules.includes(id)) ? 'block' : 'none';
 
             try {
-                const response = await fetch('http://localhost:3000/optimize', {
+                const response = await fetch('/optimize', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: FF_HEADERS,
                     body: JSON.stringify({ options: selected })
                 });
+                if (!response.ok) {
+                    const problem = await response.json().catch(() => ({}));
+                    throw new Error(problem.error || ('servidor respondeu ' + response.status));
+                }
 
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-
-                    const text = decoder.decode(value);
-                    const lines = text.split('\n').filter(l => l.trim());
-
-                    lines.forEach(line => {
-                        if (line.startsWith('data: ')) {
-                            const data = JSON.parse(line.slice(6));
+                const sse = createSseReader(data => {
                             
                             if (data.progress !== undefined) {
                                 progressBar.style.width = data.progress + '%';
@@ -866,12 +885,17 @@
                                 rebootBtn.onclick = () => {
                                     rebootBtn.disabled = true;
                                     rebootBtn.textContent = 'Reiniciando em 10s...';
-                                    fetch('http://localhost:3000/reboot', { method: 'POST' });
+                                    fetch('/reboot', { method: 'POST', headers: FF_HEADERS });
                                 };
                             }
-                        }
-                    });
+                });
+                const reader = response.body.getReader();
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    sse.push(value);
                 }
+                sse.end();
             } catch (error) {
                 alert('Erro ao otimizar: ' + error.message);
             } finally {
