@@ -33,20 +33,32 @@ function Send-Status {
 }
 
 # --- Modo desfazer: optimizer.ps1 -Undo [-Journal <arquivo>] [-Module <nome>] ---
-# Restaura, em ordem inversa, o que o diario registrou. Sem -Journal usa o
-# diario mais recente. Nao cria ponto de restauracao nem aplica nada novo.
+# Restaura, em ordem inversa, o que o diario registrou. Sem -Journal desfaz
+# TODAS as execucoes ainda nao desfeitas, da mais nova para a mais antiga (o
+# que volta e o estado de antes da primeira). Nao cria ponto de restauracao
+# nem aplica nada novo. Cada entrada e conferida contra a lista fechada de
+# lib\journal.ps1; diario fora da pasta protegida e recusado.
 if ($Undo) {
     try {
-        if (-not $Journal) { $Journal = Get-LatestJournal }
-        if (-not $Journal -or -not (Test-Path -LiteralPath $Journal)) {
-            Send-Status "Nenhum diario de mudancas encontrado: nada a desfazer."
-            Send-Progress 100
-            exit 0
+        if ($Journal) {
+            if (-not (Test-Path -LiteralPath $Journal)) {
+                Send-Status "Diario nao encontrado: nada a desfazer."
+                Send-Progress 100
+                exit 0
+            }
+            Send-Status "Desfazendo o diario $(Split-Path $Journal -Leaf)..."
+            $undoResult = Undo-Journal -Path $Journal -Module $Module
+            $undoResult.runs = 1
+        } else {
+            Send-Status "Desfazendo todas as execucoes ainda nao desfeitas..."
+            $undoResult = Undo-AllJournals -Module $Module
         }
-        Send-Status "Desfazendo o diario $(Split-Path $Journal -Leaf)..."
-        $undoResult = Undo-Journal -Path $Journal -Module $Module
         foreach ($m in $undoResult.messages) { Send-Status $m }
-        Send-Status "Desfazer concluido: $($undoResult.restored) item(ns) restaurado(s), $($undoResult.failed) falha(s), $($undoResult.manual) sem desfazer automatico."
+        if ($undoResult.runs -eq 0) {
+            Send-Status "Nenhuma mudanca pendente no diario: nada a desfazer."
+        } else {
+            Send-Status "Desfazer concluido: $($undoResult.runs) execucao(oes) revertida(s), $($undoResult.restored) item(ns) restaurado(s), $($undoResult.failed) falha(s), $($undoResult.refused) recusado(s), $($undoResult.manual) sem desfazer automatico."
+        }
         Send-Progress 100
         exit 0
     } catch {
@@ -114,25 +126,26 @@ try {
                     # Alto desempenho (plano padrao do Windows). Nada de travar a
                     # CPU fora do estado ocioso nem de manter todos os nucleos
                     # acordados: so gera calor constante, sem ganho em edicao.
-                    if (-not (Set-PowerSchemeTracked '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c')) {
-                        Send-Status "Pulado: plano Alto desempenho - indisponivel nesta maquina, plano atual mantido."
-                    }
-                    if (-not (Test-Skip 'power' 'settings')) {
+                    # Os ajustes so entram se a troca de plano deu certo: assim
+                    # eles valem para o Alto desempenho e nunca para o plano que
+                    # o usuario (ou o fabricante) estava usando.
+                    if (-not (Set-PowerSchemeTracked)) {
+                        Send-Status "Pulado: plano Alto desempenho - indisponivel nesta maquina; plano atual mantido e nenhum ajuste de energia alterado."
+                    } elseif (-not (Test-Skip 'power' 'settings')) {
                         # So indices AC (na tomada): na bateria o notebook continua
                         # apagando a tela e suspendendo normalmente.
-                        $scheme = Get-ActivePowerScheme
                         $acSettings = @(
-                            @('SUB_VIDEO', 'VIDEOIDLE', 0),
-                            @('SUB_DISK', 'DISKIDLE', 0),
-                            @('SUB_SLEEP', 'STANDBYIDLE', 0),
-                            @('SUB_PROCESSOR', 'PROCTHROTTLEMAX', 100)
+                            @('VIDEOIDLE', 0),
+                            @('DISKIDLE', 0),
+                            @('STANDBYIDLE', 0),
+                            @('PROCTHROTTLEMAX', 100)
                         )
                         foreach ($s in $acSettings) {
-                            if (-not (Set-PowerTracked -Scheme $scheme -SubGroup $s[0] -Setting $s[1] -Ac $s[2])) {
-                                Send-Status "Pulado: ajuste de energia $($s[1]) - valor anterior ilegivel ou recusado, nao alterado."
+                            if (-not (Set-PowerTracked -Name $s[0] -Ac $s[1])) {
+                                Send-Status "Pulado: ajuste de energia $($s[0]) - valor anterior ilegivel ou recusado, nao alterado."
                             }
                         }
-                        if ($scheme) { powercfg /setactive $scheme 2>&1 | Out-Null }
+                        powercfg /setactive $script:FFHighPerfScheme 2>&1 | Out-Null
                     }
                 }
             }
@@ -195,15 +208,8 @@ try {
                 Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search" -Name "BingSearchEnabled" -Value 0
                 Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search" -Name "CortanaConsent" -Value 0
 
-                $tasks = @(
-                    "\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser",
-                    "\Microsoft\Windows\Application Experience\ProgramDataUpdater",
-                    "\Microsoft\Windows\Customer Experience Improvement Program\Consolidator",
-                    "\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip",
-                    "\Microsoft\Windows\DiskDiagnostic\Microsoft-Windows-DiskDiagnosticDataCollector",
-                    "\Microsoft\Windows\Feedback\Siuf\DmClient",
-                    "\Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload"
-                )
+                # A lista de tarefas e a mesma que o desfazer aceita (lib\journal.ps1).
+                $tasks = $script:FFTelemetryTasks
                 foreach ($t in $tasks) {
                     $name = Split-Path $t -Leaf
                     $path = Split-Path $t -Parent
@@ -233,9 +239,12 @@ try {
                 Send-Status "[$current/$total] Limpando Disco (WinSxS, Update cache, Lixeira)..."
                 Add-JournalNote -Target 'Lixeira, cache do Windows Update, logs CBS e WinSxS (DISM)' -Manual 'Arquivos apagados nao voltam; o Windows Update baixa de novo o que precisar.'
                 Clear-RecycleBin -Force -ErrorAction SilentlyContinue
-                Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
+                # O Windows Update so e parado para liberar o cache e volta ao
+                # estado em que estava: se estava parado, termina parado. A
+                # parada vai no diario para o caso de a execucao morrer no meio.
+                $wuBefore = Stop-ServiceTracked -Name wuauserv
                 Remove-Item -Path "$env:SystemRoot\SoftwareDistribution\Download\*" -Recurse -Force -ErrorAction SilentlyContinue
-                Start-Service -Name wuauserv -ErrorAction SilentlyContinue
+                if ($wuBefore -eq 'Running') { Start-Service -Name wuauserv -ErrorAction SilentlyContinue }
                 Remove-Item -Path "$env:SystemRoot\Logs\CBS\*" -Recurse -Force -ErrorAction SilentlyContinue
                 Start-Process -FilePath "Dism.exe" -ArgumentList "/online","/Cleanup-Image","/StartComponentCleanup","/Quiet" -Wait -NoNewWindow -ErrorAction SilentlyContinue
             }
@@ -321,15 +330,23 @@ try {
 
             'startup' {
                 Send-Status "[$current/$total] Desabilitando itens de inicialização pesados..."
-                $heavyStartup = @('Teams','Spotify','Discord','Skype','OneDrive','CCleaner Updater','Adobe Updater Startup Utility','Steam Client Bootstrapper')
+                # Mesma lista de nomes que o desfazer aceita (lib\journal.ps1).
+                $heavyStartup = $script:FFStartupNames
                 try {
                     $items = Get-CimInstance Win32_StartupCommand -ErrorAction SilentlyContinue
                     foreach ($item in $items) {
                         foreach ($h in $heavyStartup) {
-                            if ($item.Name -like "*$h*") {
+                            # Itens da pasta Inicializar (Location sem "HK") nao sao
+                            # valores de registro e ficam como estao.
+                            if ($item.Name -like "*$h*" -and $item.Location -match '^HK') {
                                 # O comando removido fica no diario: o desfazer recria
                                 # o valor exatamente como era.
-                                Remove-RegTracked -Path "Registry::$($item.Location)" -Name $item.Name
+                                try {
+                                    Remove-RegTracked -Path "Registry::$($item.Location)" -Name $item.Name
+                                } catch {
+                                    Send-Status "Pulado: item de inicializacao $($item.Name) - $($_.Exception.Message)"
+                                }
+                                break
                             }
                         }
                     }
