@@ -1,0 +1,101 @@
+{
+  "diskType": "SSD",
+  "ramGB": 64,
+  "cpuName": "AMD Ryzen 9 7950X 16-Core Processor",
+  "gpu": {
+    "vendor": "AMD",
+    "name": "AMD Radeon RX 7900 XT"
+  },
+  "apps": {
+    "capcut": true,
+    "obs": true,
+    "davinci": false,
+    "premiere": true
+  },
+  "isAdmin": true,
+  "isLaptop": false,
+  "onBattery": false,
+  "memoryPressure": {
+    "resourceExhaustionEvents": 0,
+    "ramGB": 63.9,
+    "commitGB": 18.2,
+    "commitLimitGB": 73.4,
+    "pagefileSystemManaged": false
+  },
+  "instability": {
+    "kernelPower41": 0,
+    "whea": 0
+  },
+  "usesSearch": false,
+  "transparencyOn": false,
+  "hibernateEnabled": true,
+  "hagsMode": 1,
+  "topApps": {
+    "byCpu": [
+      {
+        "name": "Adobe Premiere Pro",
+        "cpuSeconds": 3020,
+        "memoryMB": 9120
+      },
+      {
+        "name": "obs64",
+        "cpuSeconds": 880,
+        "memoryMB": 640
+      },
+      {
+        "name": "CapCut",
+        "cpuSeconds": 310,
+        "memoryMB": 1210
+      }
+    ],
+    "byMemory": [
+      {
+        "name": "Adobe Premiere Pro",
+        "cpuSeconds": 3020,
+        "memoryMB": 9120
+      },
+      {
+        "name": "CapCut",
+        "cpuSeconds": 310,
+        "memoryMB": 1210
+      },
+      {
+        "name": "obs64",
+        "cpuSeconds": 880,
+        "memoryMB": 640
+      }
+    ]
+  },
+  "vendorPowerTool": [],
+  "appProfiles": [
+    {
+      "id": "davinci",
+      "installed": false,
+      "running": false,
+      "cpuSeconds": 0,
+      "memoryMB": 0
+    },
+    {
+      "id": "premiere",
+      "installed": true,
+      "running": true,
+      "cpuSeconds": 3020,
+      "memoryMB": 9120
+    },
+    {
+      "id": "capcut",
+      "installed": true,
+      "running": true,
+      "cpuSeconds": 310,
+      "memoryMB": 1210
+    },
+    {
+      "id": "obs",
+      "installed": true,
+      "running": true,
+      "cpuSeconds": 880,
+      "memoryMB": 640
+    }
+  ],
+  "powerPlan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+}

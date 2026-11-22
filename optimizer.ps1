@@ -1,17 +1,19 @@
-﻿#Requires -RunAsAdministrator
-param(
+﻿param(
     [string]$Options,
     [string]$LogFile = "$env:TEMP\frameforge-progress.log",
     [switch]$Undo,
     [string]$Journal,
-    [string]$Module
+    [string]$Module,
+    # Posicao de UM item dentro do diario indicado em -Journal (desfazer por item).
+    [int]$Entry = -1,
+    # Simulacao: percorre os modulos, le a maquina, decide pelo perfil e relata
+    # o que mudaria, sem alterar nada. E o unico modo que roda sem admin.
+    [switch]$DryRun,
+    # So na simulacao: perfil da maquina vindo de um arquivo (testes e demonstracao).
+    [string]$MachineFile
 )
 
 $selectedOptions = $Options -split ','
-
-# Diario de mudancas (Set-*Tracked, Undo-Journal) e regras por perfil da maquina.
-. (Join-Path $PSScriptRoot 'lib\journal.ps1')
-. (Join-Path $PSScriptRoot 'lib\rules.ps1')
 
 # Write-Host, quando capturado via pipe redirecionado por um processo externo,
 # tem encoding imprevisivel neste PowerShell 5.1 (confirmado: corrompe acentos
@@ -22,6 +24,22 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding $false
 # Reseta o arquivo de log no inicio desta execucao
 [System.IO.File]::WriteAllText($LogFile, "", $utf8NoBom)
 
+# Travas de entrada, antes de carregar ou tocar qualquer coisa. Aplicar e
+# desfazer exigem admin (era o "#Requires -RunAsAdministrator"; saiu para a
+# simulacao poder rodar sem elevacao). Falha ao conferir = nao elevado.
+$isElevated = $false
+try {
+    $isElevated = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+} catch {}
+if (-not $DryRun -and -not $isElevated) { [System.IO.File]::AppendAllText($LogFile, "[ERROR:Aplicar e desfazer exigem o FrameForge aberto como Administrador. Sem isso so a simulacao funciona.]`n", $utf8NoBom); exit 1 }
+if ($DryRun -and $Undo) { [System.IO.File]::AppendAllText($LogFile, "[ERROR:A simulacao nao desfaz nada: -DryRun e -Undo nao combinam.]`n", $utf8NoBom); exit 1 }
+if ($MachineFile -and -not $DryRun) { [System.IO.File]::AppendAllText($LogFile, "[ERROR:-MachineFile so vale na simulacao (-DryRun).]`n", $utf8NoBom); exit 1 }
+
+# Diario de mudancas (Set-*Tracked, Undo-Journal) e regras por perfil da maquina.
+. (Join-Path $PSScriptRoot 'lib\journal.ps1')
+. (Join-Path $PSScriptRoot 'lib\rules.ps1')
+if ($DryRun) { Enable-JournalDryRun }
+
 function Send-Progress {
     param($Percent)
     [System.IO.File]::AppendAllText($LogFile, "[PROGRESS:$Percent]`n", $utf8NoBom)
@@ -30,6 +48,22 @@ function Send-Progress {
 function Send-Status {
     param($Message)
     [System.IO.File]::AppendAllText($LogFile, "[STATUS:$Message]`n", $utf8NoBom)
+}
+
+# Estado de um modulo: start, done ou skipped (pulado inteiro pelo perfil).
+function Send-Module {
+    param([string]$Id, [string]$State)
+    [System.IO.File]::AppendAllText($LogFile, "[MODULE:${Id}:$State]`n", $utf8NoBom)
+}
+
+# Uma mudanca (feita, ou que seria feita na simulacao), em JSON de uma linha.
+# O XML de tarefa e a lista de chaves criadas ficam de fora: a tela nao usa.
+function Send-Item {
+    param($e)
+    $o = [ordered]@{ module = $e.module; type = $e.type; target = $e.target; before = $e.before; after = $e.after; reversible = $e.reversible; manual = $e.manual; failed = $e.failed }
+    if ($e.failed) { $o.error = "$($e['error'])" }
+    $json = (ConvertTo-Json -InputObject $o -Compress -Depth 4) -replace "[`r`n]", ' '
+    [System.IO.File]::AppendAllText($LogFile, "[ITEM:$json]`n", $utf8NoBom)
 }
 
 # --- Modo desfazer: optimizer.ps1 -Undo [-Journal <arquivo>] [-Module <nome>] ---
@@ -46,8 +80,9 @@ if ($Undo) {
                 Send-Progress 100
                 exit 0
             }
-            Send-Status "Desfazendo o diario $(Split-Path $Journal -Leaf)..."
-            $undoResult = Undo-Journal -Path $Journal -Module $Module
+            if ($Entry -ge 0) { Send-Status "Desfazendo o item $Entry do diario $(Split-Path $Journal -Leaf)..." }
+            else { Send-Status "Desfazendo o diario $(Split-Path $Journal -Leaf)..." }
+            $undoResult = Undo-Journal -Path $Journal -Module $Module -Index $Entry
             $undoResult.runs = 1
         } else {
             Send-Status "Desfazendo todas as execucoes ainda nao desfeitas..."
@@ -79,10 +114,12 @@ if ($Undo) {
 # caem no lado seguro (pulam o item).
 $machine = $null
 try {
-    $machine = & (Join-Path $PSScriptRoot 'hardware-detect.ps1') | ConvertFrom-Json
+    if ($MachineFile) { $machine = & (Join-Path $PSScriptRoot 'hardware-detect.ps1') -FromFile $MachineFile | ConvertFrom-Json }
+    else { $machine = & (Join-Path $PSScriptRoot 'hardware-detect.ps1') | ConvertFrom-Json }
 } catch {}
 $rules = Get-MachineRules $machine
 $script:skipCount = 0
+$script:moduleSkipped = $false
 
 # Devolve $true (e avisa o motivo) quando a regra da maquina manda pular.
 function Test-Skip {
@@ -91,27 +128,32 @@ function Test-Skip {
     if ($hit) {
         Send-Status "Pulado: $($hit.label) - $($hit.reason)"
         $script:skipCount++
+        if ($Item -eq '*') { $script:moduleSkipped = $true }
         return $true
     }
     return $false
 }
 
 try {
-    Send-Status "Criando ponto de restauração..."
-    # Rede extra, nao o unico desfazer: o diario abaixo desfaz item a item.
-    # Checkpoint-Computer pode travar indefinidamente (VSS lento/ocupado em alguns
-    # discos). Roda em Job com timeout: se nao terminar em 20s, segue a otimizacao
-    # mesmo assim em vez de travar o processo inteiro por causa do restore point.
-    Enable-ComputerRestore -Drive "C:\" -ErrorAction SilentlyContinue
-    $restoreJob = Start-Job -ScriptBlock {
-        Checkpoint-Computer -Description "FrameForge - Antes" -RestorePointType "MODIFY_SETTINGS" -ErrorAction SilentlyContinue
+    if (-not $DryRun) {
+        Send-Status "Criando ponto de restauração..."
+        # Rede extra, nao o unico desfazer: o diario abaixo desfaz item a item.
+        # Checkpoint-Computer pode travar indefinidamente (VSS lento/ocupado em alguns
+        # discos). Roda em Job com timeout: se nao terminar em 20s, segue a otimizacao
+        # mesmo assim em vez de travar o processo inteiro por causa do restore point.
+        Enable-ComputerRestore -Drive "C:\" -ErrorAction SilentlyContinue
+        $restoreJob = Start-Job -ScriptBlock {
+            Checkpoint-Computer -Description "FrameForge - Antes" -RestorePointType "MODIFY_SETTINGS" -ErrorAction SilentlyContinue
+        }
+        $restoreDone = Wait-Job $restoreJob -Timeout 20
+        if (-not $restoreDone) {
+            Send-Status "Ponto de restauracao esta demorando, continuando sem esperar..."
+            Stop-Job $restoreJob -ErrorAction SilentlyContinue
+        }
+        Remove-Job $restoreJob -Force -ErrorAction SilentlyContinue
+    } else {
+        Send-Status "Simulacao: nenhum ponto de restauracao e criado e nada e alterado."
     }
-    $restoreDone = Wait-Job $restoreJob -Timeout 20
-    if (-not $restoreDone) {
-        Send-Status "Ponto de restauracao esta demorando, continuando sem esperar..."
-        Stop-Job $restoreJob -ErrorAction SilentlyContinue
-    }
-    Remove-Job $restoreJob -Force -ErrorAction SilentlyContinue
 
     if (-not $machine) {
         Send-Status "Aviso: nao foi possivel ler o perfil da maquina; itens que dependem dele serao pulados."
@@ -125,6 +167,9 @@ try {
         $current++
         $percent = [int](($current / $total) * 100)
         Set-JournalModule $option
+        $script:moduleSkipped = $false
+        $firstEntry = $script:FFJournalEntries.Count
+        Send-Module $option 'start'
 
         switch ($option) {
             'power' {
@@ -152,7 +197,7 @@ try {
                                 Send-Status "Pulado: ajuste de energia $($s[0]) - valor anterior ilegivel ou recusado, nao alterado."
                             }
                         }
-                        powercfg /setactive $script:FFHighPerfScheme 2>&1 | Out-Null
+                        if (-not $DryRun) { powercfg /setactive $script:FFHighPerfScheme 2>&1 | Out-Null }
                     }
                 }
             }
@@ -227,33 +272,39 @@ try {
             'network' {
                 Send-Status "[$current/$total] Otimizando Rede..."
                 Add-JournalNote -Target 'netsh int tcp set global' -Manual 'Para voltar ao padrao do Windows: netsh int tcp set global autotuninglevel=normal congestionprovider=default ecncapability=default rss=enabled'
-                netsh int tcp set global autotuninglevel=normal 2>&1 | Out-Null
-                netsh int tcp set global chimney=enabled 2>&1 | Out-Null
-                netsh int tcp set global congestionprovider=ctcp 2>&1 | Out-Null
-                netsh int tcp set global rss=enabled 2>&1 | Out-Null
-                netsh int tcp set global ecncapability=enabled 2>&1 | Out-Null
+                if (-not $DryRun) {
+                    netsh int tcp set global autotuninglevel=normal 2>&1 | Out-Null
+                    netsh int tcp set global chimney=enabled 2>&1 | Out-Null
+                    netsh int tcp set global congestionprovider=ctcp 2>&1 | Out-Null
+                    netsh int tcp set global rss=enabled 2>&1 | Out-Null
+                    netsh int tcp set global ecncapability=enabled 2>&1 | Out-Null
+                }
                 Set-RegTracked -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" -Name "TcpAckFrequency" -Value 1
             }
 
             'temp' {
                 Send-Status "[$current/$total] Limpando Arquivos Temporários..."
                 Add-JournalNote -Target 'Arquivos temporarios' -Manual 'Arquivos apagados nao voltam.'
-                Remove-Item -Path "$env:TEMP\*" -Recurse -Force -ErrorAction SilentlyContinue
-                Remove-Item -Path "C:\Windows\Temp\*" -Recurse -Force -ErrorAction SilentlyContinue
+                if (-not $DryRun) {
+                    Remove-Item -Path "$env:TEMP\*" -Recurse -Force -ErrorAction SilentlyContinue
+                    Remove-Item -Path "C:\Windows\Temp\*" -Recurse -Force -ErrorAction SilentlyContinue
+                }
             }
 
             'diskcleanup' {
                 Send-Status "[$current/$total] Limpando Disco (WinSxS, Update cache, Lixeira)..."
                 Add-JournalNote -Target 'Lixeira, cache do Windows Update, logs CBS e WinSxS (DISM)' -Manual 'Arquivos apagados nao voltam; o Windows Update baixa de novo o que precisar.'
-                Clear-RecycleBin -Force -ErrorAction SilentlyContinue
+                if (-not $DryRun) { Clear-RecycleBin -Force -ErrorAction SilentlyContinue }
                 # O Windows Update so e parado para liberar o cache e volta ao
                 # estado em que estava: se estava parado, termina parado. A
                 # parada vai no diario para o caso de a execucao morrer no meio.
                 $wuBefore = Stop-ServiceTracked -Name wuauserv
-                Remove-Item -Path "$env:SystemRoot\SoftwareDistribution\Download\*" -Recurse -Force -ErrorAction SilentlyContinue
-                if ($wuBefore -eq 'Running') { Start-Service -Name wuauserv -ErrorAction SilentlyContinue }
-                Remove-Item -Path "$env:SystemRoot\Logs\CBS\*" -Recurse -Force -ErrorAction SilentlyContinue
-                Start-Process -FilePath "Dism.exe" -ArgumentList "/online","/Cleanup-Image","/StartComponentCleanup","/Quiet" -Wait -NoNewWindow -ErrorAction SilentlyContinue
+                if (-not $DryRun) {
+                    Remove-Item -Path "$env:SystemRoot\SoftwareDistribution\Download\*" -Recurse -Force -ErrorAction SilentlyContinue
+                    if ($wuBefore -eq 'Running') { Start-Service -Name wuauserv -ErrorAction SilentlyContinue }
+                    Remove-Item -Path "$env:SystemRoot\Logs\CBS\*" -Recurse -Force -ErrorAction SilentlyContinue
+                    Start-Process -FilePath "Dism.exe" -ArgumentList "/online","/Cleanup-Image","/StartComponentCleanup","/Quiet" -Wait -NoNewWindow -ErrorAction SilentlyContinue
+                }
             }
 
             'ssdopt' {
@@ -263,11 +314,13 @@ try {
                     $media = (Get-PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.DeviceId -eq $diskNum }).MediaType
                     if ($media -eq 'SSD') {
                         Add-JournalNote -Target 'TRIM em C: e fsutil DisableLastAccess=1' -Manual 'TRIM nao tem o que desfazer. Para voltar o ultimo acesso ao padrao: fsutil behavior set DisableLastAccess 2'
-                        Optimize-Volume -DriveLetter C -ReTrim -ErrorAction SilentlyContinue
-                        fsutil behavior set DisableLastAccess 1 2>&1 | Out-Null
+                        if (-not $DryRun) {
+                            Optimize-Volume -DriveLetter C -ReTrim -ErrorAction SilentlyContinue
+                            fsutil behavior set DisableLastAccess 1 2>&1 | Out-Null
+                        }
                     } else {
                         Add-JournalNote -Target 'Desfragmentacao de C:' -Manual 'Desfragmentacao nao tem o que desfazer.'
-                        Optimize-Volume -DriveLetter C -Defrag -ErrorAction SilentlyContinue
+                        if (-not $DryRun) { Optimize-Volume -DriveLetter C -Defrag -ErrorAction SilentlyContinue }
                     }
                 } catch {
                     Send-Status "Nao foi possivel detectar o tipo de disco, pulando otimizacao de armazenamento."
@@ -289,8 +342,10 @@ try {
                         } else {
                             $old = (@(Get-CimInstance Win32_PageFileSetting -ErrorAction SilentlyContinue) | ForEach-Object { "$($_.Name) $($_.InitialSize)-$($_.MaximumSize) MB" }) -join '; '
                             Add-JournalNote -Target 'PageFile gerenciado pelo sistema' -Manual "Antes era tamanho fixo ($old). Para voltar: Propriedades do Sistema > Avancado > Desempenho > Memoria virtual."
-                            Set-CimInstance -InputObject $cs -Property @{AutomaticManagedPagefile = $true} -ErrorAction Stop
-                            Send-Status "PageFile voltou a ser gerenciado pelo sistema (antes: $old). Vale apos reiniciar."
+                            if (-not $DryRun) {
+                                Set-CimInstance -InputObject $cs -Property @{AutomaticManagedPagefile = $true} -ErrorAction Stop
+                                Send-Status "PageFile voltou a ser gerenciado pelo sistema (antes: $old). Vale apos reiniciar."
+                            }
                         }
                     } catch {
                         Send-Status "Erro ao configurar PageFile: $_"
@@ -305,18 +360,20 @@ try {
                 # > 100s na primeira chamada apos boot, quando o MpCmdRun ainda nao esta
                 # totalmente pronto). Roda em Job com timeout para nao travar o restante
                 # da otimizacao caso o servico de Defender esteja ocupado/lento.
-                $defenderJob = Start-Job -ScriptBlock {
-                    Add-MpPreference -ExclusionPath "C:\Program Files\CapCut" -ErrorAction SilentlyContinue
-                    Add-MpPreference -ExclusionPath "C:\Program Files\obs-studio" -ErrorAction SilentlyContinue
-                    Add-MpPreference -ExclusionProcess "CapCut.exe" -ErrorAction SilentlyContinue
-                    Add-MpPreference -ExclusionProcess "obs64.exe" -ErrorAction SilentlyContinue
+                if (-not $DryRun) {
+                    $defenderJob = Start-Job -ScriptBlock {
+                        Add-MpPreference -ExclusionPath "C:\Program Files\CapCut" -ErrorAction SilentlyContinue
+                        Add-MpPreference -ExclusionPath "C:\Program Files\obs-studio" -ErrorAction SilentlyContinue
+                        Add-MpPreference -ExclusionProcess "CapCut.exe" -ErrorAction SilentlyContinue
+                        Add-MpPreference -ExclusionProcess "obs64.exe" -ErrorAction SilentlyContinue
+                    }
+                    $defenderDone = Wait-Job $defenderJob -Timeout 25
+                    if (-not $defenderDone) {
+                        Send-Status "Defender esta demorando, continuando sem esperar..."
+                        Stop-Job $defenderJob -ErrorAction SilentlyContinue
+                    }
+                    Remove-Job $defenderJob -Force -ErrorAction SilentlyContinue
                 }
-                $defenderDone = Wait-Job $defenderJob -Timeout 25
-                if (-not $defenderDone) {
-                    Send-Status "Defender esta demorando, continuando sem esperar..."
-                    Stop-Job $defenderJob -ErrorAction SilentlyContinue
-                }
-                Remove-Job $defenderJob -Force -ErrorAction SilentlyContinue
             }
 
             'updates' {
@@ -363,8 +420,10 @@ try {
             'boot' {
                 Send-Status "[$current/$total] Otimizando Boot..."
                 Add-JournalNote -Target 'bcdedit timeout=3 e bootux=disabled' -Manual 'Para voltar ao padrao: bcdedit /timeout 30 e bcdedit /deletevalue bootux'
-                bcdedit /timeout 3 2>&1 | Out-Null
-                bcdedit /set bootux disabled 2>&1 | Out-Null
+                if (-not $DryRun) {
+                    bcdedit /timeout 3 2>&1 | Out-Null
+                    bcdedit /set bootux disabled 2>&1 | Out-Null
+                }
             }
 
             'priority' {
@@ -378,7 +437,7 @@ if ($obs) { $obs.PriorityClass = "High" }
 '@
                     $scriptPath = "$env:APPDATA\VideoAppsPriority.ps1"
                     Add-JournalNote -Target "Arquivo $scriptPath" -Manual 'Pode ser apagado depois que a tarefa VideoAppsOptimizer for removida.'
-                    $script | Out-File -FilePath $scriptPath -Force
+                    if (-not $DryRun) { $script | Out-File -FilePath $scriptPath -Force }
 
                     # A tarefa roda como o proprio usuario, sem elevacao: subir a
                     # prioridade de um processo do mesmo usuario nao exige mais
@@ -416,6 +475,9 @@ if ($obs) { $obs.PriorityClass = "High" }
             }
         }
 
+        # O que este modulo mudou (ou mudaria), item a item, para a tela Execucao.
+        for ($k = $firstEntry; $k -lt $script:FFJournalEntries.Count; $k++) { Send-Item $script:FFJournalEntries[$k] }
+        if ($script:moduleSkipped) { Send-Module $option 'skipped' } else { Send-Module $option 'done' }
         Send-Progress $percent
         Start-Sleep -Milliseconds 100
     }
@@ -427,6 +489,12 @@ if ($obs) { $obs.PriorityClass = "High" }
     $failedCount = @($entries | Where-Object { $_.failed }).Count
     $reversibleCount = @($entries | Where-Object { $_.reversible -and -not $_.failed }).Count
     if ($failedCount -gt 0) { Send-Status "Aviso: $failedCount mudanca(s) nao puderam ser aplicadas (detalhes no diario)." }
+    if ($DryRun) {
+        # Fim proprio: nada de "otimizacao completa" nem de pedir reinicio.
+        Send-Status "Simulacao concluida: $reversibleCount mudanca(s) seriam feitas com desfazer automatico, $($manualEntries.Count) sem, $($script:skipCount) item(ns) pulado(s). Nada foi alterado nesta maquina."
+        Send-Progress 100
+        exit 0
+    }
     if ($script:FFJournalPath) {
         Send-Status "Diario $(Split-Path $script:FFJournalPath -Leaf): $reversibleCount mudanca(s) com desfazer automatico, $($manualEntries.Count) sem, $($script:skipCount) item(ns) pulado(s)."
     } else {

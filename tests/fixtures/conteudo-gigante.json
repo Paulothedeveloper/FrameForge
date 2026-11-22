@@ -1,0 +1,128 @@
+{
+  "diskType": "HDD",
+  "ramGB": 128,
+  "cpuName": "Processador-de-nome-extremamente-longo-sem-espacos-para-forcar-a-quebra-de-linha-na-tela-de-leitura-da-maquina-0123456789 @ 5.80GHz",
+  "gpu": {
+    "vendor": "NVIDIA",
+    "name": "NVIDIA GeForce RTX 5090 Founders Edition Super Ultra Long Marketing Name With Twenty Four Gigabytes Of Video Memory"
+  },
+  "apps": {
+    "capcut": true,
+    "obs": true,
+    "davinci": true,
+    "premiere": true
+  },
+  "isAdmin": false,
+  "isLaptop": true,
+  "onBattery": true,
+  "memoryPressure": {
+    "resourceExhaustionEvents": 99999,
+    "ramGB": 127.9,
+    "commitGB": 1234.5,
+    "commitLimitGB": 2048.9,
+    "pagefileSystemManaged": true
+  },
+  "instability": {
+    "kernelPower41": 12345,
+    "whea": 67890
+  },
+  "usesSearch": true,
+  "transparencyOn": true,
+  "hibernateEnabled": true,
+  "hagsMode": null,
+  "topApps": {
+    "byCpu": [
+      {
+        "name": "UmProcessoComNomeAbsurdamenteCompridoQueNaoTemNenhumEspacoParaQuebrarALinha_x64_release_final",
+        "cpuSeconds": 99999999,
+        "memoryMB": 123456
+      },
+      {
+        "name": "<img src=x onerror=alert(1)>",
+        "cpuSeconds": 8888888,
+        "memoryMB": 65536
+      },
+      {
+        "name": "outro processo com espacos e um nome bem longo para ocupar duas linhas",
+        "cpuSeconds": 777777,
+        "memoryMB": 32768
+      },
+      {
+        "name": "p4",
+        "cpuSeconds": 66666,
+        "memoryMB": 16384
+      },
+      {
+        "name": "p5",
+        "cpuSeconds": 5555,
+        "memoryMB": 8192
+      }
+    ],
+    "byMemory": [
+      {
+        "name": "UmProcessoComNomeAbsurdamenteCompridoQueNaoTemNenhumEspacoParaQuebrarALinha_x64_release_final",
+        "cpuSeconds": 99999999,
+        "memoryMB": 123456
+      },
+      {
+        "name": "<img src=x onerror=alert(1)>",
+        "cpuSeconds": 8888888,
+        "memoryMB": 65536
+      },
+      {
+        "name": "outro processo com espacos e um nome bem longo para ocupar duas linhas",
+        "cpuSeconds": 777777,
+        "memoryMB": 32768
+      },
+      {
+        "name": "p4",
+        "cpuSeconds": 66666,
+        "memoryMB": 16384
+      },
+      {
+        "name": "p5",
+        "cpuSeconds": 5555,
+        "memoryMB": 8192
+      }
+    ]
+  },
+  "vendorPowerTool": [
+    "PredatorSense",
+    "NitroSense",
+    "Armoury Crate",
+    "Lenovo Vantage",
+    "MSI Center",
+    "Intel Dynamic Tuning (DTT)"
+  ],
+  "appProfiles": [
+    {
+      "id": "davinci",
+      "installed": true,
+      "running": false,
+      "cpuSeconds": 0,
+      "memoryMB": 0
+    },
+    {
+      "id": "premiere",
+      "installed": true,
+      "running": false,
+      "cpuSeconds": 0,
+      "memoryMB": 0
+    },
+    {
+      "id": "capcut",
+      "installed": true,
+      "running": false,
+      "cpuSeconds": 0,
+      "memoryMB": 0
+    },
+    {
+      "id": "obs",
+      "installed": true,
+      "running": false,
+      "cpuSeconds": 0,
+      "memoryMB": 0
+    }
+  ],
+  "powerPlan": "11111111-2222-3333-4444-555555555555"
+}
