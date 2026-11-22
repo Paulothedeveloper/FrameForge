@@ -3,512 +3,220 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FrameForge - Professional Windows Optimizer for Video Production</title>
+    <title>FrameForge</title>
     <link rel="icon" href="favicon.ico" type="image/x-icon">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        /* Direcao aprovada pelo dono (mock em PredatorForge/docs/ui-codex/frameforge.html, 21/11):
+           carvao, papel, cinza quente e uma cor forte (Latao); letra Chakra Petch (local, sem rede);
+           raios 8 px nos controles, 16 px nos paineis, 24 px na janela; acao ativa/primaria com
+           cantos chanfrados; aba inclinada no topo de cada painel. Sem degrade, sombra ou vidro. */
+        @font-face { font-family: "Chakra Petch"; font-weight: 400; src: url("fonts/ChakraPetch-Regular.ttf"); }
+        @font-face { font-family: "Chakra Petch"; font-weight: 500; src: url("fonts/ChakraPetch-Medium.ttf"); }
+        @font-face { font-family: "Chakra Petch"; font-weight: 600; src: url("fonts/ChakraPetch-SemiBold.ttf"); }
+        @font-face { font-family: "Chakra Petch"; font-weight: 700; src: url("fonts/ChakraPetch-Bold.ttf"); }
 
         :root {
-            --primary: #0F0F23;
-            --secondary: #1E1B4B;
-            --cta: #F84768;          /* Play Red (WCAG AA: 5.47:1) */
-            --bg: #000000;
-            --text: #F8FAFC;
-            --text-muted: #94A3B8;
-            --card-bg: rgba(30, 27, 75, 0.3);
-            --success: #10B981;
-            --warning: #F59E0B;
+            --accent: #E8B931;
+            --ink: #121110;
+            --paper: #ECE6DA;
+            --muted: #9C9588;
+            --panel: #171513;
+            --control: #1C1A17;
+            --raised: #201D19;
+            --stroke: #514B42;
+            --line: #38332C;
+            --control-stroke: #716A5E;
         }
 
-        body {
-            font-family: 'Open Sans', sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            min-height: 100svh;
-            overflow-x: hidden;
-        }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--ink); color: var(--paper); font: 500 15px/1.5 "Chakra Petch", Bahnschrift, "Segoe UI", sans-serif; }
+        h1, h2, h3, p, ul { margin: 0; }
+        button { font: inherit; color: inherit; min-height: 36px; background: var(--control); border: 1px solid var(--control-stroke); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+        button:hover { border-color: var(--paper); }
+        button:disabled { cursor: not-allowed; color: var(--muted); border-color: var(--stroke); }
+        :focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
+        [hidden] { display: none !important; }
 
-        h1, h2, h3 {
-            font-family: 'Poppins', sans-serif;
-        }
+        h1 { font-size: 34px; line-height: 1.2; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+        h1::before { content: "//"; color: var(--accent); margin-right: 12px; letter-spacing: 0; }
+        h2 { font-size: 17px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 14px; }
+        h3 { font-size: 16px; font-weight: 600; }
+        small, .muted { color: var(--muted); }
+        small { font-size: 13px; }
+        .eyebrow { text-transform: uppercase; letter-spacing: .13em; font-size: 12px; font-weight: 600; color: var(--accent); }
 
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 2rem 1.5rem;
-        }
+        .app { max-width: 1440px; min-height: calc(100vh - 40px); margin: 20px auto; border: 1px solid var(--stroke); border-top: 3px solid var(--accent); border-radius: 24px; overflow: hidden; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
+        aside { padding: 30px 18px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 32px; }
+        .brand { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; min-width: 0; }
+        .brand svg { width: 28px; height: 28px; flex: none; color: var(--accent); }
+        nav { display: grid; gap: 8px; }
+        nav button { text-align: left; background: transparent; border-color: transparent; min-height: 44px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+        aside footer { margin-top: auto; color: var(--muted); font-size: 12px; }
+        aside footer a { color: var(--paper); }
+        main { min-width: 0; padding: 32px; }
+        main > section > header { display: flex; gap: 20px; justify-content: space-between; align-items: center; margin-bottom: 28px; }
 
-        /* Header */
-        header {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            padding: 1.5rem 0;
-        }
+        /* acao ativa / principal: Latao com cantos chanfrados */
+        nav button[aria-current=page], .primary, .btn-primary { background: var(--accent); color: var(--ink); border-color: var(--accent); border-radius: 0; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 10px 22px; }
+        .primary:hover, .btn-primary:hover { background: var(--paper); border-color: var(--paper); }
+        .primary:disabled, .btn-primary:disabled { background: var(--stroke); border-color: var(--stroke); color: var(--muted); }
 
-        header img {
-            width: 32px;
-            height: 32px;
-        }
+        .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+        .wide { grid-column: 1 / -1; }
+        .panel { position: relative; border: 1px solid var(--stroke); border-radius: 16px; padding: 24px; background: var(--panel); min-width: 0; }
+        .panel::before { content: ""; position: absolute; top: -1px; left: 28px; width: 64px; height: 4px; background: var(--accent); transform: skewX(-35deg); }
+        .panel + .panel { margin-top: 20px; }
+        .grid > .panel + .panel { margin-top: 0; }
+        .controls { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0; }
+        .notice { border-left: 6px solid var(--accent); padding: 14px 18px; background: #201C17; margin: 18px 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
+        .empty { border: 1px dashed var(--control-stroke); border-radius: 12px; padding: 28px; text-align: center; color: var(--muted); }
+        .row { display: flex; gap: 18px; align-items: center; justify-content: space-between; padding: 15px 0; border-bottom: 1px solid var(--line); }
+        .row:last-child { border-bottom: 0; }
+        .row > div { min-width: 0; }
+        .row p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+        .status { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 16px; font-size: 12px; color: var(--muted); }
 
-        h1 {
-            font-size: 1.375rem;
-            font-weight: 700;
-            color: var(--cta);
-            letter-spacing: -0.01em;
-            line-height: 1.1;
-        }
+        /* leitura da maquina */
+        .hardware-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 28px; }
+        .hardware-item { padding: 12px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+        .hardware-label { color: var(--muted); font-size: 13px; }
+        .hardware-value { font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .app-tag { display: inline-block; font-size: 13px; padding: 4px 10px; margin: 4px 6px 0 0; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
+        .app-tag.found { color: var(--paper); border-color: var(--control-stroke); }
 
-        .subtitle {
-            font-size: 0.875rem;
-            color: var(--text-muted);
-        }
+        /* plano: pontos de partida e itens */
+        .preset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+        .options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+        .preset-item, .option-item { background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 16px; cursor: pointer; user-select: none; }
+        .preset-item:hover, .option-item:hover { border-color: var(--paper); }
+        .preset-item.selected { border-color: var(--accent); border-radius: 0; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); border-bottom: 4px solid var(--accent); }
+        .preset-title, .option-title { font-weight: 600; }
+        .preset-desc, .option-desc { font-size: 13px; color: var(--muted); margin-top: 4px; }
+        .preset-count { font-size: 12px; color: var(--accent); margin-top: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+        .option-item { display: flex; align-items: flex-start; gap: 14px; }
+        .option-item.active { border-color: var(--control-stroke); }
+        .option-content { flex: 1; min-width: 0; }
+        .checkbox { width: 22px; height: 22px; border: 1px solid var(--control-stroke); border-radius: 4px; flex: none; display: flex; align-items: center; justify-content: center; color: transparent; background: var(--control); }
+        .option-item.active .checkbox { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+        .checkbox svg { width: 16px; height: 16px; }
 
-        /* Card System */
-        .card {
-            background: var(--card-bg);
-            backdrop-filter: blur(10px);
-            border: 1px solid #0F0F0F;
-            border-radius: 16px;
-            padding: 2rem;
-            margin-bottom: 1.5rem;
-            transition: border-color 200ms ease, transform 200ms ease;
-        }
+        /* execucao */
+        .progress-container, .results { display: none; }
+        .progress-container.active, .results.active { display: block; }
+        .rule { height: 10px; background: var(--stroke); margin: 6px 4px 16px; overflow: hidden; transform: skewX(-25deg); }
+        .progress-bar { display: block; height: 100%; background: var(--accent); width: 0%; transition: width 300ms ease; }
+        .results-title { font-size: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+        .results-title b { color: var(--accent); }
+        .results-list { list-style: none; padding: 0; }
+        .results-list li { padding: 11px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+        .results-list li:last-child { border-bottom: 0; }
+        .btn { margin-top: 8px; }
 
-        .card:hover {
-            border-color: rgba(248, 250, 252, 0.2);
-            transform: translateY(-2px);
-        }
-
-        /* Options Grid */
-        .options-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 1rem;
-            margin-bottom: 2rem;
-        }
-
-        /* Preset Grid */
-        .preset-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 1rem;
-        }
-
-        /* Hardware Grid */
-        .hardware-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 0.75rem;
-        }
-
-        .hardware-item {
-            background: rgba(15, 15, 35, 0.5);
-            border: 1px solid #0C0C0D;
-            border-radius: 10px;
-            padding: 0.75rem 1rem;
-        }
-
-        .hardware-label {
-            font-size: 0.7rem;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            opacity: 0.6;
-            margin-bottom: 0.25rem;
-        }
-
-        .hardware-value {
-            font-size: 0.95rem;
-            font-weight: 600;
-        }
-
-        .app-tag {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.35rem;
-            font-size: 0.8rem;
-            padding: 0.3rem 0.6rem;
-            border-radius: 999px;
-            background: rgba(255,255,255,0.06);
-            margin: 0.15rem;
-        }
-
-        .app-tag.found {
-            background: rgba(225, 29, 72, 0.12);
-            color: var(--cta);
-        }
-
-        .preset-item {
-            background: rgba(15, 15, 35, 0.5);
-            border: 1px solid #0C0C0D;
-            border-radius: 12px;
-            padding: 1.25rem;
-            cursor: pointer;
-            transition: border-color 200ms ease, background-color 200ms ease;
-            user-select: none;
-        }
-
-        .preset-item:hover {
-            border-color: #282828;
-            background: rgba(15, 15, 35, 0.8);
-        }
-
-        .preset-item.selected {
-            border-color: var(--cta);
-            background: rgba(225, 29, 72, 0.08);
-        }
-
-        .preset-title {
-            font-weight: 600;
-            color: var(--text);
-            margin-bottom: 0.25rem;
-        }
-
-        .preset-desc {
-            font-size: 0.8125rem;
-            color: var(--text-muted);
-            line-height: 1.4;
-        }
-
-        .preset-count {
-            font-size: 0.75rem;
-            color: var(--cta);
-            margin-top: 0.5rem;
-            font-weight: 600;
-        }
-
-        .option-item {
-            background: rgba(15, 15, 35, 0.5);
-            border: 1px solid #0C0C0D;
-            border-radius: 12px;
-            padding: 1.25rem;
-            display: flex;
-            align-items: flex-start;
-            gap: 1rem;
-            cursor: pointer;
-            transition: border-color 200ms ease, background-color 200ms ease;
-            user-select: none;
-        }
-
-        .option-item:hover {
-            border-color: #282828;
-            background: rgba(15, 15, 35, 0.8);
-        }
-
-        .option-item.active {
-            border-color: rgba(248, 71, 104, 0.4);
-            background: rgba(225, 29, 72, 0.08);
-        }
-
-        .checkbox {
-            width: 22px;
-            height: 22px;
-            border: 1.5px solid var(--text-muted);
-            border-radius: 6px;
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: transparent;
-            transition: border-color 200ms ease, color 200ms ease;
-        }
-
-        .option-item.active .checkbox {
-            border-color: var(--cta);
-            color: var(--cta);
-        }
-
-        .checkbox svg {
-            width: 16px;
-            height: 16px;
-            opacity: 0;
-            transition: opacity 150ms ease;
-        }
-
-        .option-item.active .checkbox svg {
-            opacity: 1;
-        }
-
-        .option-content {
-            flex: 1;
-        }
-
-        .option-title {
-            font-weight: 600;
-            margin-bottom: 0.25rem;
-            color: var(--text);
-        }
-
-        .option-desc {
-            font-size: 0.875rem;
-            color: var(--text-muted);
-            line-height: 1.5;
-        }
-
-        /* Buttons */
-        .btn-group {
-            display: flex;
-            gap: 1rem;
-            justify-content: center;
-            flex-wrap: wrap;
-            margin-bottom: 2rem;
-        }
-
-        .btn {
-            font-family: 'Poppins', sans-serif;
-            padding: 0.875rem 2rem;
-            border: none;
-            border-radius: 12px;
-            font-size: 1rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background-color 200ms ease, transform 200ms ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .btn-primary {
-            background: var(--cta);
-            color: var(--primary);
-        }
-
-        .btn-primary:hover {
-            background: #BE123C;
-            transform: translateY(-2px);
-        }
-
-        .btn-secondary {
-            background: rgba(248, 250, 252, 0.1);
-            color: var(--text);
-            border: 1px solid #323232;
-        }
-
-        .btn-secondary:hover {
-            background: rgba(248, 250, 252, 0.15);
-        }
-
-        /* Progress */
-        .progress-container {
-            margin: 2rem 0;
-            display: none;
-        }
-
-        .progress-container.active {
-            display: block;
-        }
-
-        .progress-bar-bg {
-            width: 100%;
-            height: 8px;
-            background: rgba(248, 250, 252, 0.1);
-            border-radius: 999px;
-            overflow: hidden;
-            margin-bottom: 1rem;
-        }
-
-        .progress-bar {
-            height: 100%;
-            background: var(--cta);
-            width: 0%;
-            transition: width 300ms ease;
-            border-radius: 999px;
-        }
-
-        .status-text {
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.9375rem;
-        }
-
-        /* Results */
-        .results {
-            background: rgba(16, 185, 129, 0.1);
-            border: 1px solid rgba(16, 185, 129, 0.3);
-            border-radius: 12px;
-            padding: 1.5rem;
-            margin-top: 2rem;
-            display: none;
-        }
-
-        .results.active {
-            display: block;
-        }
-
-        .results-title {
-            color: var(--success);
-            font-weight: 600;
-            margin-bottom: 0.75rem;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .results-list {
-            list-style: none;
-            margin-top: 1rem;
-        }
-
-        .results-list li {
-            padding: 0.5rem 0;
-            color: var(--text);
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .results-list li::before {
-            content: "";
-            width: 4px;
-            height: 4px;
-            background: var(--success);
-            border-radius: 50%;
-        }
-
-        /* Footer */
-        footer {
-            text-align: center;
-            padding: 3rem 0 2rem;
-            color: var(--text-muted);
-            font-size: 0.875rem;
-        }
-
-        footer a {
-            color: var(--cta);
-            text-decoration: none;
-            transition: color 200ms ease;
-        }
-
-        footer a:hover {
-            color: #F472B6;
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .options-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .btn-group {
-                flex-direction: column;
-            }
-
-            .btn {
-                width: 100%;
-                justify-content: center;
-            }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                animation-duration: 0.01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.01ms !important;
-            }
-        }
+        @media (max-width: 1100px) { .app { margin: 12px; grid-template-columns: 190px minmax(0, 1fr); } main { padding: 24px; } .panel { padding: 20px; } }
+        @media (max-width: 740px) { .app { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--stroke); gap: 18px; } nav { display: flex; flex-wrap: wrap; } aside footer { display: none; } .grid { grid-template-columns: 1fr; } main > section > header { align-items: start; flex-direction: column; } h1 { font-size: 26px; } }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
     </style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <img src="branding/final/frameforge-icon.svg" alt="FrameForge Logo">
-            <div>
-                <h1>FrameForge</h1>
-                <p class="subtitle">Otimizador profissional para CapCut, OBS Studio e produção de vídeo</p>
+    <div class="app">
+        <aside>
+            <div class="brand">
+                <svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M60 44H196V96H104V116H168V156H104V212H60Z M140 58H180V82H140Z"/></svg>
+                <b>FrameForge</b>
             </div>
-        </header>
+            <nav aria-label="Telas">
+                <button data-screen="leitura">Leitura</button>
+                <button data-screen="plano">Plano</button>
+                <button data-screen="execucao">Execução</button>
+                <button data-screen="historico">Histórico</button>
+            </nav>
+            <footer>Otimização do Windows para edição de vídeo e transmissão<br><br><a href="https://github.com/Paulothedeveloper/FrameForge" target="_blank" rel="noopener">Código no GitHub</a></footer>
+        </aside>
 
         <main>
-            <div class="card" id="hardware-card">
-                <h2 style="margin-bottom: 0.5rem; font-size: 1.5rem;">Hardware Detectado</h2>
-                <p class="subtitle" style="margin-bottom: 1.25rem;">Lido automaticamente da sua máquina — nenhuma informação sai do seu PC</p>
-                <div id="hardware-grid" class="hardware-grid">
-                    <p style="opacity:0.6;">Detectando hardware...</p>
-                </div>
-                <p id="hardware-recommendation" style="display:none; margin-top:1rem; font-size:0.9rem; color: var(--cta);"></p>
-            </div>
+            <section class="screen" id="leitura">
+                <header>
+                    <div><p class="eyebrow">FrameForge / diagnóstico</p><h1>Leitura da máquina</h1></div>
+                    <small>Lido agora deste PC · nada sai dele</small>
+                </header>
+                <div class="notice" id="machine-notice" role="status" hidden></div>
+                <section class="panel" id="hardware-card">
+                    <h2>Esta máquina</h2>
+                    <div id="hardware-grid" class="hardware-grid">
+                        <p class="muted">Lendo a máquina...</p>
+                    </div>
+                    <p id="hardware-recommendation" class="notice" style="display:none"></p>
+                    <div class="controls"><button class="primary" data-screen="plano">Revisar plano</button></div>
+                </section>
+            </section>
 
-            <div class="card">
-                <h2 style="margin-bottom: 0.5rem; font-size: 1.5rem;">Presets de Otimização</h2>
-                <p class="subtitle" style="margin-bottom: 1.25rem;">Escolha um ponto de partida para o seu uso e ajuste manualmente depois</p>
-                <div class="preset-grid" id="preset-grid"></div>
-            </div>
+            <section class="screen" id="plano" hidden>
+                <header>
+                    <div><p class="eyebrow">FrameForge / revisão antes de aplicar</p><h1>Plano</h1></div>
+                    <small>Nada é alterado até você aplicar</small>
+                </header>
+                <section class="panel">
+                    <h2>Ponto de partida</h2>
+                    <p class="muted" style="margin-bottom:16px">Escolha o uso mais próximo do seu e ajuste os itens abaixo.</p>
+                    <div class="preset-grid" id="preset-grid"></div>
+                </section>
+                <section class="panel">
+                    <h2>O que fica de fora nesta máquina</h2>
+                    <div id="skip-list"><div class="empty">Aguardando a leitura da máquina.</div></div>
+                </section>
+                <section class="panel">
+                    <h2>O que será aplicado</h2>
+                    <div class="controls" style="margin-top:0">
+                        <button id="select-all">Marcar tudo</button>
+                        <button id="deselect-all">Desmarcar tudo</button>
+                    </div>
+                    <div class="options-grid" id="options-grid"></div>
+                    <div class="controls" style="margin-bottom:0"><button class="primary" id="optimize-btn">Aplicar o plano</button></div>
+                </section>
+            </section>
 
-            <div class="card">
-                <h2 style="margin-bottom: 1.5rem; font-size: 1.5rem;">Selecione as Otimizações</h2>
-                <div class="options-grid" id="options-grid">
-                    <!-- Options will be injected here -->
-                </div>
-            </div>
+            <section class="screen" id="execucao" hidden>
+                <header>
+                    <div><p class="eyebrow">FrameForge / acompanhamento</p><h1>Execução</h1></div>
+                    <small>Cada mudança entra no diário antes de ser feita</small>
+                </header>
+                <section class="panel">
+                    <h2>Andamento</h2>
+                    <div class="empty" id="exec-empty">Nenhuma execução nesta sessão.</div>
+                    <div class="progress-container" id="progress-container">
+                        <div class="rule"><span class="progress-bar" id="progress-bar"></span></div>
+                        <p id="status-text" role="status">Preparando...</p>
+                        <p class="muted" id="status-hint" style="display:none; font-size:13px; margin-top:8px">
+                            Algumas etapas, como a limpeza profunda de disco, podem levar vários minutos. Não interrompa.
+                        </p>
+                    </div>
+                    <div class="results" id="results">
+                        <div class="results-title"><b>//</b> Resultado</div>
+                        <ul class="results-list" id="results-list"></ul>
+                        <p class="notice" id="reboot-note">Reinicie o computador para as alterações valerem por completo.</p>
+                    </div>
+                </section>
+            </section>
 
-            <div class="btn-group">
-                <button class="btn btn-secondary" id="select-all">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M16.667 5L7.5 14.167 3.333 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    Selecionar Tudo
-                </button>
-                <button class="btn btn-secondary" id="deselect-all">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M15 5L5 15M5 5L15 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                    </svg>
-                    Desselecionar Tudo
-                </button>
-                <button class="btn btn-secondary" id="undo-btn">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M7.5 5.833L3.333 10 7.5 14.167M3.333 10h9.167a4.167 4.167 0 0 1 0 8.333" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    Desfazer otimizações
-                </button>
-            </div>
+            <section class="screen" id="historico" hidden>
+                <header>
+                    <div><p class="eyebrow">FrameForge / alterações anteriores</p><h1>Histórico</h1></div>
+                    <small>Diário em %ProgramData%\FrameForge\journal</small>
+                </header>
+                <section class="panel">
+                    <h2>Desfazer</h2>
+                    <p class="muted">Cada alteração de registro, serviço, energia e tarefa fica gravada com o valor anterior. Desfazer reverte todas as execuções ainda não desfeitas, da mais nova para a mais antiga, e mostra o que voltou.</p>
+                    <div class="notice">Limpeza de arquivos, comandos de rede e de boot não têm volta automática: aparecem no resultado com a instrução para voltar à mão.</div>
+                    <div class="controls" style="margin-bottom:0"><button id="undo-btn">Desfazer otimizações</button></div>
+                </section>
+                <section class="panel">
+                    <h2>Execuções anteriores</h2>
+                    <div class="empty">A lista item a item de cada execução ainda não aparece nesta tela. Os arquivos do diário, um por execução, estão na pasta indicada acima.</div>
+                </section>
+            </section>
 
-            <div style="text-align: center;">
-                <button class="btn btn-primary" id="optimize-btn">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M10 3.333v13.334M3.333 10h13.334" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                    </svg>
-                    Otimizar Agora
-                </button>
-            </div>
-
-            <div class="progress-container" id="progress-container">
-                <div class="progress-bar-bg">
-                    <div class="progress-bar" id="progress-bar"></div>
-                </div>
-                <p class="status-text" id="status-text">Preparando otimização...</p>
-                <p class="status-hint" id="status-hint" style="display:none; opacity:0.7; font-size:0.85rem; margin-top:0.5rem;">
-                    Algumas etapas (como limpeza profunda de disco) podem levar vários minutos. Isso é normal, não interrompa.
-                </p>
-            </div>
-
-            <div class="results" id="results">
-                <div class="results-title">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M20 6L9 17L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    Otimização Completa!
-                </div>
-                <ul class="results-list" id="results-list"></ul>
-                <p style="margin-top: 1.5rem; color: var(--warning); display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
-                        <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    Reinicie o computador para aplicar todas as alterações
-                </p>
-            </div>
+            <div class="status" role="status">Servidor local em 127.0.0.1 · nenhuma informação sai deste PC</div>
         </main>
-
-        <footer>
-            FrameForge · 
-            <a href="https://github.com/Paulothedeveloper/FrameForge" target="_blank">GitHub</a>
-        </footer>
     </div>
 
     <script>
@@ -539,6 +247,26 @@
         // antes de entrar em innerHTML.
         const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         let machineSkips = [];
+
+        const SCREENS = ['leitura', 'plano', 'execucao', 'historico'];
+        function showScreen(id) {
+            if (!SCREENS.includes(id)) id = 'leitura';
+            SCREENS.forEach(s => { document.getElementById(s).hidden = s !== id; });
+            document.querySelectorAll('nav button').forEach(b => {
+                if (b.dataset.screen === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+            });
+            window.scrollTo(0, 0);
+        }
+        document.querySelectorAll('[data-screen]').forEach(b => b.addEventListener('click', () => showScreen(b.dataset.screen)));
+        showScreen(location.hash.slice(1));
+        // Abrir direto em #tela faz o navegador rolar ate a secao: volta ao topo depois.
+        window.addEventListener('load', () => window.scrollTo(0, 0));
+        // A tela Execucao mostra o que esta rodando ou o ultimo resultado.
+        function showRun(title) {
+            document.getElementById('exec-empty').hidden = true;
+            if (title) results.querySelector('.results-title').lastChild.textContent = ' ' + title;
+            showScreen('execucao');
+        }
         // Todo POST leva este cabecalho: o servidor recusa o que vier sem ele.
         const FF_HEADERS = { 'Content-Type': 'application/json', 'X-FrameForge': '1' };
 
@@ -669,7 +397,7 @@
                     { key: 'obs', label: 'OBS Studio' }
                 ];
                 const appTags = apps.map(a =>
-                    `<span class="app-tag ${hw.apps && hw.apps[a.key] ? 'found' : ''}">${hw.apps && hw.apps[a.key] ? '✓' : '—'} ${a.label}</span>`
+                    `<span class="app-tag ${hw.apps && hw.apps[a.key] ? 'found' : ''}">${a.label} · ${hw.apps && hw.apps[a.key] ? 'instalado' : 'não encontrado'}</span>`
                 ).join('');
 
                 hwGrid.innerHTML = `
@@ -690,8 +418,8 @@
                         <div class="hardware-value">${esc((hw.gpu && hw.gpu.name) || 'Não identificado')}</div>
                     </div>
                     <div class="hardware-item" style="grid-column: 1 / -1;">
-                        <div class="hardware-label">Apps de vídeo/streaming encontrados</div>
-                        <div style="margin-top:0.25rem;">${appTags}</div>
+                        <div class="hardware-label">Editores e transmissão</div>
+                        <div>${appTags}</div>
                     </div>
                 `;
 
@@ -723,15 +451,14 @@
                 // O que NAO sera feito nesta maquina, e por que, antes de aplicar.
                 machineSkips = Array.isArray(hw.skips) ? hw.skips : [];
                 const notices = Array.isArray(hw.notices) ? hw.notices : [];
-                if (machineSkips.length || notices.length) {
-                    hwGrid.innerHTML += `
-                    <div class="hardware-item" style="grid-column: 1 / -1;">
-                        <div class="hardware-label">Itens que serão pulados nesta máquina</div>
-                        <ul class="results-list" style="margin-top:0.25rem;">
-                            ${machineSkips.map(s => `<li><span><strong>${esc(s.label)}</strong>: ${esc(s.reason)}</span></li>`).join('')}
-                            ${notices.map(n => `<li><span>Aviso: ${esc(n)}</span></li>`).join('')}
-                        </ul>
-                    </div>`;
+                document.getElementById('skip-list').innerHTML = machineSkips.length
+                    ? machineSkips.map(s => `<div class="row"><div><h3>${esc(s.label)}</h3><p>${esc(s.reason)}</p></div><span class="muted">Pulado</span></div>`).join('')
+                    : '<div class="empty">Nada fica de fora: a leitura não encontrou motivo para pular nenhum item.</div>';
+                const noticeBox = document.getElementById('machine-notice');
+                if (notices.length || machineSkips.length) {
+                    noticeBox.innerHTML = notices.map(n => `<p>${esc(n)}</p>`).join('')
+                        + (machineSkips.length ? `<p>${machineSkips.length} item(ns) ficam de fora nesta máquina. O motivo de cada um está na tela Plano.</p>` : '');
+                    noticeBox.hidden = false;
                 }
 
                 // Recomendacao: edicao de video tem prioridade sobre streaming
@@ -763,7 +490,8 @@
                     hwRec.style.display = 'block';
                 }
             } catch (e) {
-                hwGrid.innerHTML = '<p style="opacity:0.6;">Não foi possível detectar o hardware automaticamente. Selecione um preset manualmente.</p>';
+                hwGrid.innerHTML = '<p class="muted">Não foi possível ler a máquina. Os itens que dependem da leitura serão pulados por segurança.</p>';
+                document.getElementById('skip-list').innerHTML = '<div class="empty">Leitura falhou: energia, hibernação, busca e efeitos visuais serão pulados por segurança ao aplicar.</div>';
             }
         })();
 
@@ -794,9 +522,13 @@
                 const res = await fetch('/undo', { method: 'POST', headers: FF_HEADERS });
                 const data = await res.json();
                 const lines = data.lines || [data.error || 'Falha ao desfazer'];
+                progressContainer.classList.remove('active');
                 results.classList.add('active');
-                results.querySelector('.results-title').lastChild.textContent = ' Desfazer';
+                document.getElementById('reboot-note').hidden = true;
+                const rb = document.getElementById('reboot-now-btn');
+                if (rb) rb.style.display = 'none';
                 resultsList.innerHTML = lines.map(l => `<li>${esc(l)}</li>`).join('');
+                showRun('Desfazer');
             } catch (error) {
                 alert('Erro ao desfazer: ' + error.message);
             } finally {
@@ -833,6 +565,8 @@
             progressContainer.classList.add('active');
             results.classList.remove('active');
             optimizeBtn.disabled = true;
+            progressBar.style.width = '0%';
+            showRun('');
 
             // Avisa quando houver modulo conhecido por ser lento, para nao
             // parecer travado (diskcleanup com DISM pode levar varios minutos).
@@ -864,7 +598,8 @@
                             if (data.complete) {
                                 progressContainer.classList.remove('active');
                                 results.classList.add('active');
-                                results.querySelector('.results-title').lastChild.textContent = ' Otimização Completa!';
+                                document.getElementById('reboot-note').hidden = false;
+                                results.querySelector('.results-title').lastChild.textContent = ' Resultado da otimização';
                                 resultsList.innerHTML = (data.results || []).map(r => `<li>${esc(r)}</li>`).join('');
 
                                 // Sem confirm() nativo aqui: um confirm() encadeado pode ser
@@ -877,8 +612,7 @@
                                     rebootBtn = document.createElement('button');
                                     rebootBtn.id = 'reboot-now-btn';
                                     rebootBtn.className = 'btn btn-primary';
-                                    rebootBtn.style.marginTop = '1rem';
-                                    rebootBtn.textContent = 'Reiniciar o PC Agora';
+                                    rebootBtn.textContent = 'Reiniciar o PC agora';
                                     results.appendChild(rebootBtn);
                                 }
                                 rebootBtn.style.display = 'inline-block';
