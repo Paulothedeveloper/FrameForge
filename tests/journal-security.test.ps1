@@ -114,17 +114,39 @@ try {
     Assert (-not (& $ok (New-TestEntry 'power' 'x' @{ ac = '0 & calc'; dc = 0 } $pw))) 'lista: indice de energia nao numerico e recusado'
     Assert (& $ok (New-TestEntry 'powerscheme' $hp '381b4222-f694-41f0-9685-ff5bb260df2e')) 'lista: troca de plano de/para GUID valido e aceita'
     Assert (-not (& $ok (New-TestEntry 'powerscheme' $hp 'abc & calc'))) 'lista: plano anterior que nao e GUID e recusado'
-    Assert (& $ok (New-TestEntry 'task' 'x' 'Ready' @{ taskPath = '\Microsoft\Windows\Feedback\Siuf\'; taskName = 'DmClient' })) 'lista: tarefa de telemetria do otimizador e aceita'
+    $siuf = '\Microsoft\Windows\Feedback\Siuf\'
+    $tel = New-TestEntry 'task' 'x' 'Ready' @{ taskPath = $siuf; taskName = 'DmClient' }; $tel.after = 'Disabled'
+    Assert (& $ok $tel) 'lista: tarefa de telemetria desativada pelo otimizador pode ser reativada'
+    Assert (-not (& $ok (New-TestEntry 'task' 'x' 'Ready' @{ taskPath = $siuf; taskName = 'DmClient' }))) 'lista: tarefa do Windows sem "depois = Disabled" e recusada'
+    $telXml = New-TestEntry 'task' 'x' 'Ready' @{ taskPath = $siuf; taskName = 'DmClient'; xml = '<Task/>' }; $telXml.after = 'Disabled'
+    Assert (-not (& $ok $telXml)) 'lista: tarefa do Windows com XML para registrar por cima e recusada'
+    $ownOk = New-TestEntry 'task' 'x' 'Ready' @{ taskPath = '\'; taskName = 'VideoAppsOptimizer'; xml = '<Task/>' }; $ownOk.after = 'Ready'
+    Assert (& $ok $ownOk) 'lista: a tarefa propria sobrescrita pode carregar o XML anterior'
+    Assert (-not (& $ok (New-TestEntry 'reg' 'x' $cmd @{ path = $run; name = '*Teams*' }))) 'lista: nome de valor com curinga e recusado'
+    $deep = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection'
+    Assert (& $ok (New-TestEntry 'reg' 'x' $state @{ path = $deep; name = 'AllowTelemetry'; createdKeys = @($deep) })) 'lista: chave criada funda (o proprio alvo) e aceita'
+    Assert (-not (& $ok (New-TestEntry 'reg' 'x' $state @{ path = $deep; name = 'AllowTelemetry'; createdKeys = @('HKLM:\SOFTWARE') }))) 'lista: chave criada rasa (HKLM:\SOFTWARE) e recusada'
+    $hb = New-TestEntry 'hibernate' 'hibernate' $true @{ hiberboot = @{ exists = $true; kind = 'DWord'; value = 1 } }
+    Assert (& $ok $hb) 'lista: hibernacao com Inicializacao Rapida 0/1 e aceita'
+    $hb.hiberboot = @{ exists = $true; kind = 'DWord'; value = 7 }
+    Assert (-not (& $ok $hb)) 'lista: Inicializacao Rapida com valor fora de 0/1 e recusada'
     Assert (-not (& $ok (New-TestEntry 'task' 'x' 'Ready' @{ taskPath = '\Microsoft\Windows\Defrag\'; taskName = 'ScheduledDefrag' }))) 'lista: outra tarefa e recusada'
     Assert (-not (& $ok (New-TestEntry 'task' 'x' 'Absent' @{ taskPath = '\Microsoft\Windows\Feedback\Siuf\'; taskName = 'DmClient' }))) 'lista: remover tarefa do Windows e recusado (so a tarefa propria pode ser removida)'
-    Assert (& $ok (New-TestEntry 'task' 'x' 'Absent' @{ taskPath = '\'; taskName = 'VideoAppsOptimizer' })) 'lista: a tarefa criada pelo otimizador pode ser removida'
+    $ownNew = New-TestEntry 'task' 'x' 'Absent' @{ taskPath = '\'; taskName = 'VideoAppsOptimizer' }; $ownNew.after = 'Ready'
+    Assert (& $ok $ownNew) 'lista: a tarefa criada pelo otimizador pode ser removida'
 
-    # XML de tarefa anterior: so volta sozinho se rodar como usuario comum.
+    # XML de tarefa anterior: so volta sozinho se for a tarefa do proprio
+    # otimizador (usuario atual, sem elevacao, comando conhecido).
     $xmlHead = '<?xml version="1.0" encoding="UTF-16"?><Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Principals><Principal id="Author">'
-    $xmlTail = '</Principal></Principals><Actions Context="Author"><Exec><Command>x.exe</Command></Exec></Actions></Task>'
-    Assert ($null -eq (Get-TaskXmlRefusal ($xmlHead + '<UserId>S-1-5-21-1-2-3-1001</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel>' + $xmlTail))) 'tarefa: XML de usuario comum sem elevacao pode ser restaurado'
-    Assert ($null -ne (Get-TaskXmlRefusal ($xmlHead + '<UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel>' + $xmlTail))) 'tarefa: XML que roda como SYSTEM nao e restaurado'
-    Assert ($null -ne (Get-TaskXmlRefusal ($xmlHead + '<UserId>S-1-5-21-1-2-3-1001</UserId><RunLevel>HighestAvailable</RunLevel>' + $xmlTail))) 'tarefa: XML com privilegio mais alto nao e restaurado'
+    $ownExec = '<Exec><Command>powershell.exe</Command><Arguments>-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\Pasta\VideoAppsPriority.ps1"</Arguments></Exec>'
+    $mkXml = { param($principal, $exec) $xmlHead + $principal + '</Principal></Principals><Actions Context="Author">' + $exec + '</Actions></Task>' }
+    $userOk = "<UserId>$($me.Value)</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel>"
+    Assert ($null -eq (Get-TaskXmlRefusal (& $mkXml $userOk $ownExec))) 'tarefa: XML da tarefa do otimizador (usuario atual, sem elevacao) pode ser restaurado'
+    Assert ($null -ne (Get-TaskXmlRefusal (& $mkXml '<UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel>' $ownExec))) 'tarefa: XML que roda como SYSTEM nao e restaurado'
+    Assert ($null -ne (Get-TaskXmlRefusal (& $mkXml "<UserId>$($me.Value)</UserId><RunLevel>HighestAvailable</RunLevel>" $ownExec))) 'tarefa: XML com privilegio mais alto nao e restaurado'
+    Assert ($null -ne (Get-TaskXmlRefusal (& $mkXml '<UserId>S-1-5-21-1-2-3-1001</UserId><RunLevel>LeastPrivilege</RunLevel>' $ownExec))) 'tarefa: XML que roda como outro usuario nao e restaurado'
+    Assert ($null -ne (Get-TaskXmlRefusal (& $mkXml $userOk '<Exec><Command>cmd.exe</Command><Arguments>/c calc</Arguments></Exec>'))) 'tarefa: XML com outro comando nao e restaurado'
+    Assert ($null -ne (Get-TaskXmlRefusal (& $mkXml $userOk ($ownExec + $ownExec)))) 'tarefa: XML com mais de uma acao nao e restaurado'
     Assert ($null -ne (Get-TaskXmlRefusal 'isto nao e xml')) 'tarefa: XML ilegivel nao e restaurado'
     Assert ((Get-TaskState '\' 'FrameForgeNoSuchTask') -eq 'Absent') 'tarefa: inexistente e lida como ausente'
 
@@ -194,6 +216,7 @@ try {
     Assert ($r.runs -eq 2) "varias execucoes: 2 execucoes revertidas (veio $($r.runs))"
     Assert ((Get-RegState $key 'Stack').value -eq 'v0') "varias execucoes: valor voltou ao original v0, prova da ordem nova->antiga (veio $((Get-RegState $key 'Stack').value))"
     Assert (-not (Get-RegState $key 'OnlyRun1').exists) 'varias execucoes: mudanca da execucao antiga tambem voltou'
+    Assert ((Split-Path $j1 -Leaf) -match '^000001-' -and (Split-Path $j2 -Leaf) -match '^000002-') "nome do diario comeca pelo numero de sequencia, nao pelo relogio ($(Split-Path $j1 -Leaf), $(Split-Path $j2 -Leaf))"
     Assert ($r.restored -eq 3 -and $r.manual -eq 1 -and $r.failed -eq 0) "varias execucoes: 3 restaurados, 1 sem desfazer automatico (veio $($r.restored)/$($r.manual)/$($r.failed))"
     $r = Undo-AllJournals
     Assert ($r.runs -eq 0 -and $r.restored -eq 0 -and $r.manual -eq 0) 'varias execucoes: segundo desfazer nao encontra nada pendente'

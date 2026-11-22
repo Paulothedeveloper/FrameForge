@@ -54,6 +54,13 @@ if ($Undo) {
             $undoResult = Undo-AllJournals -Module $Module
         }
         foreach ($m in $undoResult.messages) { Send-Status $m }
+        # Diarios de versoes antigas ficavam numa pasta que qualquer programa do
+        # usuario pode alterar; por isso nao sao aplicados por um processo elevado.
+        $legacyDir = Join-Path $env:LOCALAPPDATA 'FrameForge\journal'
+        $legacy = @(Get-ChildItem -LiteralPath $legacyDir -Filter '*.json' -File -ErrorAction SilentlyContinue)
+        if ($legacy.Count -gt 0) {
+            Send-Status "Aviso: $($legacy.Count) diario(s) de versao antiga em $legacyDir nao sao desfeitos automaticamente (pasta sem protecao). Use o ponto de restauracao 'FrameForge - Antes'."
+        }
         if ($undoResult.runs -eq 0) {
             Send-Status "Nenhuma mudanca pendente no diario: nada a desfazer."
         } else {
@@ -384,7 +391,9 @@ if ($obs) { $obs.PriorityClass = "High" }
                     $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$scriptPath`""
                     $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration ([TimeSpan]::MaxValue)
                     $principal = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited
-                    Register-TaskTracked -TaskName "VideoAppsOptimizer" -Action $action -Trigger $trigger -Principal $principal
+                    if (-not (Register-TaskTracked -TaskName "VideoAppsOptimizer" -Action $action -Trigger $trigger -Principal $principal)) {
+                        Send-Status "Pulado: tarefa de prioridade - nao foi possivel ler ou guardar a tarefa existente, ou o registro falhou; nada foi sobrescrito."
+                    }
                 }
             }
 

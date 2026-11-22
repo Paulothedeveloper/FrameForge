@@ -19,7 +19,6 @@
 $script:FFJournalPath = $null
 $script:FFJournalEntries = New-Object System.Collections.ArrayList
 $script:FFJournalModule = ''
-$script:FFJournalSeq = 0
 $script:FFUtf8NoBom = New-Object System.Text.UTF8Encoding $false
 $script:FFGuidPattern = '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
 $script:FFTestJournalDir = $null
@@ -127,6 +126,11 @@ function Get-PathOwner {
     return $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
 }
 
+function Test-ReparsePoint {
+    param([string]$Path)
+    return [bool]([System.IO.File]::GetAttributes($Path) -band [System.IO.FileAttributes]::ReparsePoint)
+}
+
 # Cria (ou confere) a pasta do diario e a pasta-mae: dono confiavel, heranca
 # desligada, escrita so para SYSTEM e Administradores, leitura para Usuarios.
 # Uma pasta que ja exista com outro dono foi criada por alguem sem privilegio
@@ -145,6 +149,9 @@ function Initialize-ProtectedJournalDir {
     $dirs = @((Split-Path -Parent $Dir), $Dir)
     foreach ($d in $dirs) {
         if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -ErrorAction Stop | Out-Null }
+        # Uma juncao aqui faria a conferencia de dono (e a troca de ACL) cair
+        # em outra pasta.
+        if (Test-ReparsePoint $d) { throw "Pasta do diario e um link/juncao: $d. Apague-a como Administrador e rode de novo." }
         $owner = Get-PathOwner $d
         if ($TrustedOwner -notcontains $owner) {
             throw "Pasta do diario com dono nao confiavel ($owner): $d. Apague-a como Administrador e rode de novo."
@@ -171,8 +178,10 @@ function Test-JournalFileTrusted {
         $dir = Split-Path -Parent $full
         if ($dir -ne (Get-ProductionJournalDir)) { return $false }
         foreach ($d in @((Split-Path -Parent $dir), $dir)) {
+            if (Test-ReparsePoint $d) { return $false }
             if ($script:FFTrustedOwners -notcontains (Get-PathOwner $d)) { return $false }
         }
+        if (Test-ReparsePoint $full) { return $false }
         return ($script:FFTrustedOwners -contains (Get-PathOwner $full -File))
     } catch { return $false }
 }
@@ -194,6 +203,9 @@ function Test-FFGuid {
 function Test-RegTargetAllowed {
     param($Path, $Name)
     if (-not ($Path -is [string]) -or -not ($Name -is [string]) -or -not $Path -or -not $Name) { return $false }
+    # Set-ItemProperty/Remove-ItemProperty tratam -Name como padrao: um nome com
+    # curinga atingiria varios valores de uma vez.
+    if ($Name.IndexOfAny([char[]]'*?[]') -ge 0) { return $false }
     if ($script:FFAllowedReg.ContainsKey($Path) -and ($script:FFAllowedReg[$Path] -contains $Name)) { return $true }
     if ($Path -match $script:FFStartupRunKey) {
         foreach ($n in $script:FFStartupNames) { if ($Name -like "*$n*") { return $true } }
@@ -262,6 +274,8 @@ function Get-JournalEntryRefusal {
                 if (-not ($k -is [string]) -or -not ($e.path -eq $k -or $e.path.StartsWith($k + '\', [StringComparison]::OrdinalIgnoreCase))) {
                     return "chave criada que nao e ancestral do alvo: $k"
                 }
+                # Nunca a raiz nem o primeiro nivel (HKLM:\SOFTWARE, HKCU:\Software...).
+                if (@($k.TrimEnd('\') -split '\\').Count -lt 3) { return "chave criada rasa demais para ser removida: $k" }
             }
         }
         'service' {
@@ -278,7 +292,7 @@ function Get-JournalEntryRefusal {
             if ($null -ne $e.hiberboot) {
                 $why = Get-RegStateRefusal $e.hiberboot
                 if ($why) { return $why }
-                if ($e.hiberboot.exists -and $e.hiberboot.kind -ne 'DWord') { return 'HiberbootEnabled anterior nao e DWord' }
+                if ($e.hiberboot.exists -and ($e.hiberboot.kind -ne 'DWord' -or @(0, 1) -notcontains $e.hiberboot.value)) { return 'HiberbootEnabled anterior invalido (so DWord 0 ou 1)' }
             }
         }
         'task' {
@@ -288,44 +302,72 @@ function Get-JournalEntryRefusal {
             } elseif ($script:FFTaskStates -notcontains $e.before) {
                 return "estado anterior de tarefa invalido: $($e.before)"
             }
+            # Tarefa do Windows: a unica mudanca que existe e desativar, e o
+            # unico desfazer e reativar. Nunca registrar XML por cima dela.
+            if (-not $own -and ($e.after -ne 'Disabled' -or $null -ne $e.xml)) { return 'tarefa do Windows so pode ser reativada' }
+            if ($own -and $e.after -ne 'Ready') { return 'estado posterior invalido para a tarefa propria' }
         }
     }
     return $null
 }
 
-# XML de uma tarefa que existia antes de o otimizador sobrescreve-la. So e
-# restaurado sozinho se rodar como usuario comum sem elevacao: restaurar uma
-# tarefa de SYSTEM/administrador a partir de um arquivo seria executar codigo
-# com privilegio a mando do arquivo.
+# XML de uma tarefa propria que existia antes de o otimizador sobrescreve-la.
+# So e restaurado sozinho se for a tarefa que este otimizador cria: roda como
+# o usuario atual, sem elevacao, e a unica acao e o powershell.exe com o
+# script VideoAppsPriority.ps1. Qualquer outra coisa (SYSTEM, administrador,
+# outro usuario, outro comando) seria executar codigo a mando do arquivo: a
+# tarefa nova e removida e a anterior NAO volta sozinha.
+$script:FFOwnTaskArgs = '^-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "[^"]+\\VideoAppsPriority\.ps1"$'
+
 function Get-TaskXmlRefusal {
     param($Xml)
     if (-not ($Xml -is [string]) -or -not $Xml) { return 'XML da tarefa ausente' }
     $doc = New-Object System.Xml.XmlDocument
     $doc.XmlResolver = $null
     try { $doc.LoadXml($Xml) } catch { return 'XML da tarefa ilegivel' }
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     $principals = @($doc.GetElementsByTagName('Principal'))
-    if ($principals.Count -eq 0) { return 'XML da tarefa sem Principal' }
+    if ($principals.Count -ne 1) { return 'XML da tarefa sem um Principal unico' }
     foreach ($p in $principals) {
         $run = "$($p['RunLevel'].InnerText)"
         if ($run -and $run -ne 'LeastPrivilege') { return "tarefa anterior rodava com privilegio elevado ($run)" }
         if ($p['GroupId']) { return 'tarefa anterior rodava como um grupo' }
         $user = "$($p['UserId'].InnerText)"
-        if (-not $user) { return 'tarefa anterior sem usuario definido' }
-        if ($user -notmatch '^S-1-5-21-[0-9-]+$') { return "tarefa anterior rodava como conta de sistema ($user)" }
+        if ($user -ne $me) { return "tarefa anterior rodava como outra conta ($user)" }
+    }
+    $actions = @($doc.GetElementsByTagName('Actions'))
+    if ($actions.Count -ne 1) { return 'XML da tarefa sem um bloco de acoes unico' }
+    $steps = @($actions[0].ChildNodes | Where-Object { $_.NodeType -eq 'Element' })
+    if ($steps.Count -ne 1 -or $steps[0].LocalName -ne 'Exec') { return 'tarefa anterior tinha acoes que nao sao do otimizador' }
+    $cmd = "$($steps[0]['Command'].InnerText)"
+    $arg = "$($steps[0]['Arguments'].InnerText)"
+    if ($cmd -ne 'powershell.exe' -or $arg -notmatch $script:FFOwnTaskArgs -or $steps[0]['WorkingDirectory']) {
+        return 'tarefa anterior executava um comando que nao e o do otimizador'
     }
     return $null
 }
 
 # ======================= DIARIO =======================
 
-# Dois diarios nunca tem o mesmo nome, mesmo criados no mesmo segundo: a
-# ordem por nome e a ordem das execucoes.
+# O nome comeca por um numero de sequencia (maior ja existente na pasta + 1):
+# a ordem por nome e a ordem das execucoes mesmo que o relogio ande para tras.
+# A data vem depois, so para leitura humana.
+function Get-NextJournalSeq {
+    $max = 0
+    $dir = Get-JournalDir
+    if (Test-Path -LiteralPath $dir) {
+        foreach ($f in Get-ChildItem -LiteralPath $dir -Filter '*.json' -File) {
+            if ($f.Name -match '^(\d{6})-') { $n = [int]$Matches[1]; if ($n -gt $max) { $max = $n } }
+        }
+    }
+    return ($max + 1)
+}
+
 function Start-Journal {
     param([string]$Path)
     if (-not $Path) {
         if (-not $script:FFTestJournalDir) { Initialize-ProtectedJournalDir }
-        $script:FFJournalSeq++
-        $name = '{0}-{1:d3}.json' -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'), $script:FFJournalSeq
+        $name = '{0:d6}-{1}.json' -f (Get-NextJournalSeq), (Get-Date -Format 'yyyyMMdd-HHmmss')
         $Path = Join-Path (Get-JournalDir) $name
     }
     $script:FFJournalPath = $Path
@@ -641,15 +683,21 @@ function Set-HibernateTracked {
 
 function Get-TaskState {
     param([string]$TaskPath, [string]$TaskName)
-    $t = Get-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName -ErrorAction SilentlyContinue
-    if (-not $t) { return 'Absent' }
-    return "$($t.State)"
+    # 'Unknown' = nao deu para ler (servico do Agendador parado etc.). Nunca e
+    # tratado como "nao existe": quem chama nao altera a tarefa.
+    try {
+        $t = Get-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName -ErrorAction Stop
+        return "$($t.State)"
+    } catch {
+        if ($_.CategoryInfo.Category -eq [System.Management.Automation.ErrorCategory]::ObjectNotFound) { return 'Absent' }
+        return 'Unknown'
+    }
 }
 
 function Disable-TaskTracked {
     param([string]$TaskPath, [string]$TaskName)
     $before = Get-TaskState $TaskPath $TaskName
-    if ($before -eq 'Absent' -or $before -eq 'Disabled') { return }
+    if ($before -eq 'Absent' -or $before -eq 'Disabled' -or $before -eq 'Unknown') { return }
     $e = Add-JournalEntry -Type 'task' -Target "$TaskPath$TaskName" -Before $before -After 'Disabled' -Data @{ taskPath = $TaskPath; taskName = $TaskName }
     try { Disable-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName -ErrorAction Stop | Out-Null } catch { Set-JournalFailed $e $_.Exception.Message }
 }
@@ -660,16 +708,21 @@ function Disable-TaskTracked {
 function Register-TaskTracked {
     param([string]$TaskName, $Action, $Trigger, $Principal)
     $before = Get-TaskState '\' $TaskName
+    # Sem saber se ja existe uma, ou sem conseguir guardar a que existe, a
+    # tarefa nao e sobrescrita (devolve $false; nada foi alterado).
+    if ($before -eq 'Unknown') { return $false }
     $data = @{ taskPath = '\'; taskName = $TaskName }
     if ($before -ne 'Absent') {
-        try { $data.xml = "$(Export-ScheduledTask -TaskPath '\' -TaskName $TaskName -ErrorAction Stop)" } catch {}
+        try { $data.xml = "$(Export-ScheduledTask -TaskPath '\' -TaskName $TaskName -ErrorAction Stop)" } catch { return $false }
     }
     $e = Add-JournalEntry -Type 'task' -Target "\$TaskName" -Before $before -After 'Ready' -Data $data
     try {
         Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Principal $Principal -Force -ErrorAction Stop | Out-Null
     } catch {
         Set-JournalFailed $e $_.Exception.Message
+        return $false
     }
+    return $true
 }
 
 # ======================= DESFAZER =======================
