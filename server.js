@@ -6,7 +6,10 @@ const { checkRequest } = require('./lib/request-guard');
 const { JOURNAL_NAME, viewEntry, viewRuns, parseUndoRequest } = require('./lib/journal-view');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+// Porta: --port N (o lancador passa assim porque a elevacao nao herda o ambiente),
+// depois a variavel PORT, depois 3000. So inteiro de 1024 a 65535.
+const portArg = process.argv.indexOf('--port') > 0 ? Number(process.argv[process.argv.indexOf('--port') + 1]) : NaN;
+const PORT = Number.isInteger(portArg) && portArg >= 1024 && portArg <= 65535 ? portArg : (process.env.PORT || 3000);
 
 // Lista fechada de opcoes validas — nunca interpolar entrada do cliente
 // diretamente numa string de shell. Sem isso, um POST malicioso em /optimize
