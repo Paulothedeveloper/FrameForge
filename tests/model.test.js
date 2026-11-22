@@ -94,5 +94,18 @@ check('execucao: eventos do servidor viram estado sem alterar o anterior', () =>
     assert.deepStrictEqual(run.notes, ['Pulado: x']);
 });
 
+check('ico: cabecalho, tamanhos lidos do PNG (256 vira 0) e deslocamentos corretos', () => {
+    const { buildIco } = require('../generate-favicon');
+    const png = (n) => { const b = Buffer.alloc(40, 7); Buffer.from([0x89, 0x50, 0x4e, 0x47]).copy(b, 0); b.writeUInt32BE(n, 16); b.writeUInt32BE(n, 20); return b; };
+    const ico = buildIco([png(16), png(256)]);
+    assert.strictEqual(ico.readUInt16LE(2), 1);
+    assert.strictEqual(ico.readUInt16LE(4), 2);
+    assert.deepStrictEqual([ico[6], ico[22]], [16, 0]);
+    assert.strictEqual(ico.readUInt32LE(6 + 12), 38);
+    assert.strictEqual(ico.readUInt32LE(22 + 12), 78);
+    assert.strictEqual(ico.length, 38 + 80);
+    assert.throws(() => buildIco([png(300)]));
+});
+
 if (failures) { console.log(failures + ' FALHA(S)'); process.exit(1); }
 console.log('TODOS OS TESTES PASSARAM');
