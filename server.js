@@ -1,8 +1,9 @@
 const express = require('express');
-const { exec, execFile } = require('child_process');
+const { execFile, execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { checkRequest } = require('./lib/request-guard');
+const { JOURNAL_NAME, viewEntry, viewRuns, parseUndoRequest } = require('./lib/journal-view');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -16,8 +17,39 @@ const VALID_OPTIONS = new Set([
     'updates', 'video', 'background', 'boot', 'priority', 'gpu', 'hags'
 ]);
 
-// Uma execucao elevada por vez: otimizar e desfazer escrevem no mesmo diario.
+function isElevated() {
+    // "net session" so termina com codigo 0 num processo elevado.
+    try { execFileSync('net', ['session'], { stdio: 'ignore', timeout: 10000 }); return true; } catch (e) { return false; }
+}
+const ELEVATED = isElevated();
+
+// --- Modo de demonstracao: node server.js --demo <pasta> ---
+// Para testar e gravar a pagina inteira sem tocar na maquina. Escolhido SO na
+// linha de comando (nenhuma requisicao liga ou desliga) e recusado em processo
+// elevado. Nele: a leitura da maquina vem de tests/fixtures, toda execucao e
+// simulacao (-DryRun), o diario e a pasta <pasta>\journal desfeita pelo
+// tests/demo-undo.ps1 (que so aceita a chave de teste em HKCU) e /reboot nao
+// faz nada.
+const demoArg = process.argv.indexOf('--demo');
+const DEMO_DIR = demoArg > 0 ? path.resolve(process.argv[demoArg + 1] || '') : null;
+if (DEMO_DIR) {
+    if (ELEVATED) { console.error('Modo de demonstracao recusado: processo elevado.'); process.exit(1); }
+    if (!fs.existsSync(DEMO_DIR)) { console.error('Pasta de demonstracao nao existe: ' + DEMO_DIR); process.exit(1); }
+}
+const FIXTURE_DIR = path.join(__dirname, 'tests', 'fixtures');
+let demoFixture = 'notebook-instavel';
+
+const JOURNAL_DIR = DEMO_DIR
+    ? path.join(DEMO_DIR, 'journal')
+    : path.join(process.env.ProgramData || 'C:\\ProgramData', 'FrameForge', 'journal');
+
+// Uma execucao por vez: otimizar e desfazer escrevem no mesmo diario.
 let busy = false;
+let quitWhenIdle = false;
+function release() {
+    busy = false;
+    if (quitWhenIdle) process.exit(0);
+}
 
 // So a propria pagina, aberta nesta maquina, fala com este servidor: Host e
 // Origin exatos, e todo POST precisa do cabecalho X-FrameForge. As regras e o
@@ -50,7 +82,7 @@ function runPowerShell(args, timeoutMs, done) {
     let timedOut = false;
     const child = execFile('powershell.exe', [...POWERSHELL, ...args],
         { cwd: __dirname, maxBuffer: 10 * 1024 * 1024 },
-        (err) => { clearTimeout(timer); done(err, timedOut); });
+        (err, stdout) => { clearTimeout(timer); done(err, timedOut, stdout); });
     const timer = setTimeout(() => {
         timedOut = true;
         execFile('taskkill', ['/T', '/F', '/PID', String(child.pid)], () => {});
@@ -62,20 +94,38 @@ const UNDO_TIMEOUT_MS = 5 * 60 * 1000;
 
 app.use(express.json());
 app.use(localOnly);
-app.use(express.static(__dirname));
+// So o que a pagina usa e servido: o resto da pasta (scripts, testes, logs) nao.
+const PUBLIC_FILES = new Set(['/', '/index.html', '/favicon.ico']);
+app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    if (PUBLIC_FILES.has(req.path)) return res.sendFile(path.join(__dirname, req.path === '/' ? 'index.html' : req.path.slice(1)));
+    const asset = /^\/(fonts|assets)\/[A-Za-z0-9._-]+$/.exec(req.path);
+    if (asset) return res.sendFile(path.join(__dirname, req.path.slice(1)), (err) => { if (err) res.status(404).end(); });
+    next();
+});
 
 // Deteccao de hardware/apps instalados + perfil da maquina (notebook, log de
 // eventos, utilitario do fabricante) e a lista do que sera pulado: so leitura,
 // nao precisa de admin, roda assim que a pagina abre (antes mesmo da elevacao
 // do servidor). O perfil nunca volta do cliente: o optimizer.ps1 le de novo.
+// "server" diz a pagina se da para aplicar (elevado) e se e demonstracao.
 app.get('/hardware', (req, res) => {
-    const psCommand = `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${path.join(__dirname, 'hardware-detect.ps1')}"`;
-    exec(psCommand, { cwd: __dirname, timeout: 30000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout) => {
+    const args = [path.join(__dirname, 'hardware-detect.ps1')];
+    if (DEMO_DIR) {
+        // Perfil escolhido por nome, so entre os arquivos que existem em tests/fixtures.
+        const wanted = String(req.query.perfil || demoFixture);
+        if (wanted === 'falha') return res.status(500).json({ error: 'Falha ao detectar hardware' });
+        const known = fs.readdirSync(FIXTURE_DIR).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
+        if (known.includes(wanted)) demoFixture = wanted;
+        args.push('-FromFile', path.join(FIXTURE_DIR, demoFixture + '.json'));
+    }
+    runPowerShell(args, 30000, (err, timedOut, stdout) => {
         if (err) {
             return res.status(500).json({ error: 'Falha ao detectar hardware' });
         }
         try {
-            const data = JSON.parse(stdout.trim());
+            const data = JSON.parse(String(stdout).trim());
+            data.server = { elevated: ELEVATED, demo: !!DEMO_DIR };
             res.json(data);
         } catch (e) {
             res.status(500).json({ error: 'Resposta de deteccao invalida' });
@@ -83,16 +133,50 @@ app.get('/hardware', (req, res) => {
     });
 });
 
+// Diarios da pasta, em palavras, para a tela Historico. So leitura. Arquivo
+// ilegivel aparece como ilegivel; nada do conteudo vira comando.
+function listJournalNames() {
+    try {
+        return fs.readdirSync(JOURNAL_DIR).filter(n => JOURNAL_NAME.test(n));
+    } catch (e) {
+        return [];
+    }
+}
+app.get('/journal', (req, res) => {
+    const files = listJournalNames().sort().slice(-200).map(name => {
+        let doc = null;
+        try {
+            const full = path.join(JOURNAL_DIR, name);
+            if (fs.statSync(full).size <= 5 * 1024 * 1024) doc = JSON.parse(fs.readFileSync(full, 'utf8').replace(/^\uFEFF/, ''));
+        } catch (e) { doc = null; }
+        return { name, doc };
+    });
+    let legacy = 0;
+    try {
+        legacy = fs.readdirSync(path.join(process.env.LOCALAPPDATA || '', 'FrameForge', 'journal')).filter(n => n.endsWith('.json')).length;
+    } catch (e) { legacy = 0; }
+    res.json({
+        folder: DEMO_DIR ? 'pasta de demonstração' : '%ProgramData%\\FrameForge\\journal',
+        runs: viewRuns(files),
+        legacy: DEMO_DIR ? 0 : legacy
+    });
+});
+
 // Optimization endpoint with Server-Sent Events
 app.post('/optimize', (req, res) => {
     const requested = Array.isArray(req.body.options) ? req.body.options : [];
     const options = requested.filter(o => VALID_OPTIONS.has(o));
+    // Simulacao: so o booleano importa; vira o argumento fixo -DryRun.
+    const dryRun = DEMO_DIR ? true : req.body.dryRun === true;
 
     if (options.length === 0) {
         return res.status(400).json({ error: 'Nenhuma otimização válida selecionada' });
     }
     if (busy) {
         return res.status(409).json({ error: 'Já existe uma execução em andamento' });
+    }
+    if (!dryRun && !ELEVATED) {
+        return res.status(403).json({ error: 'Para aplicar, abra o FrameForge como Administrador. Sem isso só a simulação funciona.' });
     }
     // O log NAO pode ficar em os.tmpdir() (%TEMP%): a propria opcao "temp" do
     // optimizer roda "Remove-Item $env:TEMP\*" e apagava o arquivo de log que
@@ -119,14 +203,16 @@ app.post('/optimize', (req, res) => {
     // configurados). O optimizer.ps1 agora escreve o progresso em um arquivo UTF-8
     // proprio, e aqui fazemos polling desse arquivo em vez de ler o stdout do processo.
 
-    sendEvent({ progress: 0, status: 'Criando ponto de restauração...' });
+    sendEvent({ progress: 0, dryRun, status: dryRun ? 'Lendo a máquina para simular...' : 'Criando ponto de restauração...' });
 
-    const child = runPowerShell(
-        [path.join(__dirname, 'optimizer.ps1'), '-Options', options.join(','), '-LogFile', logFile],
-        OPTIMIZE_TIMEOUT_MS, (err, timedOut) => finish(err, timedOut));
+    const args = [path.join(__dirname, 'optimizer.ps1'), '-Options', options.join(','), '-LogFile', logFile];
+    if (dryRun) args.push('-DryRun');
+    if (DEMO_DIR) args.push('-MachineFile', path.join(FIXTURE_DIR, demoFixture + '.json'));
+    const child = runPowerShell(args, OPTIMIZE_TIMEOUT_MS, (err, timedOut) => finish(err, timedOut));
 
     let lastReadPos = 0;
     let finished = false;
+    let itemCount = 0;
     // O que o optimizer realmente relatou (itens pulados, avisos, resumo do
     // diario). Linhas "[n/total] ..." sao so progresso e ficam de fora.
     const summary = [];
@@ -145,6 +231,11 @@ app.post('/optimize', (req, res) => {
                     if (line.startsWith('[PROGRESS:')) {
                         const match = line.match(/\[PROGRESS:(\d+)\]/);
                         if (match) sendEvent({ progress: parseInt(match[1]) });
+                    } else if (line.startsWith('[MODULE:')) {
+                        const match = line.match(/^\[MODULE:([a-z]+):(start|done|skipped)\]$/);
+                        if (match && VALID_OPTIONS.has(match[1])) sendEvent({ module: match[1], state: match[2] });
+                    } else if (line.startsWith('[ITEM:')) {
+                        try { sendEvent({ item: viewEntry(JSON.parse(line.slice(6, -1)), itemCount++) }); } catch (e) { /* linha cortada: ignora */ }
                     } else if (line.startsWith('[STATUS:')) {
                         const status = line.replace('[STATUS:', '').replace(/\]$/, '');
                         if (!status.startsWith('[') && !summary.includes(status)) summary.push(status);
@@ -168,31 +259,42 @@ app.post('/optimize', (req, res) => {
     }
 
     function finish(err, timedOut) {
-        let endStatus = 'Otimização completa!';
+        let endStatus = dryRun ? 'Simulação concluída. Nada foi alterado.' : 'Otimização completa!';
         if (timedOut) endStatus = 'Tempo esgotado: a otimização foi interrompida. O que já foi aplicado está no diário e pode ser desfeito.';
         else if (err) endStatus = `Processo terminou com código ${err.code}`;
-        finished = true;
-        clearInterval(pollInterval);
         pollLog(); // uma ultima leitura para pegar qualquer linha final
+        clearInterval(pollInterval);
 
         setTimeout(() => {
-            busy = false;
+            finished = true;
             fs.unlink(logFile, () => {});
             sendEvent({
                 progress: 100,
                 complete: true,
+                dryRun,
+                failed: !!(err || timedOut),
                 status: endStatus,
                 results: summary
             });
             res.end();
-        }, 400); // da tempo da ultima leitura do arquivo terminar
+            release();
+        }, 600); // da tempo da ultima leitura do arquivo terminar
     }
 });
 
-// Desfazer: roda o optimizer.ps1 em modo -Undo, que reverte todas as execucoes
-// ainda nao desfeitas, da mais nova a mais antiga. Nenhuma entrada do cliente entra no comando (nem
-// caminho de diario, nem modulo): a linha de comando e fixa.
+// Desfazer: roda o optimizer.ps1 em modo -Undo. Sem corpo, reverte todas as
+// execucoes ainda nao desfeitas, da mais nova a mais antiga. Com { journal }
+// reverte uma execucao; com { journal, index }, um item dela. O nome do diario
+// so vale se for um dos arquivos que o servidor acabou de listar na pasta, e
+// o indice e um inteiro: nenhum texto do cliente entra no comando.
 app.post('/undo', (req, res) => {
+    const parsed = parseUndoRequest(req.body, listJournalNames());
+    if (!parsed.ok) {
+        return res.status(400).json({ error: 'Pedido de desfazer inválido' });
+    }
+    if (!DEMO_DIR && !ELEVATED) {
+        return res.status(403).json({ error: 'Para desfazer, abra o FrameForge como Administrador.' });
+    }
     if (busy) {
         return res.status(409).json({ error: 'Já existe uma execução em andamento' });
     }
@@ -204,31 +306,46 @@ app.post('/undo', (req, res) => {
     }
     busy = true;
 
-    runPowerShell([path.join(__dirname, 'optimizer.ps1'), '-Undo', '-LogFile', logFile], UNDO_TIMEOUT_MS, (err) => {
+    const args = DEMO_DIR
+        ? [path.join(__dirname, 'tests', 'demo-undo.ps1'), '-JournalDir', JOURNAL_DIR, '-LogFile', logFile]
+        : [path.join(__dirname, 'optimizer.ps1'), '-Undo', '-LogFile', logFile];
+    if (parsed.journal) args.push('-Journal', path.join(JOURNAL_DIR, parsed.journal));
+    args.push(...parsed.args);
+
+    runPowerShell(args, UNDO_TIMEOUT_MS, (err) => {
         fs.readFile(logFile, 'utf8', (readErr, text) => {
-            busy = false;
             fs.unlink(logFile, () => {});
             const lines = (text || '').split('\n')
                 .map(l => l.trim().match(/^\[(STATUS|ERROR):(.*)\]$/))
                 .filter(Boolean)
                 .map(m => (m[1] === 'ERROR' ? 'Erro: ' : '') + m[2]);
             if (err && lines.length === 0) {
-                // Sem log = o script nem comecou (#Requires -RunAsAdministrator).
-                return res.status(500).json({ error: 'Não foi possível desfazer. O servidor precisa estar rodando como Administrador.' });
+                res.status(500).json({ error: 'Não foi possível desfazer: o script não chegou a rodar.' });
+            } else {
+                if (err) lines.push('Erro: o desfazer não terminou; rode de novo para concluir.');
+                res.json({ ok: !err, lines });
             }
-            if (err) lines.push('Erro: o desfazer não terminou; rode de novo para concluir.');
-            res.json({ ok: !err, lines });
+            release();
         });
     });
 });
 
 // Reboot endpoint
 app.post('/reboot', (req, res) => {
-    exec('shutdown /r /t 10 /c "Otimização concluída! Reiniciando..."');
+    if (DEMO_DIR) return res.json({ success: false, demo: true });
+    execFile('shutdown', ['/r', '/t', '10', '/c', 'Otimização concluída! Reiniciando...'], () => {});
     res.json({ success: true });
+});
+
+// Fechar: o lancador chama quando a janela do app e fechada. Com execucao em
+// andamento o servidor so sai quando ela terminar.
+app.post('/quit', (req, res) => {
+    res.json({ ok: true, waiting: busy });
+    if (busy) quitWhenIdle = true;
+    else setTimeout(() => process.exit(0), 100);
 });
 
 // So na interface de loopback: nada da rede local alcanca este servidor.
 app.listen(PORT, '127.0.0.1', () => {
-    console.log(`FrameForge rodando em http://localhost:${PORT} (Ctrl+C para parar)`);
+    console.log(`FrameForge rodando em http://127.0.0.1:${PORT}${DEMO_DIR ? ' (demonstracao: nada e aplicado)' : ''} (Ctrl+C para parar)`);
 });
