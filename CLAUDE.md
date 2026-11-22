@@ -22,9 +22,10 @@ servidor publico e sem pagamento. Valem acima de qualquer habito do agente.
 - Mudanca visual comeca por um mock em `docs/ui-validacao/` com numeros reais, mostrado ao dono.
 - Todo estado desenhado: normal, vazio, erro, carregando e os estados de seguranca.
 - Proibido (sinais de IA): degrade, sombra em repouso, cartao flutuando, cantos muito redondos,
-  selo colorido sem funcao, emoji, Inter/Poppins/Bebas por padrao, texto generico de marketing.
-- Direcao vigente: carvao #121110, papel #ECE6DA, cinza quente #9C9588, uma cor forte (Latao #E8B931),
-  Bahnschrift estreita nos rotulos e Cascadia Mono nos numeros, cantos de 2 px, regua fina.
+  selo colorido sem funcao, emoji, Inter/Poppins/Bebas, texto generico de marketing.
+- Direcao vigente (mock aprovado em 21/11, `PredatorForge/docs/ui-codex/frameforge.html`): carvao #121110,
+  papel #ECE6DA, cinza quente #9C9588, uma cor forte (Latao #E8B931); letra Chakra Petch (em `fonts/`, sem rede);
+  raios 8 px nos controles, 16 px nos paineis; acao ativa/primaria com cantos chanfrados; aba inclinada nos paineis.
 - Medir o layout (1024/1280/1440, conteudo gigante, antes e depois de redimensionar) antes de fechar.
 
 ## 5. Seguranca que se aplica a este projeto
