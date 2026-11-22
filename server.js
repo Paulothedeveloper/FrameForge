@@ -1,8 +1,8 @@
 const express = require('express');
-const { exec } = require('child_process');
+const { exec, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
+const { checkRequest } = require('./lib/request-guard');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -19,17 +19,33 @@ const VALID_OPTIONS = new Set([
 // Uma execucao elevada por vez: otimizar e desfazer escrevem no mesmo diario.
 let busy = false;
 
-// So aceita requisicoes vindas da propria maquina (sem Origin = navegacao
-// direta; localhost = a propria interface). Bloqueia qualquer site de
-// terceiro tentando fazer um POST silencioso contra este servidor
-// administrativo a partir do seu navegador (CSRF cross-origin).
+// So a propria pagina, aberta nesta maquina, fala com este servidor: Host e
+// Origin exatos, e todo POST precisa do cabecalho X-FrameForge. As regras e o
+// porque estao em lib/request-guard.js.
 function localOnly(req, res, next) {
-    const origin = req.get('origin');
-    if (!origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-        return next();
-    }
-    return res.status(403).json({ error: 'Origin não permitida' });
+    const verdict = checkRequest({
+        method: req.method,
+        host: req.get('host'),
+        origin: req.get('origin'),
+        marker: req.get('x-frameforge')
+    }, PORT);
+    if (verdict.ok) return next();
+    return res.status(verdict.status).json({ error: verdict.reason });
 }
+
+// Pasta e arquivo de log de uma execucao. Lanca se nao der para criar.
+function newLogFile(prefix) {
+    const logDir = path.join(__dirname, '.logs');
+    fs.mkdirSync(logDir, { recursive: true });
+    return path.join(logDir, `${prefix}-${Date.now()}.log`);
+}
+
+// execFile com lista de argumentos: nao passa por cmd.exe, entao o timeout
+// mata o proprio powershell.exe (com exec, morria so o cmd e o script seguia
+// rodando com "busy" ja liberado).
+const POWERSHELL = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'];
+const OPTIMIZE_TIMEOUT_MS = 60 * 60 * 1000; // DISM pode levar dezenas de minutos
+const UNDO_TIMEOUT_MS = 5 * 60 * 1000;
 
 app.use(express.json());
 app.use(localOnly);
@@ -65,6 +81,16 @@ app.post('/optimize', (req, res) => {
     if (busy) {
         return res.status(409).json({ error: 'Já existe uma execução em andamento' });
     }
+    // O log NAO pode ficar em os.tmpdir() (%TEMP%): a propria opcao "temp" do
+    // optimizer roda "Remove-Item $env:TEMP\*" e apagava o arquivo de log que
+    // o processo estava escrevendo nesse exato momento (bug real encontrado em
+    // teste end-to-end: o SSE parava de receber progresso no meio da execucao).
+    let logFile;
+    try {
+        logFile = newLogFile('progress');
+    } catch (e) {
+        return res.status(500).json({ error: 'Não foi possível criar a pasta de log' });
+    }
     busy = true;
 
     res.setHeader('Content-Type', 'text/event-stream');
@@ -79,23 +105,15 @@ app.post('/optimize', (req, res) => {
     // (confirmado em teste real: corrompe acentos mesmo com BOM e $OutputEncoding
     // configurados). O optimizer.ps1 agora escreve o progresso em um arquivo UTF-8
     // proprio, e aqui fazemos polling desse arquivo em vez de ler o stdout do processo.
-    //
-    // O log NAO pode ficar em os.tmpdir() (%TEMP%): a propria opcao "temp" do
-    // optimizer roda "Remove-Item $env:TEMP\*" e apagava o arquivo de log que
-    // o processo estava escrevendo nesse exato momento (bug real encontrado em
-    // teste end-to-end: o SSE parava de receber progresso no meio da execucao).
-    const logDir = path.join(__dirname, '.logs');
-    if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
-    const logFile = path.join(logDir, `progress-${Date.now()}.log`);
-    const psArgs = options.join(',');
-    const psCommand = `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${path.join(__dirname, 'optimizer.ps1')}" -Options "${psArgs}" -LogFile "${logFile}"`;
 
     sendEvent({ progress: 0, status: 'Criando ponto de restauração...' });
 
-    const child = exec(psCommand, {
-        cwd: __dirname,
-        maxBuffer: 10 * 1024 * 1024
-    });
+    // O retorno do execFile e chamado em QUALQUER saida (fim normal, erro ao
+    // iniciar, timeout), entao "busy" sempre e liberado.
+    const child = execFile('powershell.exe',
+        [...POWERSHELL, path.join(__dirname, 'optimizer.ps1'), '-Options', options.join(','), '-LogFile', logFile],
+        { cwd: __dirname, timeout: OPTIMIZE_TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 },
+        (err) => finish(err));
 
     let lastReadPos = 0;
     let finished = false;
@@ -133,11 +151,16 @@ app.post('/optimize', (req, res) => {
 
     const pollInterval = setInterval(pollLog, 300);
 
-    child.stderr.on('data', (data) => {
-        console.error('Error:', data.toString());
-    });
+    if (child.stderr) {
+        child.stderr.on('data', (data) => {
+            console.error('Error:', data.toString());
+        });
+    }
 
-    child.on('close', (code) => {
+    function finish(err) {
+        let endStatus = 'Otimização completa!';
+        if (err && err.killed) endStatus = 'Tempo esgotado: a otimização foi interrompida. O que já foi aplicado está no diário e pode ser desfeito.';
+        else if (err) endStatus = `Processo terminou com código ${err.code}`;
         finished = true;
         clearInterval(pollInterval);
         pollLog(); // uma ultima leitura para pegar qualquer linha final
@@ -148,29 +171,31 @@ app.post('/optimize', (req, res) => {
             sendEvent({
                 progress: 100,
                 complete: true,
-                status: code === 0 ? 'Otimização completa!' : `Processo terminou com código ${code}`,
+                status: endStatus,
                 results: summary
             });
             res.end();
         }, 400); // da tempo da ultima leitura do arquivo terminar
-    });
+    }
 });
 
-// Desfazer a ultima otimizacao: roda o optimizer.ps1 em modo -Undo sobre o
-// diario mais recente. Nenhuma entrada do cliente entra no comando (nem
+// Desfazer: roda o optimizer.ps1 em modo -Undo, que reverte todas as execucoes
+// ainda nao desfeitas, da mais nova a mais antiga. Nenhuma entrada do cliente entra no comando (nem
 // caminho de diario, nem modulo): a linha de comando e fixa.
 app.post('/undo', (req, res) => {
     if (busy) {
         return res.status(409).json({ error: 'Já existe uma execução em andamento' });
     }
+    let logFile;
+    try {
+        logFile = newLogFile('undo');
+    } catch (e) {
+        return res.status(500).json({ error: 'Não foi possível criar a pasta de log' });
+    }
     busy = true;
 
-    const logDir = path.join(__dirname, '.logs');
-    if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
-    const logFile = path.join(logDir, `undo-${Date.now()}.log`);
-    const psCommand = `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${path.join(__dirname, 'optimizer.ps1')}" -Undo -LogFile "${logFile}"`;
-
-    exec(psCommand, { cwd: __dirname, timeout: 120000, maxBuffer: 10 * 1024 * 1024 }, (err) => {
+    execFile('powershell.exe', [...POWERSHELL, path.join(__dirname, 'optimizer.ps1'), '-Undo', '-LogFile', logFile],
+        { cwd: __dirname, timeout: UNDO_TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 }, (err) => {
         fs.readFile(logFile, 'utf8', (readErr, text) => {
             busy = false;
             fs.unlink(logFile, () => {});
@@ -194,17 +219,7 @@ app.post('/reboot', (req, res) => {
     res.json({ success: true });
 });
 
-app.listen(PORT, () => {
-    console.log(`
-╔══════════════════════════════════════════════════════════════╗
-║                                                              ║
-║   🎬  WINDOWS VIDEO OPTIMIZER - SERVER RUNNING  🎬          ║
-║                                                              ║
-║   Servidor iniciado com sucesso!                            ║
-║   Acesse: http://localhost:${PORT}                             ║
-║                                                              ║
-║   Pressione Ctrl+C para parar                               ║
-║                                                              ║
-╚══════════════════════════════════════════════════════════════╝
-    `);
+// So na interface de loopback: nada da rede local alcanca este servidor.
+app.listen(PORT, '127.0.0.1', () => {
+    console.log(`FrameForge rodando em http://localhost:${PORT} (Ctrl+C para parar)`);
 });
