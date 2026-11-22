@@ -369,11 +369,21 @@ if ($capcut) { $capcut.PriorityClass = "High" }
 $obs = Get-Process -Name "obs64" -ErrorAction SilentlyContinue
 if ($obs) { $obs.PriorityClass = "High" }
 '@
-                    $script | Out-File -FilePath "$env:APPDATA\VideoAppsPriority.ps1" -Force
+                    $scriptPath = "$env:APPDATA\VideoAppsPriority.ps1"
+                    Add-JournalNote -Target "Arquivo $scriptPath" -Manual 'Pode ser apagado depois que a tarefa VideoAppsOptimizer for removida.'
+                    $script | Out-File -FilePath $scriptPath -Force
 
-                    $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -File `"$env:APPDATA\VideoAppsPriority.ps1`""
+                    # A tarefa roda como o proprio usuario, sem elevacao: subir a
+                    # prioridade de um processo do mesmo usuario nao exige mais
+                    # que isso. Antes rodava como SYSTEM executando um script em
+                    # %APPDATA%, que o usuario comum pode reescrever (= qualquer
+                    # programa do usuario virava SYSTEM em ate 5 minutos).
+                    # ponytail: sessao interativa pode piscar uma janela a cada
+                    # execucao; se incomodar, trocar por um executavel sem console.
+                    $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+                    $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$scriptPath`""
                     $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration ([TimeSpan]::MaxValue)
-                    $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+                    $principal = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited
                     Register-TaskTracked -TaskName "VideoAppsOptimizer" -Action $action -Trigger $trigger -Principal $principal
                 }
             }
