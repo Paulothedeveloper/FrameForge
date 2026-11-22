@@ -63,6 +63,66 @@ check('porta diferente da configurada muda a lista inteira', () => {
     assert.ok(!checkRequest({ method: 'GET', host: 'localhost:3000' }, 4000).ok);
 });
 
+// --- Historico: o que /undo aceita e como o diario vira texto ---
+const { viewEntry, viewRuns, parseUndoRequest } = require('../lib/journal-view');
+const NAMES = ['000001-20261120-101500.json', '000002-20261121-183000.json'];
+
+check('/undo sem corpo desfaz tudo; com nome listado, uma execucao; com indice, um item', () => {
+    assert.deepStrictEqual(parseUndoRequest({}, NAMES), { ok: true, args: [] });
+    assert.deepStrictEqual(parseUndoRequest(undefined, NAMES), { ok: true, args: [] });
+    assert.deepStrictEqual(parseUndoRequest({ journal: NAMES[1] }, NAMES), { ok: true, journal: NAMES[1], args: [] });
+    assert.deepStrictEqual(parseUndoRequest({ journal: NAMES[0], index: 3 }, NAMES), { ok: true, journal: NAMES[0], args: ['-Entry', '3'] });
+});
+check('/undo recusa nome fora da pasta, caminho, indice torto e campo estranho (nunca vira "desfazer tudo")', () => {
+    for (const body of [
+        { journal: '000009-20261121-183000.json' },             // formato certo, mas nao esta na pasta
+        { journal: '..\\..\\evil.json' }, { journal: 'C:\\x\\000001-20261120-101500.json' },
+        { journal: '000001-20261120-101500.json -Module x' }, { journal: 1 }, { journal: null },
+        { journal: NAMES[0], index: '1' }, { journal: NAMES[0], index: -1 }, { journal: NAMES[0], index: 1.5 },
+        { journal: NAMES[0], index: 1e9 }, { journal: NAMES[0], index: null },
+        { index: 0 }, { journal: NAMES[0], module: 'registry' }, { all: true }, [NAMES[0]]
+    ]) {
+        assert.strictEqual(parseUndoRequest(body, NAMES).ok, false, JSON.stringify(body));
+    }
+});
+check('entrada do diario vira titulo, antes e depois legiveis', () => {
+    const reg = viewEntry({ module: 'registry', type: 'reg', target: 'HKCU:\\Control Panel\\Desktop\\MenuShowDelay', name: 'MenuShowDelay', before: { exists: true, kind: 'String', value: '400' }, after: { exists: true, kind: 'String', value: '0' }, reversible: true }, 0);
+    assert.deepStrictEqual([reg.title, reg.from, reg.to, reg.undo, reg.state], ['Atraso do menu', '400 ms', '0 ms', 'auto', 'pendente']);
+    const novo = viewEntry({ type: 'reg', target: 'HKLM:\\X\\AllowTelemetry', before: { exists: false }, after: { exists: true, kind: 'DWord', value: 0 }, undone: true }, 1);
+    assert.deepStrictEqual([novo.title, novo.from, novo.state], ['Telemetria do Windows', 'não existia', 'desfeito']);
+    const svc = viewEntry({ type: 'service', target: 'DiagTrack', before: { startType: 'Automatic', delayedAutostart: 1 }, after: { startType: 'Disabled' } }, 2);
+    assert.deepStrictEqual([svc.title, svc.from, svc.to], ['Serviço DiagTrack', 'Automático (início atrasado)', 'Desativado']);
+    const pw = viewEntry({ type: 'power', target: 'VIDEOIDLE', before: { ac: 600 }, after: { ac: 0 } }, 3);
+    assert.deepStrictEqual([pw.from, pw.to], ['10 min', 'nunca']);
+    const plan = viewEntry({ type: 'powerscheme', target: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', before: '381b4222-f694-41f0-9685-ff5bb260df2e', after: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' }, 4);
+    assert.deepStrictEqual([plan.from, plan.to], ['Equilibrado', 'Alto desempenho']);
+});
+check('limpeza e tipo desconhecido aparecem como sem volta; falha aparece como falha', () => {
+    const clean = viewEntry({ type: 'manual', target: 'Arquivos temporarios', reversible: false, manual: 'Arquivos apagados nao voltam.' }, 0);
+    assert.deepStrictEqual([clean.undo, clean.state, clean.note], ['manual', 'semvolta', 'Arquivos apagados nao voltam.']);
+    assert.strictEqual(viewEntry({ type: 'coisa-nova', target: 'x' }, 0).undo, 'manual');
+    assert.strictEqual(viewEntry(null, 0).undo, 'manual');
+    const bad = viewEntry({ type: 'service', target: 'Fax', before: { startType: 'Manual' }, after: { startType: 'Disabled' }, failed: true, error: 'acesso negado' }, 0);
+    assert.deepStrictEqual([bad.state, bad.note], ['falhou', 'acesso negado']);
+});
+check('execucoes vem da mais nova para a mais antiga e item antigo do mesmo alvo fica bloqueado', () => {
+    const entry = (value) => ({ type: 'reg', target: 'HKCU:\\K\\A', name: 'A', before: { exists: true, kind: 'DWord', value: value - 1 }, after: { exists: true, kind: 'DWord', value } });
+    const runs = viewRuns([
+        { name: NAMES[0], doc: { entries: [entry(2), { type: 'reg', target: 'HKCU:\\K\\B', before: { exists: false }, after: { exists: true, kind: 'DWord', value: 1 } }] } },
+        { name: NAMES[1], doc: { entries: [entry(3), entry(4)] } },
+        { name: 'lixo.json', doc: {} },
+        { name: '000003-20261122-090000.json', doc: null }
+    ]);
+    assert.deepStrictEqual(runs.map(r => r.seq), [3, 2, 1]);
+    assert.strictEqual(runs[0].unreadable, true);
+    assert.strictEqual(runs[1].when, '21/11/2026 18:30');
+    assert.strictEqual(runs[1].entries[1].blockedBy, undefined);
+    assert.strictEqual(runs[1].entries[0].blockedBy, 'item mais novo desta execução');
+    assert.strictEqual(runs[2].entries[0].blockedBy, 'execução 2');
+    assert.strictEqual(runs[2].entries[1].blockedBy, undefined);
+    assert.strictEqual(runs[2].pending, 2);
+});
+
 // --- pagina ---
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
