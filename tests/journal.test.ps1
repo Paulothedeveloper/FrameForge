@@ -105,6 +105,10 @@ try {
     $desktop = @{ isLaptop = $false; onBattery = $false; usesSearch = $false; transparencyOn = $false; vendorPowerTool = @(); instability = @{ kernelPower41 = 0; whea = 0 }; memoryPressure = @{ resourceExhaustionEvents = 0; pagefileSystemManaged = $false } }
     $ok = Get-MachineRules $desktop
     Assert (@($ok.skips).Count -eq 0 -and @($ok.notices).Count -eq 0) 'desktop estavel, sem busca/transparencia/utilitario: nada e pulado'
+    $desktop.vendorPowerTool = $null
+    $mods = @((Get-MachineRules $desktop).skips | ForEach-Object { "$($_.module)/$($_.item)" })
+    Assert (($mods -contains 'power/settings') -and ($mods -notcontains 'power/*')) 'utilitario do fabricante desconhecido (leitura falhou): ajustes finos de energia sao pulados, o plano nao'
+    $desktop.vendorPowerTool = @()
     $desktop.instability.whea = 3
     $desktop.memoryPressure.resourceExhaustionEvents = 2
     $bad = Get-MachineRules $desktop
