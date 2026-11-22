@@ -21,6 +21,9 @@ function Read-Entries {
 }
 
 try {
+    # A chave de teste so entra na lista fechada com o modo de teste ligado
+    # (que se recusa a ligar em processo elevado).
+    Enable-JournalTestMode -JournalDir (Split-Path -Parent $journal)
     if (Test-Path $key) { Remove-Item $key -Recurse -Force }
     New-Item -Path $key -Force | Out-Null
     New-ItemProperty -Path $key -Name 'Existing' -Value 'original' -PropertyType String | Out-Null
@@ -109,6 +112,7 @@ try {
     Assert (($mods -contains 'power/*') -and ($mods -contains 'priority/*') -and @($bad.notices).Count -eq 1) 'WHEA recente bloqueia energia/CPU; eventos 2004 geram aviso do limite de commit'
 }
 finally {
+    Disable-JournalTestMode
     if (Test-Path $key) { Remove-Item $key -Recurse -Force }
     if (Test-Path $journal) { Remove-Item $journal -Force }
 }

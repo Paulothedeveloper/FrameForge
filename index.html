@@ -465,7 +465,7 @@
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M7.5 5.833L3.333 10 7.5 14.167M3.333 10h9.167a4.167 4.167 0 0 1 0 8.333" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
-                    Desfazer última otimização
+                    Desfazer otimizações
                 </button>
             </div>
 
@@ -782,10 +782,10 @@
             });
         });
 
-        // Desfazer a ultima otimizacao: o servidor roda o diario mais recente em
+        // Desfazer: o servidor reverte todas as execucoes ainda nao desfeitas, em
         // ordem inversa. Nada e enviado alem do POST vazio.
         document.getElementById('undo-btn').addEventListener('click', async (ev) => {
-            if (!confirm('Desfazer a última otimização?\n\nRegistro, serviços e energia voltam ao valor anterior registrado no diário. Limpezas de arquivos não têm volta.')) {
+            if (!confirm('Desfazer as otimizações?\n\nTodas as execuções ainda não desfeitas são revertidas, da mais nova para a mais antiga: registro, serviços, energia e tarefas voltam ao estado de antes da primeira. Limpezas de arquivos não têm volta.')) {
                 return;
             }
             const btn = ev.currentTarget;

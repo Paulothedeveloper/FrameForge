@@ -52,7 +52,7 @@ FrameForge é um otimizador de Windows com interface web local, focado em quem e
 
 - **Lê a máquina antes de mexer** — além de SSD/HDD, RAM, CPU, GPU e editores instalados: notebook ou desktop, na bateria ou não, reinícios inesperados e erros de hardware (WHEA) nos últimos 30 dias, esgotamento de memória virtual, busca do Windows em uso, transparência, hibernação, HAGS e utilitário do fabricante (PredatorSense/NitroSense, Armoury Crate, Lenovo Vantage, MSI Center, Intel DTT). Tudo lido localmente, sem admin; nada sai da máquina
 - **Pula o que é arriscado e diz por quê** — a lista do que será pulado aparece na tela antes de aplicar e de novo no resultado
-- **Diário de mudanças + desfazer por item** — valor anterior de cada chave de registro, serviço e ajuste de energia gravado em `%LOCALAPPDATA%\FrameForge\journal\`
+- **Diário de mudanças + desfazer por item** — valor anterior de cada chave de registro, serviço e ajuste de energia gravado em `%ProgramData%\FrameForge\journal\` (pasta em que só Administradores escrevem)
 - **Presets** — "Máximo Desempenho", "Edição de Vídeo", "Streaming ao Vivo" e "Privacidade e Essencial"
 - **Interface web** com progresso em tempo real via Server-Sent Events
 - **Servidor restrito a localhost**, com lista fechada de opções: nenhuma entrada do cliente vira comando
@@ -71,7 +71,7 @@ FrameForge é um otimizador de Windows com interface web local, focado em quem e
 | **Windows Update manual** | Serviço em início manual | — | Automático |
 | **Inicialização** | Remove do boot apps pesados conhecidos (Teams, Spotify, Discord, Skype, OneDrive, Steam...) | — | Automático (recria a entrada) |
 | **Vídeo / Background / GPU** | Prioridade de GPU no perfil multimídia, apps em segundo plano, ajuste por fabricante (NVIDIA/AMD) | — | Automático |
-| **Prioridade CapCut/OBS** | Tarefa agendada que põe CapCut/OBS em prioridade alta a cada 5 min | **Bloqueado** em máquina instável | Automático (remove a tarefa) |
+| **Prioridade CapCut/OBS** | Tarefa agendada, rodando como o próprio usuário e sem elevação, que põe CapCut/OBS em prioridade alta a cada 5 min | **Bloqueado** em máquina instável | Automático (remove a tarefa; se já existia uma, restaura a anterior, exceto se ela rodava com privilégio elevado) |
 | **Memória virtual** | Garante PageFile **gerenciado pelo sistema**. Nunca fixa tamanho | Não faz nada se já estiver assim | Manual (o diário guarda os tamanhos anteriores) |
 | **Rede** | `netsh` TCP (CTCP, ECN, RSS) + `TcpAckFrequency` | — | Registro: automático. `netsh`: manual |
 | **Boot** | `bcdedit` timeout 3s, sem animação | — | Manual |
@@ -142,8 +142,9 @@ Para aplicar otimizações reais, rode `node server.js` numa janela de terminal 
 
 - **Diário por item**: cada mudança é gravada (valor anterior e novo) antes de ser aplicada; o que não dá para ler antes não é alterado (ajustes de energia)
 - **Ponto de restauração** antes de cada execução, como rede extra — é tentado com timeout de 20s e a otimização segue mesmo se ele não ficar pronto, então não conte só com ele
-- **Servidor restrito a localhost**: nenhuma origem externa consegue acionar uma otimização ou um desfazer pelo seu navegador
+- **Servidor só em 127.0.0.1**: não escuta na rede. Host e Origin são conferidos por igualdade exata e todo POST exige um cabeçalho que só a própria página envia; outro site, outro PC da rede ou um programa sem esse cabeçalho recebem 403
 - **Lista fechada de opções válidas** no backend — nenhuma entrada do cliente chega a ser executada como comando; a rota de desfazer não recebe parâmetro nenhum
+- **Diário tratado como entrada não confiável**: o desfazer roda elevado, então só aceita diário da pasta protegida e confere cada entrada contra uma lista fechada dos alvos que o próprio otimizador altera; o que estiver fora é recusado e reportado
 - **Windows Defender permanece ativo** (apenas exclusões para CapCut/OBS são adicionadas)
 - **Nenhum programa é desinstalado e nenhum driver é removido.** Os módulos de limpeza apagam arquivos temporários, a lixeira e caches do Windows — isso não tem volta
 
@@ -153,22 +154,22 @@ Para aplicar otimizações reais, rode `node server.js` numa janela de terminal 
 
 ### 1. Desfazer pelo diário (item a item)
 
-Na interface, clique em **Desfazer última otimização**. Ou, num PowerShell como Administrador, na pasta do FrameForge:
+Na interface, clique em **Desfazer otimizações**. Ou, num PowerShell como Administrador, na pasta do FrameForge:
 
 ```powershell
-.\optimizer.ps1 -Undo                          # desfaz o diário mais recente
+.\optimizer.ps1 -Undo                          # desfaz todas as execuções ainda não desfeitas
 .\optimizer.ps1 -Undo -Module registry         # só um módulo
-.\optimizer.ps1 -Undo -Journal "$env:LOCALAPPDATA\FrameForge\journal\<arquivo>.json"
+.\optimizer.ps1 -Undo -Journal "$env:ProgramData\FrameForge\journal\<arquivo>.json"
 ```
 
-O desfazer percorre o diário em ordem inversa e restaura: o valor e o tipo anteriores de cada chave de registro (ou remove o valor, se ele não existia), o tipo de inicialização anterior de cada serviço (e o inicia de novo se estava rodando), o plano de energia e os índices AC anteriores, a hibernação, as tarefas agendadas e os itens de inicialização removidos. Rodar duas vezes não muda nada na segunda.
+O desfazer percorre o diário em ordem inversa e restaura: o valor e o tipo anteriores de cada chave de registro (ou remove o valor, se ele não existia), o tipo de inicialização anterior de cada serviço, inclusive o início atrasado (e o inicia de novo se estava rodando), o plano de energia e os índices AC anteriores, a hibernação e a Inicialização Rápida, as chaves de registro que foram criadas (se ficaram vazias), as tarefas agendadas e os itens de inicialização removidos. Um valor que não pôde ser lido antes não é alterado nem apagado. Rodar duas vezes não muda nada na segunda.
 
 O que o desfazer **não** faz, e lista à parte com a instrução manual:
 
 - arquivos apagados pelas limpezas (temporários, lixeira, cache do Update, DISM) — não voltam;
 - `netsh`, `bcdedit`, exclusões do Defender, `DisableLastAccess` e o PageFile — o diário guarda o comando ou o caminho para voltar à mão.
 
-O botão desfaz apenas a **última** execução que alterou algo; para as anteriores use `-Journal`. Otimizações feitas com versões antigas do FrameForge, sem diário, só podem ser revertidas pelo ponto de restauração.
+O botão desfaz **todas** as execuções ainda não desfeitas, da mais nova para a mais antiga, e mostra quantas foram revertidas: o que volta é o estado de antes da primeira. Para desfazer só uma, use `-Journal`. Otimizações feitas com versões antigas do FrameForge, sem diário (ou com diário em `%LOCALAPPDATA%`), só podem ser revertidas pelo ponto de restauração.
 
 ### 2. Ponto de restauração (rede extra)
 
@@ -180,9 +181,11 @@ O botão desfaz apenas a **última** execução que alterou algo; para as anteri
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\journal.test.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\journal-security.test.ps1
+node tests\server.test.js
 ```
 
-Roda sem admin e só toca uma chave de teste em `HKCU:\Software\FrameForgeTest`, apagada no fim.
+Rodam sem admin (o modo de teste do diário se recusa a ligar em processo elevado) e só tocam uma chave de teste em `HKCU:\Software\FrameForgeTest` e pastas temporárias, apagadas no fim.
 
 ---
 
