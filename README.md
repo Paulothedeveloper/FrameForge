@@ -79,7 +79,7 @@ FrameForge é um otimizador de Windows com interface web local, focado em quem e
 | **Armazenamento** | TRIM em SSD (e `DisableLastAccess`) / desfragmentação em HDD | — | Sem volta (nada a desfazer no TRIM) |
 | **Temporários** e **Limpeza de disco** | Apaga temporários, lixeira, cache do Update, logs CBS, limpeza de componentes (DISM) | — | **Sem volta** |
 
-**Opção extra, desmarcada por padrão:** *Agendamento de GPU por hardware (HAGS)*. Não entra em nenhum preset nem em "Selecionar Tudo", porque muda como a VRAM é gerenciada e pode piorar em alguns editores. Desfazer automático.
+**Opção extra, desmarcada por padrão:** *Agendamento de GPU por hardware (HAGS)*. Não entra em nenhum preset nem em "Marcar tudo", porque muda como a VRAM é gerenciada e pode piorar em alguns editores. Desfazer automático.
 
 O que **não** é mais feito em nenhum PC: travar a CPU fora do estado ocioso, manter todos os núcleos sempre acordados (só geravam calor constante), fixar o tamanho do PageFile e desabilitar o relatório de erros do Windows.
 
@@ -133,7 +133,7 @@ Para aplicar otimizações reais, rode `node server.js` numa janela de terminal 
 1. Abra `http://localhost:3000` — o hardware e o perfil da máquina são lidos em alguns segundos
 2. Confira, no cartão de hardware, os **itens que serão pulados nesta máquina** e o motivo
 3. Veja o preset recomendado (ou escolha outro manualmente) e ajuste as opções
-4. Clique em **Otimizar Agora** e acompanhe o progresso em tempo real; o resultado lista o que foi pulado, o que não tem desfazer automático e o nome do diário
+4. Na tela **Plano**, clique em **Aplicar o plano** e acompanhe na tela **Execução** o progresso em tempo real; o resultado lista o que foi pulado, o que não tem desfazer automático e o nome do diário
 5. Ao final, você decide se quer reiniciar o PC (nunca acontece sozinho)
 
 ---
