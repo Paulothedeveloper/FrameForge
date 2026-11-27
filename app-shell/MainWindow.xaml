@@ -1,0 +1,120 @@
+<Window x:Class="FrameForgeApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="FrameForge"
+        Width="1320" Height="860"
+        MinWidth="1024" MinHeight="680"
+        Background="#121110"
+        Foreground="#ECE6DA"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        ResizeMode="CanResize">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="38"
+                  CornerRadius="0"
+                  GlassFrameThickness="0"
+                  ResizeBorderThickness="6"
+                  UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+
+  <Window.Resources>
+    <Style x:Key="WinBtn" TargetType="Button">
+      <Setter Property="Width" Value="42"/>
+      <Setter Property="Height" Value="38"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#9C9588"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#24211D"/>
+                <Setter Property="Foreground" Value="#ECE6DA"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#2E2A25"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="CloseBtn" TargetType="Button" BasedOn="{StaticResource WinBtn}">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#D6403A"/>
+                <Setter Property="Foreground" Value="#121110"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Border BorderBrush="#2E2A25" BorderThickness="1" Background="#121110">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="38"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+
+      <!-- Custom Forge UI v2 Titlebar -->
+      <Border Grid.Row="0" Background="#0B0A09" BorderBrush="#2E2A25" BorderThickness="0,0,0,1">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+
+          <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+            <Viewbox Width="18" Height="18" Margin="0,0,10,0">
+              <Canvas Width="256" Height="256">
+                <Path Fill="#E8B931" Data="F0 M24 56H256V176L232 200H0V80ZM32 72 16 88V184H224L240 168V72Z M80 88H192V112H112V128H176L160 152H112V176H80Z"/>
+              </Canvas>
+            </Viewbox>
+            <TextBlock Text="FRAMEFORGE" FontFamily="Segoe UI Semibold" FontSize="12" Foreground="#ECE6DA" VerticalAlignment="Center"/>
+            <TextBlock x:Name="StatusHint" Text="  ·  Iniciando motor local..." FontFamily="Segoe UI" FontSize="11" Foreground="#9C9588" VerticalAlignment="Center"/>
+          </StackPanel>
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal">
+            <Button Style="{StaticResource WinBtn}" Click="Min_Click" AutomationProperties.Name="Minimizar">
+              <Path Data="M0,5 L10,5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"/>
+            </Button>
+            <Button Style="{StaticResource WinBtn}" Click="Max_Click" AutomationProperties.Name="Maximizar">
+              <Rectangle Width="9" Height="9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3"/>
+            </Button>
+            <Button Style="{StaticResource CloseBtn}" Click="Close_Click" AutomationProperties.Name="Fechar">
+              <Path Data="M0,0 L9,9 M9,0 L0,9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4"/>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Embedded WebView2 surface -->
+      <Grid Grid.Row="1" Background="#121110">
+        <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="#121110"/>
+        <Border x:Name="LoadingOverlay" Background="#121110" Visibility="Visible">
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock x:Name="LoadingText" Text="Carregando FrameForge..." FontSize="16" FontWeight="SemiBold" Foreground="#ECE6DA" HorizontalAlignment="Center"/>
+            <TextBlock x:Name="LoadingSub" Text="Lendo a máquina. Nada será alterado nesta etapa." FontSize="12" Foreground="#9C9588" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </Border>
+</Window>
