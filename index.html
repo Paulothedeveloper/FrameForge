@@ -983,6 +983,47 @@
       font: var(--t-small);
     }
 
+    /* ---------- diagnostico ---------- */
+    .diag-finding {
+      padding: var(--s-4) 0;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-2);
+    }
+    .diag-finding:last-child { border-bottom: 0; }
+    .diag-finding-head {
+      display: flex;
+      align-items: center;
+      gap: var(--s-2);
+      flex-wrap: wrap;
+    }
+    .diag-evidence { font: var(--t-small); color: var(--paper); }
+    .diag-next { font: var(--t-small); color: var(--muted); }
+
+    .vol-list { display: flex; flex-direction: column; gap: var(--s-3); }
+    .vol-row {
+      padding: var(--s-3) var(--s-4);
+      background: var(--pit);
+      border: 1px solid var(--line);
+      border-radius: var(--r-control);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-2);
+    }
+    .vol-row.is-critico { border-color: var(--danger); }
+    .vol-row.is-atencao { border-color: var(--warn); }
+    .vol-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      flex-wrap: wrap;
+    }
+    .track-fill.is-danger { background: var(--danger); }
+    .track-fill.is-warn { background: var(--warn); }
+    .track-fill.is-ok { background: var(--ok); }
+
     /* ---------- responsive (1024 / 1280 / 1440 / narrow) ---------- */
     @media (max-width: 1080px) {
       .shell { grid-template-columns: 204px minmax(0, 1fr); }
@@ -1072,6 +1113,10 @@
       <nav class="rail-nav" aria-label="Navegação principal">
         <button class="nav-btn" data-screen="inicio" aria-current="page">
           <span data-i18n="navInicio">Início</span>
+        </button>
+        <button class="nav-btn" data-screen="diagnostico">
+          <span data-i18n="navDiagnostico">Diagnóstico</span>
+          <span class="nav-count num" id="nav-diag-count">--</span>
         </button>
         <button class="nav-btn" data-screen="modulos">
           <span data-i18n="navModulos">Módulos</span>
@@ -1186,6 +1231,84 @@
           <div id="inicio-skip-list">
             <div class="empty-box" data-i18n="waitingRead">Aguardando a leitura da máquina.</div>
           </div>
+        </section>
+      </section>
+
+      <!-- 1B. DIAGNOSTICO PROFUNDO (SOMENTE LEITURA) -->
+      <section class="screen" id="screen-diagnostico" hidden>
+        <header class="screen-head">
+          <div>
+            <h1 class="screen-title" data-i18n="titleDiagnostico">Diagnóstico do Windows</h1>
+            <p class="screen-sub" data-i18n="subDiagnostico">Leitura profunda somente leitura de todos os discos (C:, D:, ...) e logs do sistema. Nada é alterado.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn" id="diag-export-btn" type="button" disabled data-i18n="btnExportDiag">Exportar laudo (.txt)</button>
+            <button class="btn btn-primary" id="diag-run-btn" type="button" data-i18n="btnRunDiag">Executar leitura completa</button>
+          </div>
+        </header>
+
+        <div class="perf-strip" id="diag-summary-strip">
+          <div class="perf-box is-primary">
+            <span class="tech-label" data-i18n="sevCritico">Crítico</span>
+            <div class="perf-val num" id="diag-crit-count">--</div>
+            <div class="perf-sub" id="diag-gen-at">sem medição</div>
+          </div>
+          <div class="perf-box">
+            <span class="tech-label" data-i18n="sevAtencao">Atenção</span>
+            <div class="perf-val num" id="diag-warn-count">--</div>
+            <div class="perf-sub" id="diag-vol-count">--</div>
+          </div>
+          <div class="perf-box">
+            <span class="tech-label" data-i18n="lblUptime">Tempo ligado</span>
+            <div class="perf-val num" id="diag-uptime-val">--</div>
+            <div class="perf-sub" id="diag-reboot-sub">sem medição</div>
+          </div>
+        </div>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secDiagFindings">Problemas encontrados no Windows</h2>
+            <span class="section-note" id="diag-findings-note">--</span>
+          </div>
+          <div id="diag-findings-list">
+            <div class="empty-box" data-i18n="diagEmpty">Clique em Executar leitura completa para inspecionar discos, logs de erro e drivers deste PC.</div>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secDiagVolumes">Discos e volumes (C:, D:, ...)</h2>
+            <span class="section-note" data-i18n="localOnlyNote">Lido localmente em 127.0.0.1</span>
+          </div>
+          <div class="vol-list" id="diag-volumes-list">
+            <div class="empty-box" data-i18n="diagEmpty">Clique em Executar leitura completa para inspecionar discos, logs de erro e drivers deste PC.</div>
+          </div>
+          <div style="margin-top:20px; overflow-x:auto;" id="diag-physical-wrap" hidden>
+            <h3 class="tech-label" style="margin-bottom:8px;" data-i18n="secDiagPhysical">Discos físicos e SMART</h3>
+            <table class="ba-table">
+              <thead>
+                <tr>
+                  <th>Unidade</th>
+                  <th>Tipo / Barramento</th>
+                  <th>Tamanho</th>
+                  <th>Saúde</th>
+                  <th>SMART</th>
+                </tr>
+              </thead>
+              <tbody id="diag-physical-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secDiagEvents">Eventos do Windows (7 dias) e saúde geral</h2>
+            <span class="section-note" id="diag-os-caption">--</span>
+          </div>
+          <div class="spec-grid" id="diag-health-grid">
+            <div class="empty-box" data-i18n="diagEmpty">Clique em Executar leitura completa para inspecionar discos, logs de erro e drivers deste PC.</div>
+          </div>
+          <div id="diag-extra-lists" style="margin-top:20px; display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;"></div>
         </section>
       </section>
 
@@ -2066,12 +2189,127 @@
       }
     };
 
+    // Diagnostico i18n keys for all 6 languages
+    const DIAG_I18N = {
+      'pt-BR': {
+        navDiagnostico: 'Diagnóstico',
+        titleDiagnostico: 'Diagnóstico do Windows',
+        subDiagnostico: 'Leitura profunda somente leitura de todos os discos (C:, D:, ...) e logs do sistema. Nada é alterado.',
+        btnRunDiag: 'Executar leitura completa',
+        btnExportDiag: 'Exportar laudo (.txt)',
+        sevCritico: 'Crítico',
+        sevAtencao: 'Atenção',
+        sevInfo: 'Info',
+        lblUptime: 'Tempo ligado',
+        secDiagFindings: 'Problemas encontrados no Windows',
+        secDiagVolumes: 'Discos e volumes (C:, D:, ...)',
+        secDiagPhysical: 'Discos físicos e SMART',
+        secDiagEvents: 'Eventos do Windows (7 dias) e saúde geral',
+        diagEmpty: 'Clique em Executar leitura completa para inspecionar discos, logs de erro e drivers deste PC.',
+        diagRunning: 'Lendo discos, logs de eventos e dispositivos. Nada será alterado.',
+        diagNoFindings: 'Nenhum problema encontrado na leitura atual.'
+      },
+      'en': {
+        navDiagnostico: 'Diagnostics',
+        titleDiagnostico: 'Windows Diagnostics',
+        subDiagnostico: 'Deep read-only inspection of all fixed disks (C:, D:, ...) and Windows logs. Nothing is modified.',
+        btnRunDiag: 'Run full scan',
+        btnExportDiag: 'Export report (.txt)',
+        sevCritico: 'Critical',
+        sevAtencao: 'Warning',
+        sevInfo: 'Info',
+        lblUptime: 'Uptime',
+        secDiagFindings: 'Issues found in Windows',
+        secDiagVolumes: 'Disks and volumes (C:, D:, ...)',
+        secDiagPhysical: 'Physical disks and SMART',
+        secDiagEvents: 'Windows events (7 days) and system health',
+        diagEmpty: 'Click Run full scan to inspect all disks, error logs, and drivers on this PC.',
+        diagRunning: 'Scanning disks, event logs, and devices. Nothing will be changed.',
+        diagNoFindings: 'No issues found in the current scan.'
+      },
+      'es': {
+        navDiagnostico: 'Diagnóstico',
+        titleDiagnostico: 'Diagnóstico de Windows',
+        subDiagnostico: 'Lectura profunda de solo lectura de todos los discos (C:, D:, ...) y registros del sistema.',
+        btnRunDiag: 'Ejecutar lectura completa',
+        btnExportDiag: 'Exportar informe (.txt)',
+        sevCritico: 'Crítico',
+        sevAtencao: 'Atención',
+        sevInfo: 'Info',
+        lblUptime: 'Tiempo encendido',
+        secDiagFindings: 'Problemas encontrados en Windows',
+        secDiagVolumes: 'Discos y volúmenes (C:, D:, ...)',
+        secDiagPhysical: 'Discos físicos y SMART',
+        secDiagEvents: 'Eventos de Windows (7 días) y salud general',
+        diagEmpty: 'Haga clic en Ejecutar lectura completa para inspeccionar discos, registros y controladores.',
+        diagRunning: 'Leyendo discos, eventos y dispositivos. Nada será alterado.',
+        diagNoFindings: 'No se encontraron problemas en la lectura actual.'
+      },
+      'fr': {
+        navDiagnostico: 'Diagnostic',
+        titleDiagnostico: 'Diagnostic Windows',
+        subDiagnostico: 'Lecture approfondie en lecture seule de tous les disques (C:, D:, ...) et journaux système.',
+        btnRunDiag: 'Lancer l analyse complète',
+        btnExportDiag: 'Exporter le rapport (.txt)',
+        sevCritico: 'Critique',
+        sevAtencao: 'Attention',
+        sevInfo: 'Info',
+        lblUptime: 'Temps de fonctionnement',
+        secDiagFindings: 'Problèmes détectés dans Windows',
+        secDiagVolumes: 'Disques et volumes (C:, D:, ...)',
+        secDiagPhysical: 'Disques physiques et SMART',
+        secDiagEvents: 'Événements Windows (7 jours) et état général',
+        diagEmpty: 'Cliquez sur Lancer l analyse complète pour inspecter les disques, journaux et pilotes.',
+        diagRunning: 'Lecture des disques, journaux et périphériques. Rien ne sera modifié.',
+        diagNoFindings: 'Aucun problème détecté lors de cette lecture.'
+      },
+      'de': {
+        navDiagnostico: 'Diagnose',
+        titleDiagnostico: 'Windows-Diagnose',
+        subDiagnostico: 'Tiefe Schreibschutz-Prüfung aller Laufwerke (C:, D:, ...) und Windows-Protokolle.',
+        btnRunDiag: 'Vollständige Prüfung starten',
+        btnExportDiag: 'Bericht exportieren (.txt)',
+        sevCritico: 'Kritisch',
+        sevAtencao: 'Warnung',
+        sevInfo: 'Info',
+        lblUptime: 'Betriebszeit',
+        secDiagFindings: 'Gefundene Windows-Probleme',
+        secDiagVolumes: 'Laufwerke und Volumes (C:, D:, ...)',
+        secDiagPhysical: 'Physische Laufwerke und SMART',
+        secDiagEvents: 'Windows-Ereignisse (7 Tage) und Systemzustand',
+        diagEmpty: 'Klicken Sie auf Vollständige Prüfung starten, um Laufwerke, Protokolle und Treiber zu prüfen.',
+        diagRunning: 'Laufwerke, Ereignisse und Geräte werden gelesen. Nichts wird geändert.',
+        diagNoFindings: 'Keine Probleme in der aktuellen Prüfung gefunden.'
+      },
+      'zh-Hans': {
+        navDiagnostico: '系统诊断',
+        titleDiagnostico: 'Windows 深度诊断',
+        subDiagnostico: '对所有本地磁盘 (C:, D:, ...) 与系统日志进行只读检查，不会修改任何设置。',
+        btnRunDiag: '运行完整读取',
+        btnExportDiag: '导出报告 (.txt)',
+        sevCritico: '严重',
+        sevAtencao: '注意',
+        sevInfo: '提示',
+        lblUptime: '运行时长',
+        secDiagFindings: '在 Windows 中发现的问题',
+        secDiagVolumes: '磁盘与卷 (C:, D:, ...)',
+        secDiagPhysical: '物理磁盘与 SMART 状态',
+        secDiagEvents: 'Windows 日志 (近7天) 与系统健康',
+        diagEmpty: '点击运行完整读取以检查本机所有磁盘、错误日志和驱动程序。',
+        diagRunning: '正在读取磁盘、事件日志和设备状态。不会更改任何设置。',
+        diagNoFindings: '当前读取未发现问题。'
+      }
+    };
+    Object.keys(DIAG_I18N).forEach(k => Object.assign(I18N[k], DIAG_I18N[k]));
+
     let currentLang = 'pt-BR';
     const t = (key) => (I18N[currentLang] && I18N[currentLang][key]) || I18N['pt-BR'][key] || key;
 
     // ---------- Application State ----------
     const M = window.FFModel;
     let machineData = null;
+    let diagData = null;
+    let diagLoading = false;
     let selectedIds = new Set(M.DEFAULT_ON);
     let activePresetId = 'max';
     let dryRunMode = false;
@@ -2168,6 +2406,7 @@
         if (typeof I18N[lang][key] === 'string') el.textContent = I18N[lang][key];
       });
       renderInicio();
+      renderDiagnostics();
       renderPresetControls();
       renderModules();
       renderExecution();
@@ -2181,7 +2420,7 @@
     });
 
     // ---------- Navigation ----------
-    const SCREENS = ['inicio', 'modulos', 'execucao', 'historico', 'desempenho', 'aplicativos'];
+    const SCREENS = ['inicio', 'diagnostico', 'modulos', 'execucao', 'historico', 'desempenho', 'aplicativos'];
     function showScreen(id) {
       if (!SCREENS.includes(id)) id = 'inicio';
       currentScreen = id;
@@ -2192,6 +2431,7 @@
         if (btn.dataset.screen === id) btn.setAttribute('aria-current', 'page');
         else btn.removeAttribute('aria-current');
       });
+      if (id === 'diagnostico' && !diagData && !diagLoading) runDiagnostics();
       if (id === 'historico') loadJournal();
       if (id === 'desempenho' || id === 'aplicativos') startPerfPolling();
       else stopPerfPolling();
@@ -2994,6 +3234,256 @@
         `;
       }).join('');
     }
+
+    // ---------- Diagnostics (/diagnostics, read-only) ----------
+    const asArr = v => Array.isArray(v) ? v : (v ? [v] : []);
+
+    async function runDiagnostics() {
+      if (diagLoading) return;
+      diagLoading = true;
+      const runBtn = document.getElementById('diag-run-btn');
+      runBtn.disabled = true;
+      document.getElementById('diag-findings-list').innerHTML = `<div class="empty-box">${esc(t('diagRunning'))}</div>`;
+      document.getElementById('diag-volumes-list').innerHTML = `<div class="empty-box">${esc(t('diagRunning'))}</div>`;
+      document.getElementById('diag-health-grid').innerHTML = `<div class="empty-box">${esc(t('diagRunning'))}</div>`;
+      try {
+        const res = await fetch('/diagnostics');
+        if (!res.ok) {
+          const errObj = await res.json().catch(() => ({}));
+          throw new Error(errObj.error || ('HTTP ' + res.status));
+        }
+        diagData = await res.json();
+        renderDiagnostics();
+      } catch (err) {
+        showToast('Erro no diagnóstico: ' + err.message, 'danger');
+        document.getElementById('diag-findings-list').innerHTML = `<div class="empty-box">${esc(err.message)}</div>`;
+      } finally {
+        diagLoading = false;
+        runBtn.disabled = false;
+      }
+    }
+
+    function renderDiagnostics() {
+      const exportBtn = document.getElementById('diag-export-btn');
+      if (!diagData) {
+        exportBtn.disabled = true;
+        return;
+      }
+      exportBtn.disabled = false;
+
+      const d = diagData;
+      const sys = d.system || {};
+      const volumes = asArr(d.volumes);
+      const phys = asArr(d.physicalDisks);
+      const findings = asArr(d.findings);
+      const ev = d.events || {};
+      const broken = asArr(d.brokenDevices);
+      const crashing = asArr(ev.crashingApps);
+      const nm = t('noMeasure');
+
+      const critCount = findings.filter(f => f.severity === 'critico').length;
+      const warnCount = findings.filter(f => f.severity === 'atencao').length;
+      document.getElementById('nav-diag-count').textContent = String(critCount + warnCount);
+
+      document.getElementById('diag-crit-count').textContent = String(critCount);
+      document.getElementById('diag-gen-at').textContent = d.generatedAt || nm;
+      document.getElementById('diag-warn-count').textContent = String(warnCount);
+      document.getElementById('diag-vol-count').textContent = `${volumes.length} volume(s) fixo(s)`;
+      document.getElementById('diag-uptime-val').textContent = typeof sys.uptimeDays === 'number' ? `${sys.uptimeDays} d` : '--';
+      document.getElementById('diag-reboot-sub').textContent = sys.pendingReboot ? 'Reinício pendente' : 'Sem reinício pendente';
+
+      // Findings
+      document.getElementById('diag-findings-note').textContent = `${findings.length} registro(s)`;
+      const fList = document.getElementById('diag-findings-list');
+      if (findings.length === 0) {
+        fList.innerHTML = `<div class="empty-box">${esc(t('diagNoFindings'))}</div>`;
+      } else {
+        fList.innerHTML = findings.map(f => {
+          const sevCls = f.severity === 'critico' ? 'danger' : f.severity === 'atencao' ? 'warn' : 'info';
+          const sevLbl = f.severity === 'critico' ? t('sevCritico') : f.severity === 'atencao' ? t('sevAtencao') : t('sevInfo');
+          return `
+            <div class="diag-finding">
+              <div class="diag-finding-head">
+                <span class="state-tag ${sevCls}">${esc(sevLbl)}</span>
+                <span class="state-tag">${esc(f.category)}</span>
+                <strong>${esc(f.title)}</strong>
+              </div>
+              <div class="diag-evidence">${esc(f.evidence)}</div>
+              <div class="diag-next">Próximo passo: ${esc(f.nextStep)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Volumes (C:, D:, E:, ...)
+      const vList = document.getElementById('diag-volumes-list');
+      if (volumes.length === 0) {
+        vList.innerHTML = `<div class="empty-box">${esc(nm)}</div>`;
+      } else {
+        vList.innerHTML = volumes.map(v => {
+          const stCls = v.status === 'critico' ? 'danger' : v.status === 'atencao' ? 'warn' : 'ok';
+          const stLbl = v.status === 'critico' ? t('sevCritico') : v.status === 'atencao' ? t('sevAtencao') : 'OK';
+          return `
+            <div class="vol-row is-${esc(v.status)}">
+              <div class="vol-head">
+                <div>
+                  <strong class="num" style="font-size:17px;">${esc(v.drive)}</strong>
+                  <span class="section-note" style="margin-left:8px;">${esc(v.label || 'Sem rótulo')} (${esc(v.filesystem || '--')})</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span class="num" style="font-weight:600;">Livre: ${esc(v.freeGB)} GB / ${esc(v.totalGB)} GB (${esc(v.usedPercent)} %)</span>
+                  <span class="state-tag ${stCls}">${esc(stLbl)}</span>
+                </div>
+              </div>
+              <div class="track-bar"><div class="track-fill is-${stCls}" style="width:${Math.min(100, Math.max(0, Number(v.usedPercent) || 0))}%;"></div></div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Physical disks
+      const pWrap = document.getElementById('diag-physical-wrap');
+      const pBody = document.getElementById('diag-physical-body');
+      if (phys.length > 0) {
+        pWrap.hidden = false;
+        pBody.innerHTML = phys.map(p => {
+          const hCls = p.healthStatus === 'Healthy' || p.healthStatus === 'OK' ? 'ok' : (p.healthStatus ? 'danger' : '');
+          const smartTxt = p.smartPredictFailure === true ? 'Falha prevista' : p.smartPredictFailure === false ? 'OK' : nm;
+          const smartCls = p.smartPredictFailure === true ? 'danger' : p.smartPredictFailure === false ? 'ok' : '';
+          return `
+            <tr>
+              <td><strong>${esc(p.name || nm)}</strong></td>
+              <td>${esc([p.mediaType, p.busType].filter(Boolean).join(' / ') || nm)}</td>
+              <td class="num">${p.sizeGB !== null && p.sizeGB !== undefined ? esc(p.sizeGB) + ' GB' : esc(nm)}</td>
+              <td><span class="state-tag ${hCls}">${esc(p.healthStatus || nm)}</span></td>
+              <td><span class="state-tag ${smartCls}">${esc(smartTxt)}</span></td>
+            </tr>
+          `;
+        }).join('');
+      } else {
+        pWrap.hidden = true;
+      }
+
+      // System health & 7-day events
+      document.getElementById('diag-os-caption').textContent = sys.osCaption ? `${sys.osCaption} (Build ${sys.osBuild || '--'})` : nm;
+      const fmtEv = (obj) => {
+        if (!obj || obj.count === null || obj.count === undefined) return nm;
+        return obj.count === 0 ? '0' : `${obj.count} (último: ${obj.latest || '--'})`;
+      };
+      const healthRows = [
+        ['Computador', sys.computerName || nm],
+        ['Arquitetura', sys.osArch || nm],
+        ['Memória RAM', sys.ramTotalGB ? `${sys.ramUsedPercent} % em uso (${sys.ramFreeGB} / ${sys.ramTotalGB} GB livre)` : nm],
+        ['PageFile', sys.pagefileAllocatedMB !== null && sys.pagefileAllocatedMB !== undefined ? `${sys.pagefileCurrentMB} / ${sys.pagefileAllocatedMB} MB` : nm],
+        ['Reinícios inesperados (KP41, 7d)', fmtEv(ev.kernelPower41)],
+        ['Telas azuis (BugCheck 1001, 7d)', fmtEv(ev.bsod1001)],
+        ['Erros de disco / NTFS (7d)', fmtEv(ev.diskIoErrors)],
+        ['Reset de driver de vídeo (TDR 4101, 7d)', fmtEv(ev.gpuTdr4101)],
+        ['Erros de hardware (WHEA, 7d)', fmtEv(ev.wheaErrors)],
+        ['Dispositivos com erro de driver', String(broken.length)],
+        ['Entradas de inicialização (Run)', String(sys.startupCount ?? nm)],
+        ['Windows Update', sys.windowsUpdateStatus ? `${sys.windowsUpdateStatus} (${sys.windowsUpdateStartType || '--'})` : nm],
+        ['Defender tempo real', sys.defenderRealtime === true ? 'Ativo' : sys.defenderRealtime === false ? 'Desligado' : nm]
+      ];
+      document.getElementById('diag-health-grid').innerHTML = healthRows.map(([k, v]) => `
+        <div class="spec-row">
+          <span class="spec-k">${esc(k)}</span>
+          <span class="spec-v num">${esc(v)}</span>
+        </div>
+      `).join('');
+
+      // Extra lists: crashing apps + broken PnP devices
+      const extra = document.getElementById('diag-extra-lists');
+      const parts = [];
+      if (crashing.length > 0) {
+        parts.push(`
+          <div style="background:var(--pit); border:1px solid var(--line); border-radius:var(--r-control); padding:14px;">
+            <div class="tech-label" style="margin-bottom:8px;">Apps com fechamento (Event ID 1000, 7d)</div>
+            ${crashing.map(c => `<div class="spec-row"><span class="spec-k" style="color:var(--paper);">${esc(c.app)}</span><span class="spec-v num">${esc(c.count)}x (${esc(c.latest || '--')})</span></div>`).join('')}
+          </div>
+        `);
+      }
+      if (broken.length > 0) {
+        parts.push(`
+          <div style="background:var(--pit); border:1px solid var(--line); border-radius:var(--r-control); padding:14px;">
+            <div class="tech-label" style="margin-bottom:8px;">Dispositivos com erro (Gerenciador de Dispositivos)</div>
+            ${broken.map(b => `<div class="spec-row"><span class="spec-k" style="color:var(--paper);">${esc(b.name)}</span><span class="spec-v num">Código ${esc(b.errorCode)}</span></div>`).join('')}
+          </div>
+        `);
+      }
+      extra.innerHTML = parts.join('');
+    }
+
+    function exportDiagnosticsTxt() {
+      if (!diagData) return;
+      const d = diagData;
+      const sys = d.system || {};
+      const ev = d.events || {};
+      const volumes = asArr(d.volumes);
+      const phys = asArr(d.physicalDisks);
+      const findings = asArr(d.findings);
+      const broken = asArr(d.brokenDevices);
+      const crashing = asArr(ev.crashingApps);
+
+      const lines = [
+        'FRAMEFORGE - LAUDO TECNICO DE DIAGNOSTICO (SOMENTE LEITURA)',
+        'Gerado em: ' + (d.generatedAt || '--'),
+        'Computador: ' + (sys.computerName || '--'),
+        'Sistema: ' + (sys.osCaption || '--') + ' (Build ' + (sys.osBuild || '--') + ', ' + (sys.osArch || '--') + ')',
+        'Tempo ligado: ' + (sys.uptimeDays ?? '--') + ' dias (' + (sys.uptimeHours ?? '--') + ' h) | Reinicio pendente: ' + (sys.pendingReboot ? 'Sim' : 'Nao'),
+        'RAM: ' + (sys.ramUsedPercent ?? '--') + '% em uso (livre ' + (sys.ramFreeGB ?? '--') + ' GB de ' + (sys.ramTotalGB ?? '--') + ' GB)',
+        'Inicializacao (Run): ' + (sys.startupCount ?? '--') + ' entradas | Windows Update: ' + (sys.windowsUpdateStatus || '--') + ' (' + (sys.windowsUpdateStartType || '--') + ')',
+        '',
+        '=== PROBLEMAS ENCONTRADOS (' + findings.length + ') ==='
+      ];
+      if (findings.length === 0) lines.push('Nenhum problema encontrado na leitura atual.');
+      findings.forEach((f, idx) => {
+        lines.push(`${idx + 1}. [${String(f.severity || '').toUpperCase()}] [${f.category}] ${f.title}`);
+        lines.push(`   Evidencia: ${f.evidence}`);
+        lines.push(`   Proximo passo: ${f.nextStep}`);
+      });
+
+      lines.push('', '=== DISCOS E VOLUMES ===');
+      volumes.forEach(v => {
+        lines.push(`${v.drive} (${v.label || 'Sem rotulo'}, ${v.filesystem || '--'}): Livre ${v.freeGB} GB / ${v.totalGB} GB (${v.usedPercent}% em uso) [${String(v.status || '').toUpperCase()}]`);
+      });
+
+      lines.push('', '=== DISCOS FISICOS ===');
+      phys.forEach(p => {
+        const smart = p.smartPredictFailure === true ? 'FALHA PREVISTA' : p.smartPredictFailure === false ? 'OK' : 'sem medicao';
+        lines.push(`${p.name} | ${p.mediaType || '--'}/${p.busType || '--'} | ${p.sizeGB ?? '--'} GB | Saude: ${p.healthStatus || '--'} | SMART: ${smart}`);
+      });
+
+      lines.push('', '=== EVENTOS DO WINDOWS (ULTIMOS 7 DIAS) ===');
+      lines.push('Kernel-Power 41: ' + (ev.kernelPower41 ? ev.kernelPower41.count : 'sem medicao'));
+      lines.push('BugCheck 1001 (BSOD): ' + (ev.bsod1001 ? ev.bsod1001.count : 'sem medicao'));
+      lines.push('Erros de disco/NTFS: ' + (ev.diskIoErrors ? ev.diskIoErrors.count : 'sem medicao'));
+      lines.push('Display TDR 4101: ' + (ev.gpuTdr4101 ? ev.gpuTdr4101.count : 'sem medicao'));
+      lines.push('WHEA-Logger: ' + (ev.wheaErrors ? ev.wheaErrors.count : 'sem medicao'));
+
+      if (crashing.length) {
+        lines.push('', '=== APPS COM FECHAMENTO (EVENT ID 1000, 7D) ===');
+        crashing.forEach(c => lines.push(`${c.app}: ${c.count}x (ultimo: ${c.latest || '--'})`));
+      }
+      if (broken.length) {
+        lines.push('', '=== DISPOSITIVOS COM ERRO DE DRIVER ===');
+        broken.forEach(b => lines.push(`${b.name} (Codigo ${b.errorCode}, Status: ${b.status || '--'})`));
+      }
+
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
+      a.href = url;
+      a.download = `frameforge-laudo-${stamp}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    document.getElementById('diag-run-btn').addEventListener('click', runDiagnostics);
+    document.getElementById('diag-export-btn').addEventListener('click', exportDiagnosticsTxt);
 
     // ---------- Boot ----------
     renderPresetControls();

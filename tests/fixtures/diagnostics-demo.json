@@ -1,0 +1,107 @@
+{
+  "generatedAt": "2026-11-27 18:00:00",
+  "system": {
+    "computerName": "DEMO-WORKSTATION",
+    "osCaption": "Microsoft Windows 11 Pro",
+    "osBuild": "26100",
+    "osArch": "64-bit",
+    "uptimeHours": 218.4,
+    "uptimeDays": 9.1,
+    "pendingReboot": true,
+    "ramTotalGB": 32.0,
+    "ramFreeGB": 11.4,
+    "ramUsedPercent": 64,
+    "pagefileAllocatedMB": 8192,
+    "pagefileCurrentMB": 2410,
+    "windowsUpdateStatus": "Running",
+    "windowsUpdateStartType": "Manual",
+    "defenderRealtime": true,
+    "startupCount": 14
+  },
+  "volumes": [
+    {
+      "drive": "C:",
+      "label": "Sistema",
+      "filesystem": "NTFS",
+      "totalGB": 476.3,
+      "freeGB": 34.2,
+      "usedGB": 442.1,
+      "usedPercent": 92.8,
+      "status": "critico"
+    },
+    {
+      "drive": "D:",
+      "label": "Projetos",
+      "filesystem": "NTFS",
+      "totalGB": 931.5,
+      "freeGB": 412.6,
+      "usedGB": 518.9,
+      "usedPercent": 55.7,
+      "status": "ok"
+    }
+  ],
+  "physicalDisks": [
+    {
+      "name": "NVMe Samsung SSD 980 PRO 500GB",
+      "mediaType": "SSD",
+      "busType": "NVMe",
+      "sizeGB": 465.8,
+      "healthStatus": "Healthy",
+      "operationalStatus": "OK",
+      "smartPredictFailure": false
+    },
+    {
+      "name": "WD Blue SN580 1TB",
+      "mediaType": "SSD",
+      "busType": "NVMe",
+      "sizeGB": 931.5,
+      "healthStatus": "Healthy",
+      "operationalStatus": "OK",
+      "smartPredictFailure": false
+    }
+  ],
+  "events": {
+    "windowDays": 7,
+    "kernelPower41": { "count": 2, "latest": "2026-11-26 22:14", "latestProvider": "Microsoft-Windows-Kernel-Power", "latestMessage": null },
+    "bsod1001": { "count": 1, "latest": "2026-11-25 19:08", "latestProvider": "BugCheck", "latestMessage": null },
+    "diskIoErrors": { "count": 0, "latest": null, "latestProvider": null, "latestMessage": null },
+    "gpuTdr4101": { "count": 1, "latest": "2026-11-27 11:42", "latestProvider": "Display", "latestMessage": null },
+    "wheaErrors": { "count": 0, "latest": null, "latestProvider": null, "latestMessage": null },
+    "crashingApps": [
+      { "app": "Resolve.exe", "count": 3, "latest": "2026-11-27 11:42" }
+    ]
+  },
+  "brokenDevices": [
+    { "name": "USB Audio Interface", "errorCode": 43, "status": "Error" }
+  ],
+  "findings": [
+    {
+      "severity": "critico",
+      "category": "Disco",
+      "title": "Pouco espaco livre em C:",
+      "evidence": "Livre: 34.2 GB de 476.3 GB (92.8% em uso).",
+      "nextStep": "Libere pelo menos 20 GB em C: para evitar travamentos de paginacao, cache e atualizacoes."
+    },
+    {
+      "severity": "critico",
+      "category": "Estabilidade",
+      "title": "Telas azuis registradas (BugCheck 1001)",
+      "evidence": "1 tela(s) azul(is) nos ultimos 7 dias. Mais recente: 2026-11-25 19:08.",
+      "nextStep": "Inspecione C:\\Windows\\Minidump para identificar o driver responsavel e atualize BIOS/chipset/GPU."
+    },
+    {
+      "severity": "atencao",
+      "category": "Drivers",
+      "title": "1 dispositivo(s) com erro de driver",
+      "evidence": "USB Audio Interface (codigo 43)",
+      "nextStep": "Abra o Gerenciador de Dispositivos e reinstale ou atualize o driver dos itens listados."
+    },
+    {
+      "severity": "info",
+      "category": "Sistema",
+      "title": "Reinicio pendente do Windows",
+      "evidence": "Chaves de reinicio pendente (Windows Update/CBS/Session Manager) estao presentes.",
+      "nextStep": "Reinicie o PC quando puder para concluir instalacoes pendentes."
+    }
+  ]
+}

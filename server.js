@@ -119,7 +119,7 @@ app.get('/hardware', (req, res) => {
         // Perfil escolhido por nome, so entre os arquivos que existem em tests/fixtures.
         const wanted = String(req.query.perfil || demoFixture);
         if (wanted === 'falha') return res.status(500).json({ error: 'Falha ao detectar hardware' });
-        const known = fs.readdirSync(FIXTURE_DIR).filter(f => f.endsWith('.json') && f !== 'perf-demo.json').map(f => f.slice(0, -5));
+        const known = fs.readdirSync(FIXTURE_DIR).filter(f => f.endsWith('.json') && f !== 'perf-demo.json' && f !== 'diagnostics-demo.json').map(f => f.slice(0, -5));
         if (known.includes(wanted)) demoFixture = wanted;
         args.push('-FromFile', path.join(FIXTURE_DIR, demoFixture + '.json'));
     }
@@ -144,6 +144,32 @@ app.get('/perf', async (req, res) => {
         return res.json(perf.demoPerf(base, Date.now()));
     }
     try { res.json(await perf.readPerf()); } catch (e) { res.status(500).json({ error: 'Falha ao ler o desempenho' }); }
+});
+
+// Diagnostico profundo somente leitura do Windows e de todos os discos (C:, D:, ...).
+app.get('/diagnostics', (req, res) => {
+    if (DEMO_DIR) {
+        try {
+            const demo = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, 'diagnostics-demo.json'), 'utf8'));
+            demo.server = { elevated: ELEVATED, demo: true };
+            return res.json(demo);
+        } catch (e) {
+            return res.status(500).json({ error: 'Falha ao carregar diagnostico de demonstracao' });
+        }
+    }
+    const args = [path.join(__dirname, 'lib', 'diagnostics.ps1')];
+    runPowerShell(args, 45000, (err, timedOut, stdout) => {
+        if (err || timedOut) {
+            return res.status(500).json({ error: timedOut ? 'Tempo esgotado na leitura de diagnostico' : 'Falha ao executar diagnostico' });
+        }
+        try {
+            const data = JSON.parse(String(stdout).trim());
+            data.server = { elevated: ELEVATED, demo: false };
+            res.json(data);
+        } catch (e) {
+            res.status(500).json({ error: 'Resposta de diagnostico invalida' });
+        }
+    });
 });
 
 // Diarios da pasta, em palavras, para a tela Historico. So leitura. Arquivo
