@@ -1350,6 +1350,67 @@
 
         <section class="section-block">
           <div class="section-head">
+            <h2 class="section-title" data-i18n="secDiagRepair">Reparo oficial do Windows</h2>
+            <span class="section-note" data-i18n="subDiagRepair">Ferramentas nativas da Microsoft. Lista fechada e executadas apenas sob sua confirmação.</span>
+          </div>
+          <div class="mod-list" id="diag-repair-list">
+            <div class="mod-row">
+              <div>
+                <div class="mod-head">
+                  <span class="mod-title">DISM CheckHealth</span>
+                  <span class="state-tag warn" data-i18n="tagReqAdmin">Requer Admin</span>
+                </div>
+                <p class="mod-desc">Verifica rapidamente se há sinalização de corrupção na imagem do Windows (dism /Online /Cleanup-Image /CheckHealth). Somente leitura.</p>
+              </div>
+              <div class="mod-right">
+                <button class="btn btn-sm" type="button" data-repair="dism_check" data-i18n="btnRunRepair">Executar</button>
+              </div>
+            </div>
+            <div class="mod-row">
+              <div>
+                <div class="mod-head">
+                  <span class="mod-title">SFC /scannow</span>
+                  <span class="state-tag warn" data-i18n="tagReqAdmin">Requer Admin</span>
+                </div>
+                <p class="mod-desc">Verifica e repara arquivos protegidos corrompidos do Windows (sfc /scannow). Pode levar alguns minutos.</p>
+              </div>
+              <div class="mod-right">
+                <button class="btn btn-sm" type="button" data-repair="sfc_scan" data-i18n="btnRunRepair">Executar</button>
+              </div>
+            </div>
+            <div class="mod-row">
+              <div>
+                <div class="mod-head">
+                  <span class="mod-title">Limpar cache DNS</span>
+                  <span class="state-tag ok">Sem Admin</span>
+                </div>
+                <p class="mod-desc">Limpa o cache local de resolução DNS do Windows (ipconfig /flushdns). Útil para falhas de conexão e streaming.</p>
+              </div>
+              <div class="mod-right">
+                <button class="btn btn-sm" type="button" data-repair="flush_dns" data-i18n="btnRunRepair">Executar</button>
+              </div>
+            </div>
+            <div class="mod-row">
+              <div>
+                <div class="mod-head">
+                  <span class="mod-title">Diagnóstico de Memória (mdsched)</span>
+                  <span class="state-tag ok">Sem Admin</span>
+                </div>
+                <p class="mod-desc">Abre o utilitário oficial do Windows para testar os pentes de RAM no próximo reinício. Nunca reinicia sozinho.</p>
+              </div>
+              <div class="mod-right">
+                <button class="btn btn-sm" type="button" data-repair="mdsched" data-i18n="btnOpenTool">Abrir ferramenta</button>
+              </div>
+            </div>
+          </div>
+          <div id="diag-repair-output-wrap" hidden style="margin-top:16px;">
+            <div class="tech-label" id="diag-repair-output-label" style="margin-bottom:6px;">Saída do comando</div>
+            <pre id="diag-repair-output" class="num" style="margin:0; padding:12px 14px; background:var(--pit); border:1px solid var(--stroke); border-radius:var(--r-control); color:var(--paper); font:var(--t-small); white-space:pre-wrap; overflow-wrap:anywhere; max-height:260px; overflow-y:auto;"></pre>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
             <h2 class="section-title" data-i18n="secDiagEvents">Eventos do Windows (7 dias) e saúde geral</h2>
             <span class="section-note" id="diag-os-caption">--</span>
           </div>
@@ -2350,12 +2411,12 @@
     };
     Object.keys(DIAG_I18N).forEach(k => Object.assign(I18N[k], DIAG_I18N[k]));
     const DIAG_DEEP_I18N = {
-      'pt-BR': { secDiagRam: 'Memória RAM (slot por slot)', secDiagStorage: 'Espaço recuperável e mapa de arquivos', secDiagWinConfig: 'Auditoria do Windows (GPU, flags, inicialização e serviços)' },
-      'en': { secDiagRam: 'RAM Memory (slot by slot)', secDiagStorage: 'Reclaimable space and storage map', secDiagWinConfig: 'Windows audit (GPU, flags, startup and services)' },
-      'es': { secDiagRam: 'Memoria RAM (ranura por ranura)', secDiagStorage: 'Espacio recuperable y mapa de archivos', secDiagWinConfig: 'Auditoría de Windows (GPU, ajustes, inicio y servicios)' },
-      'fr': { secDiagRam: 'Mémoire RAM (emplacement par emplacement)', secDiagStorage: 'Espace récupérable et carte des fichiers', secDiagWinConfig: 'Audit Windows (GPU, réglages, démarrage et services)' },
-      'de': { secDiagRam: 'Arbeitsspeicher (Slot für Slot)', secDiagStorage: 'Freigebbarer Speicher und Ordnerkarte', secDiagWinConfig: 'Windows-Audit (GPU, Schalter, Autostart und Dienste)' },
-      'zh-Hans': { secDiagRam: '内存条检测（按插槽）', secDiagStorage: '可回收空间与文件占用分布', secDiagWinConfig: 'Windows 深度配置审计（显卡、系统开关、启动项与服务）' }
+      'pt-BR': { secDiagRam: 'Memória RAM (slot por slot)', secDiagStorage: 'Espaço recuperável e mapa de arquivos', secDiagWinConfig: 'Auditoria do Windows (GPU, flags, inicialização e serviços)', secDiagRepair: 'Reparo oficial do Windows', subDiagRepair: 'Ferramentas nativas da Microsoft. Lista fechada e executadas apenas sob sua confirmação.', tagReqAdmin: 'Requer Admin', btnRunRepair: 'Executar', btnOpenTool: 'Abrir ferramenta' },
+      'en': { secDiagRam: 'RAM Memory (slot by slot)', secDiagStorage: 'Reclaimable space and storage map', secDiagWinConfig: 'Windows audit (GPU, flags, startup and services)', secDiagRepair: 'Official Windows repair', subDiagRepair: 'Native Microsoft tools. Closed allowlist, run only after your confirmation.', tagReqAdmin: 'Requires Admin', btnRunRepair: 'Run', btnOpenTool: 'Open tool' },
+      'es': { secDiagRam: 'Memoria RAM (ranura por ranura)', secDiagStorage: 'Espacio recuperable y mapa de archivos', secDiagWinConfig: 'Auditoría de Windows (GPU, ajustes, inicio y servicios)', secDiagRepair: 'Reparación oficial de Windows', subDiagRepair: 'Herramientas nativas de Microsoft. Lista cerrada y solo bajo confirmación.', tagReqAdmin: 'Requiere Admin', btnRunRepair: 'Ejecutar', btnOpenTool: 'Abrir herramienta' },
+      'fr': { secDiagRam: 'Mémoire RAM (emplacement par emplacement)', secDiagStorage: 'Espace récupérable et carte des fichiers', secDiagWinConfig: 'Audit Windows (GPU, réglages, démarrage et services)', secDiagRepair: 'Réparation officielle Windows', subDiagRepair: 'Outils natifs Microsoft. Liste fermée, lancés uniquement après confirmation.', tagReqAdmin: 'Admin requis', btnRunRepair: 'Exécuter', btnOpenTool: 'Ouvrir l outil' },
+      'de': { secDiagRam: 'Arbeitsspeicher (Slot für Slot)', secDiagStorage: 'Freigebbarer Speicher und Ordnerkarte', secDiagWinConfig: 'Windows-Audit (GPU, Schalter, Autostart und Dienste)', secDiagRepair: 'Offizielle Windows-Reparatur', subDiagRepair: 'Native Microsoft-Werkzeuge. Geschlossene Liste, nur nach Bestätigung.', tagReqAdmin: 'Admin nötig', btnRunRepair: 'Ausführen', btnOpenTool: 'Werkzeug öffnen' },
+      'zh-Hans': { secDiagRam: '内存条检测（按插槽）', secDiagStorage: '可回收空间与文件占用分布', secDiagWinConfig: 'Windows 深度配置审计（显卡、系统开关、启动项与服务）', secDiagRepair: 'Windows 官方修复工具', subDiagRepair: '微软原生工具。固定白名单，仅在您确认后运行。', tagReqAdmin: '需要管理员', btnRunRepair: '运行', btnOpenTool: '打开工具' }
     };
     Object.keys(DIAG_DEEP_I18N).forEach(k => Object.assign(I18N[k], DIAG_DEEP_I18N[k]));
 
@@ -3767,6 +3828,57 @@
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
+
+    // ---------- POST #4: /repair (Official Windows tools, closed allowlist) ----------
+    const REPAIR_DESCRIPTIONS = {
+      dism_check: 'Executar comando oficial: dism.exe /Online /Cleanup-Image /CheckHealth (verifica integridade da imagem do Windows sem alterar arquivos).',
+      sfc_scan: 'Executar comando oficial: sfc.exe /scannow (verifica e repara arquivos protegidos do Windows; pode levar alguns minutos).',
+      flush_dns: 'Executar comando oficial: ipconfig.exe /flushdns (limpa o cache local de DNS do Windows).',
+      mdsched: 'Abrir o aplicativo oficial mdsched.exe (Diagnóstico de Memória do Windows). O PC não será reiniciado automaticamente.'
+    };
+
+    async function runRepairAction(action, triggerBtn) {
+      const wrap = document.getElementById('diag-repair-output-wrap');
+      const label = document.getElementById('diag-repair-output-label');
+      const pre = document.getElementById('diag-repair-output');
+      wrap.hidden = false;
+      label.textContent = `Executando ${action}...`;
+      pre.textContent = 'Aguardando resposta da ferramenta oficial do Windows...';
+      if (triggerBtn) triggerBtn.disabled = true;
+      try {
+        const body = JSON.stringify({ action });
+        const res = await fetch('/repair', { method: 'POST', headers: FF_HEADERS, body });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          label.textContent = `Recusado (${action})`;
+          pre.textContent = data.error || ('HTTP ' + res.status);
+          showToast(data.error || ('HTTP ' + res.status), 'danger');
+          return;
+        }
+        label.textContent = `${action} (código ${data.exitCode ?? 0})`;
+        pre.textContent = data.output || 'Concluído.';
+        if (data.ok) showToast(`Ferramenta ${action} concluída.`, 'ok');
+      } catch (err) {
+        label.textContent = `Erro (${action})`;
+        pre.textContent = err.message;
+        showToast('Erro ao executar reparo: ' + err.message, 'danger');
+      } finally {
+        if (triggerBtn) triggerBtn.disabled = false;
+      }
+    }
+
+    document.querySelectorAll('[data-repair]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.repair;
+        const desc = REPAIR_DESCRIPTIONS[action] || action;
+        openConfirmModal(
+          t('secDiagRepair'),
+          `<p>${esc(desc)}</p>`,
+          t('confirm'),
+          () => runRepairAction(action, btn)
+        );
+      });
+    });
 
     document.getElementById('diag-run-btn').addEventListener('click', runDiagnostics);
     document.getElementById('diag-export-btn').addEventListener('click', exportDiagnosticsTxt);
