@@ -60,6 +60,24 @@
       "smartPredictFailure": false
     }
   ],
+  "ramAudit": {
+    "installedGB": 32.0,
+    "usableGB": 31.8,
+    "hardwareReservedGB": 0.2,
+    "stickCount": 2,
+    "mismatchedSticks": true,
+    "mismatchReasons": ["Fabricante diferente", "Part number diferente", "Velocidade nominal diferente"],
+    "xmpSuspected": true,
+    "bootMemLimit": false,
+    "memoryDiagResults": { "count": 0, "latest": null, "summary": null },
+    "bsodCodes": [
+      { "code": "0x0000001a", "name": "MEMORY_MANAGEMENT", "ramRelated": true, "time": "2026-11-25 19:08" }
+    ],
+    "sticks": [
+      { "slot": "DIMM_A2", "bank": "BANK 0", "manufacturer": "Kingston", "partNumber": "KF432C16BB/16", "capacityGB": 16.0, "speedMHz": 3200, "configuredMHz": 3200, "voltageMv": 1350, "minVoltageMv": 1200, "maxVoltageMv": 1350, "memoryType": "DDR4", "formFactor": "DIMM" },
+      { "slot": "DIMM_B2", "bank": "BANK 1", "manufacturer": "Corsair", "partNumber": "CMK16GX4M1E3200", "capacityGB": 16.0, "speedMHz": 2666, "configuredMHz": 3200, "voltageMv": 1350, "minVoltageMv": 1200, "maxVoltageMv": 1350, "memoryType": "DDR4", "formFactor": "DIMM" }
+    ]
+  },
   "storageAudit": {
     "reclaimableGB": 4.82,
     "caches": [
