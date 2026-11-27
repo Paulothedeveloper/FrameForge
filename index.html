@@ -1277,6 +1277,32 @@
 
         <section class="section-block">
           <div class="section-head">
+            <h2 class="section-title" data-i18n="secDiagRam">Memória RAM (slot por slot)</h2>
+            <span class="state-tag info" id="diag-ram-compat">--</span>
+          </div>
+          <div class="spec-grid" id="diag-ram-summary" style="margin-bottom:16px;">
+            <div class="empty-box" data-i18n="diagEmpty">Clique em Executar leitura completa para inspecionar discos, logs de erro e drivers deste PC.</div>
+          </div>
+          <div style="overflow-x:auto;" id="diag-ram-table-wrap" hidden>
+            <table class="ba-table">
+              <thead>
+                <tr>
+                  <th>Slot</th>
+                  <th>Fabricante</th>
+                  <th>Modelo (Part Number)</th>
+                  <th>Tamanho</th>
+                  <th>Frequência</th>
+                  <th>Voltagem</th>
+                  <th>Tipo</th>
+                </tr>
+              </thead>
+              <tbody id="diag-ram-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
             <h2 class="section-title" data-i18n="secDiagVolumes">Discos e volumes (C:, D:, ...)</h2>
             <span class="section-note" data-i18n="localOnlyNote">Lido localmente em 127.0.0.1</span>
           </div>
@@ -2324,12 +2350,12 @@
     };
     Object.keys(DIAG_I18N).forEach(k => Object.assign(I18N[k], DIAG_I18N[k]));
     const DIAG_DEEP_I18N = {
-      'pt-BR': { secDiagStorage: 'Espaço recuperável e mapa de arquivos', secDiagWinConfig: 'Auditoria do Windows (GPU, flags, inicialização e serviços)' },
-      'en': { secDiagStorage: 'Reclaimable space and storage map', secDiagWinConfig: 'Windows audit (GPU, flags, startup and services)' },
-      'es': { secDiagStorage: 'Espacio recuperable y mapa de archivos', secDiagWinConfig: 'Auditoría de Windows (GPU, ajustes, inicio y servicios)' },
-      'fr': { secDiagStorage: 'Espace récupérable et carte des fichiers', secDiagWinConfig: 'Audit Windows (GPU, réglages, démarrage et services)' },
-      'de': { secDiagStorage: 'Freigebbarer Speicher und Ordnerkarte', secDiagWinConfig: 'Windows-Audit (GPU, Schalter, Autostart und Dienste)' },
-      'zh-Hans': { secDiagStorage: '可回收空间与文件占用分布', secDiagWinConfig: 'Windows 深度配置审计（显卡、系统开关、启动项与服务）' }
+      'pt-BR': { secDiagRam: 'Memória RAM (slot por slot)', secDiagStorage: 'Espaço recuperável e mapa de arquivos', secDiagWinConfig: 'Auditoria do Windows (GPU, flags, inicialização e serviços)' },
+      'en': { secDiagRam: 'RAM Memory (slot by slot)', secDiagStorage: 'Reclaimable space and storage map', secDiagWinConfig: 'Windows audit (GPU, flags, startup and services)' },
+      'es': { secDiagRam: 'Memoria RAM (ranura por ranura)', secDiagStorage: 'Espacio recuperable y mapa de archivos', secDiagWinConfig: 'Auditoría de Windows (GPU, ajustes, inicio y servicios)' },
+      'fr': { secDiagRam: 'Mémoire RAM (emplacement par emplacement)', secDiagStorage: 'Espace récupérable et carte des fichiers', secDiagWinConfig: 'Audit Windows (GPU, réglages, démarrage et services)' },
+      'de': { secDiagRam: 'Arbeitsspeicher (Slot für Slot)', secDiagStorage: 'Freigebbarer Speicher und Ordnerkarte', secDiagWinConfig: 'Windows-Audit (GPU, Schalter, Autostart und Dienste)' },
+      'zh-Hans': { secDiagRam: '内存条检测（按插槽）', secDiagStorage: '可回收空间与文件占用分布', secDiagWinConfig: 'Windows 深度配置审计（显卡、系统开关、启动项与服务）' }
     };
     Object.keys(DIAG_DEEP_I18N).forEach(k => Object.assign(I18N[k], DIAG_DEEP_I18N[k]));
 
@@ -3346,6 +3372,62 @@
         }).join('');
       }
 
+      // RAM Audit (slot by slot)
+      const ra = d.ramAudit || {};
+      const sticks = asArr(ra.sticks);
+      const mismatchReasons = asArr(ra.mismatchReasons);
+      const bsodCodes = asArr(ra.bsodCodes);
+      const compatEl = document.getElementById('diag-ram-compat');
+      if (sticks.length >= 2) {
+        if (ra.mismatchedSticks) {
+          compatEl.className = 'state-tag warn';
+          compatEl.textContent = 'Pentes diferentes';
+        } else {
+          compatEl.className = 'state-tag ok';
+          compatEl.textContent = 'Pentes idênticos';
+        }
+      } else if (sticks.length === 1) {
+        compatEl.className = 'state-tag info';
+        compatEl.textContent = '1 pente (Single Channel)';
+      } else {
+        compatEl.className = 'state-tag';
+        compatEl.textContent = nm;
+      }
+
+      const ramSumRows = [
+        ['RAM instalada', typeof ra.installedGB === 'number' ? `${ra.installedGB} GB (${sticks.length} pente(s))` : nm],
+        ['RAM utilizável pelo Windows', typeof ra.usableGB === 'number' ? `${ra.usableGB} GB` : nm],
+        ['Reservada para Hardware', typeof ra.hardwareReservedGB === 'number' ? `${ra.hardwareReservedGB} GB` : nm],
+        ['Diferenças detectadas', mismatchReasons.length ? mismatchReasons.join(', ') : (sticks.length >= 2 ? 'Nenhuma' : nm)],
+        ['XMP/DOCP suspeito em pentes mistos', ra.xmpSuspected ? 'Sim' : 'Não'],
+        ['Códigos BSOD (30 dias)', bsodCodes.length ? bsodCodes.slice(0, 3).map(b => `${b.code} (${b.name})`).join(', ') : '0']
+      ];
+      document.getElementById('diag-ram-summary').innerHTML = ramSumRows.map(([k, v]) => `
+        <div class="spec-row">
+          <span class="spec-k">${esc(k)}</span>
+          <span class="spec-v num">${esc(v)}</span>
+        </div>
+      `).join('');
+
+      const rWrap = document.getElementById('diag-ram-table-wrap');
+      const rBody = document.getElementById('diag-ram-body');
+      if (sticks.length > 0) {
+        rWrap.hidden = false;
+        rBody.innerHTML = sticks.map(s => `
+          <tr>
+            <td><strong>${esc(s.slot || s.bank || '--')}</strong></td>
+            <td>${esc(s.manufacturer || nm)}</td>
+            <td class="num">${esc(s.partNumber || nm)}</td>
+            <td class="num">${esc(s.capacityGB)} GB</td>
+            <td class="num">${s.configuredMHz ? `${esc(s.configuredMHz)} MHz` : (s.speedMHz ? `${esc(s.speedMHz)} MHz` : esc(nm))}${s.speedMHz && s.configuredMHz && s.speedMHz !== s.configuredMHz ? ` (nom. ${esc(s.speedMHz)})` : ''}</td>
+            <td class="num">${s.voltageMv ? `${esc(s.voltageMv)} mV` : esc(nm)}</td>
+            <td>${esc(s.memoryType || '--')} ${esc(s.formFactor || '')}</td>
+          </tr>
+        `).join('');
+      } else {
+        rWrap.hidden = true;
+      }
+
       // Volumes (C:, D:, E:, ...)
       const vList = document.getElementById('diag-volumes-list');
       if (volumes.length === 0) {
@@ -3614,6 +3696,20 @@
       if (broken.length) {
         lines.push('', '=== DISPOSITIVOS COM ERRO DE DRIVER ===');
         broken.forEach(b => lines.push(`${b.name} (Codigo ${b.errorCode}, Status: ${b.status || '--'})`));
+      }
+
+      const ra = d.ramAudit || {};
+      const sticks = asArr(ra.sticks);
+      const mismatchReasons = asArr(ra.mismatchReasons);
+      const bsodCodes = asArr(ra.bsodCodes);
+      lines.push('', '=== MEMORIA RAM (SLOT POR SLOT) ===');
+      lines.push(`Instalada: ${ra.installedGB ?? '--'} GB | Utilizavel: ${ra.usableGB ?? '--'} GB | Reservada HW: ${ra.hardwareReservedGB ?? '--'} GB | Pentes: ${sticks.length}`);
+      lines.push(`Pentes diferentes: ${ra.mismatchedSticks ? 'SIM (' + mismatchReasons.join(', ') + ')' : 'Nao'} | XMP suspeito em mistos: ${ra.xmpSuspected ? 'Sim' : 'Nao'}`);
+      sticks.forEach(s => {
+        lines.push(`- ${s.slot || s.bank || '--'}: ${s.manufacturer || '--'} | ${s.partNumber || '--'} | ${s.capacityGB} GB | ${s.configuredMHz || s.speedMHz || '--'} MHz | ${s.voltageMv || '--'} mV | ${s.memoryType || '--'} ${s.formFactor || ''}`);
+      });
+      if (bsodCodes.length) {
+        lines.push('Codigos BSOD (30 dias): ' + bsodCodes.map(b => `${b.code} (${b.name}) em ${b.time}`).join('; '));
       }
 
       const sa = d.storageAudit || {};

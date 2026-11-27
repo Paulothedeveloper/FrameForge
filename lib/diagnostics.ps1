@@ -712,6 +712,162 @@ try {
     if ($null -ne $mp.RealTimeProtectionEnabled) { $defenderRealtime = [bool]$mp.RealTimeProtectionEnabled }
 } catch { }
 
+# ------------------------------------------------------------------
+# 8. Auditoria profunda de RAM (slot por slot, pentes mistos, reservada HW, BSOD)
+# ------------------------------------------------------------------
+$memTypeMap = @{ 20 = 'DDR'; 21 = 'DDR2'; 24 = 'DDR3'; 26 = 'DDR4'; 34 = 'DDR5' }
+$formMap = @{ 8 = 'DIMM'; 12 = 'SO-DIMM' }
+$sticks = @()
+$installedBytes = 0L
+try {
+    $physMem = @(Get-CimInstance -ClassName Win32_PhysicalMemory -ErrorAction Stop)
+    foreach ($m in $physMem) {
+        $capBytes = if ($m.Capacity) { [int64]$m.Capacity } else { 0L }
+        $installedBytes += $capBytes
+        $mTypeCode = if ($m.SMBIOSMemoryType) { [int]$m.SMBIOSMemoryType } else { 0 }
+        $ffCode = if ($m.FormFactor) { [int]$m.FormFactor } else { 0 }
+        $sticks += [ordered]@{
+            slot = if ($m.DeviceLocator) { ([string]$m.DeviceLocator).Trim() } else { '' }
+            bank = if ($m.BankLabel) { ([string]$m.BankLabel).Trim() } else { '' }
+            manufacturer = if ($m.Manufacturer) { ([string]$m.Manufacturer).Trim() } else { '' }
+            partNumber = if ($m.PartNumber) { ([string]$m.PartNumber).Trim() } else { '' }
+            capacityGB = [math]::Round($capBytes / 1GB, 1)
+            speedMHz = if ($m.Speed) { [int]$m.Speed } else { $null }
+            configuredMHz = if ($m.ConfiguredClockSpeed) { [int]$m.ConfiguredClockSpeed } else { $null }
+            voltageMv = if ($m.ConfiguredVoltage) { [int]$m.ConfiguredVoltage } else { $null }
+            minVoltageMv = if ($m.MinVoltage) { [int]$m.MinVoltage } else { $null }
+            maxVoltageMv = if ($m.MaxVoltage) { [int]$m.MaxVoltage } else { $null }
+            memoryType = if ($memTypeMap.ContainsKey($mTypeCode)) { $memTypeMap[$mTypeCode] } else { 'Outro' }
+            formFactor = if ($formMap.ContainsKey($ffCode)) { $formMap[$ffCode] } else { 'Outro' }
+        }
+    }
+} catch { }
+
+$installedGB = [math]::Round($installedBytes / 1GB, 1)
+$usableGB = $null
+try {
+    $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop | Select-Object -First 1
+    if ($cs -and $cs.TotalPhysicalMemory) {
+        $usableGB = [math]::Round($cs.TotalPhysicalMemory / 1GB, 2)
+    }
+} catch { }
+if ($null -eq $usableGB -and $ramTotalGB) { $usableGB = $ramTotalGB }
+$hardwareReservedGB = if ($installedGB -gt 0 -and $null -ne $usableGB) { [math]::Max(0.0, [double][math]::Round($installedGB - $usableGB, 2)) } else { $null }
+
+$mismatchReasons = @()
+if ($sticks.Count -ge 2) {
+    $mfrs = @($sticks | Where-Object { $_.manufacturer } | ForEach-Object { $_.manufacturer.ToUpper() } | Sort-Object -Unique)
+    if ($mfrs.Count -gt 1) { $mismatchReasons += 'Fabricante diferente' }
+    $parts = @($sticks | Where-Object { $_.partNumber } | ForEach-Object { $_.partNumber.ToUpper() } | Sort-Object -Unique)
+    if ($parts.Count -gt 1) { $mismatchReasons += 'Part number diferente' }
+    $caps = @($sticks | ForEach-Object { $_.capacityGB } | Sort-Object -Unique)
+    if ($caps.Count -gt 1) { $mismatchReasons += 'Capacidade diferente' }
+    $spds = @($sticks | Where-Object { $null -ne $_.speedMHz } | ForEach-Object { $_.speedMHz } | Sort-Object -Unique)
+    if ($spds.Count -gt 1) { $mismatchReasons += 'Velocidade nominal diferente' }
+    $cfgs = @($sticks | Where-Object { $null -ne $_.configuredMHz } | ForEach-Object { $_.configuredMHz } | Sort-Object -Unique)
+    if ($cfgs.Count -gt 1) { $mismatchReasons += 'Frequencia configurada diferente' }
+    $volts = @($sticks | Where-Object { $null -ne $_.voltageMv } | ForEach-Object { $_.voltageMv } | Sort-Object -Unique)
+    if ($volts.Count -gt 1) { $mismatchReasons += 'Voltagem diferente' }
+}
+$mismatchedSticks = ($mismatchReasons.Count -gt 0)
+
+$xmpSuspected = $false
+if ($mismatchedSticks) {
+    foreach ($st in $sticks) {
+        if ($st.memoryType -eq 'DDR4' -and (($st.configuredMHz -and $st.configuredMHz -gt 2666) -or ($st.voltageMv -and $st.voltageMv -ge 1350))) {
+            $xmpSuspected = $true
+        }
+        if ($st.memoryType -eq 'DDR5' -and (($st.configuredMHz -and $st.configuredMHz -gt 4800) -or ($st.voltageMv -and $st.voltageMv -ge 1250))) {
+            $xmpSuspected = $true
+        }
+    }
+}
+
+# Checagem somente leitura de limite de memoria no BCD (requer admin; gracioso null sem admin)
+$bootMemLimit = $null
+try {
+    if (Test-Path 'HKLM:\BCD00000000\Objects') {
+        $objs = @(Get-ChildItem -Path 'HKLM:\BCD00000000\Objects' -ErrorAction Stop)
+        $foundLimit = $false
+        foreach ($o in $objs) {
+            if ((Test-Path (Join-Path $o.PSPath 'Elements\25000060')) -or (Test-Path (Join-Path $o.PSPath 'Elements\25000061'))) {
+                $foundLimit = $true
+                break
+            }
+        }
+        $bootMemLimit = $foundLimit
+    }
+} catch { $bootMemLimit = $null }
+
+# Resultados recentes do Diagnostico de Memoria do Windows
+$memDiagResults = [ordered]@{ count = 0; latest = $null; summary = $null }
+try {
+    $mdEv = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-MemoryDiagnostics-Results' } -MaxEvents 5 -ErrorAction Stop)
+    if ($mdEv.Count -gt 0) {
+        $memDiagResults.count = $mdEv.Count
+        $memDiagResults.latest = To-IsoTime $mdEv[0].TimeCreated
+        $line = if ($mdEv[0].Message) { ($mdEv[0].Message -split "`r?`n")[0].Trim() } else { '' }
+        if ($line.Length -gt 180) { $line = $line.Substring(0, 180) + '...' }
+        $memDiagResults.summary = $line
+    }
+} catch { }
+
+# Codigos de parada de BSOD nos ultimos 30 dias (correlacao com RAM)
+$ramStopMap = @{
+    '0x0000001a' = 'MEMORY_MANAGEMENT'
+    '0x0000000a' = 'IRQL_NOT_LESS_OR_EQUAL'
+    '0x00000050' = 'PAGE_FAULT_IN_NONPAGED_AREA'
+    '0x0000003b' = 'SYSTEM_SERVICE_EXCEPTION'
+    '0x00000139' = 'KERNEL_SECURITY_CHECK_FAILURE'
+    '0x00000124' = 'WHEA_UNCORRECTABLE_ERROR'
+}
+$bsodCodes = @()
+try {
+    $since30d = (Get-Date).AddDays(-30)
+    $bEvs = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 1001; StartTime = $since30d } -MaxEvents 25 -ErrorAction Stop | Where-Object { $_.ProviderName -match 'BugCheck|WER-SystemErrorReporting' })
+    foreach ($be in $bEvs) {
+        $msg = [string]$be.Message
+        $mHex = [regex]::Match($msg, '0x[0-9a-fA-F]{1,8}')
+        if ($mHex.Success) {
+            $norm = '0x' + $mHex.Value.Substring(2).ToLower().PadLeft(8, '0')
+            $isRam = $ramStopMap.ContainsKey($norm)
+            $bsodCodes += [ordered]@{
+                code = $norm
+                name = if ($isRam) { $ramStopMap[$norm] } else { 'STOP_CODE' }
+                ramRelated = $isRam
+                time = To-IsoTime $be.TimeCreated
+            }
+        }
+    }
+} catch { }
+
+if ($mismatchedSticks) {
+    $hasInstab = ($bsod.count -gt 0) -or ($kp41.count -gt 0) -or ($whea.count -gt 0) -or ($null -ne $hardwareReservedGB -and $hardwareReservedGB -ge 2.0)
+    $sev = if ($hasInstab) { 'critico' } else { 'atencao' }
+    $stickSummary = ($sticks | ForEach-Object { "$($_.slot): $($_.manufacturer) $($_.partNumber) $($_.capacityGB)GB $($_.configuredMHz)MHz $($_.voltageMv)mV" }) -join ' | '
+    $xmpTxt = if ($xmpSuspected) { ' XMP/DOCP/EXPO ativo suspeito com pentes diferentes.' } else { '' }
+    Add-Finding -Severity $sev -Category 'Memoria RAM' `
+        -Title 'Pentes de memoria RAM diferentes detectados' `
+        -Evidence ("Diferencas: $($mismatchReasons -join ', ').$xmpTxt Pentes: $stickSummary.") `
+        -NextStep '1) Desative XMP/DOCP/EXPO na BIOS para rodar na frequencia JEDEC padrao; 2) Confira encaixe nos slots recomendados (A2 + B2 em placas de 4 slots); 3) Atualize a BIOS da placa-mae; 4) Rode o Diagnostico de Memoria do Windows (mdsched.exe) e teste um pente por vez para isolar defeito.'
+}
+
+if ($null -ne $hardwareReservedGB -and ($hardwareReservedGB -ge 2.0 -or ($installedGB -gt 0 -and ($hardwareReservedGB / $installedGB) -ge 0.10))) {
+    Add-Finding -Severity 'critico' -Category 'Memoria RAM' `
+        -Title ("$hardwareReservedGB GB de RAM retidos como Reservada para Hardware") `
+        -Evidence ("Instalada: $installedGB GB | Utilizavel pelo Windows: $usableGB GB | Reservada HW: $hardwareReservedGB GB.") `
+        -NextStep 'Verifique msconfig -> Inicializacao do sistema -> Opcoes avancadas (desmarque Memoria maxima), limpe contatos e reencaixe os pentes nos slots A2/B2, e teste um pente por vez.'
+}
+
+$ramBsods = @($bsodCodes | Where-Object { $_.ramRelated -eq $true })
+if ($ramBsods.Count -gt 0) {
+    $codesTxt = ($ramBsods | Select-Object -First 4 | ForEach-Object { "$($_.code) ($($_.name))" }) -join ', '
+    Add-Finding -Severity 'critico' -Category 'Memoria RAM' `
+        -Title ("$($ramBsods.Count) tela(s) azul(is) com codigo associado a RAM (30 dias)") `
+        -Evidence ("Codigos medidos: $codesTxt.") `
+        -NextStep 'Desative XMP/DOCP na BIOS, rode mdsched.exe e teste os pentes separadamente para confirmar se ha incompatibilidade ou defeito fisico.'
+}
+
 # Ordena findings: critico -> atencao -> info
 $sevRank = @{ 'critico' = 0; 'atencao' = 1; 'info' = 2 }
 $sortedFindings = @($findings | Sort-Object { $sevRank[$_.severity] })
@@ -738,6 +894,19 @@ $result = [ordered]@{
     }
     volumes = $volumes
     physicalDisks = $physicalDisks
+    ramAudit = [ordered]@{
+        installedGB = $installedGB
+        usableGB = $usableGB
+        hardwareReservedGB = $hardwareReservedGB
+        stickCount = $sticks.Count
+        mismatchedSticks = $mismatchedSticks
+        mismatchReasons = $mismatchReasons
+        xmpSuspected = $xmpSuspected
+        bootMemLimit = $bootMemLimit
+        memoryDiagResults = $memDiagResults
+        bsodCodes = $bsodCodes
+        sticks = $sticks
+    }
     storageAudit = [ordered]@{
         reclaimableGB = $reclaimableGB
         caches = $cacheList
