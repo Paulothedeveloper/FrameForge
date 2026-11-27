@@ -650,18 +650,21 @@
 
     /* ---------- preset selector bar ---------- */
     .preset-controls {
-      display: grid;
-      grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
-      gap: var(--s-4);
-      align-items: start;
+      display: block;
+      width: 100%;
     }
     .seg-group {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: var(--s-2);
+      width: 100%;
     }
     .seg-btn {
-      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 40px;
       padding: var(--s-2) var(--s-3);
       background: var(--control);
       border: 1px solid var(--control-stroke);
@@ -1030,7 +1033,7 @@
       main.stage { padding: var(--s-5); }
       .report-hero { grid-template-columns: 1fr; }
       .perf-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .preset-controls { grid-template-columns: 1fr; }
+      .seg-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 780px) {
       .shell { grid-template-columns: 1fr; }
