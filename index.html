@@ -1302,6 +1302,28 @@
 
         <section class="section-block">
           <div class="section-head">
+            <h2 class="section-title" data-i18n="secDiagStorage">Espaço recuperável e mapa de arquivos</h2>
+            <span class="state-tag warn num" id="diag-reclaimable-tag">--</span>
+          </div>
+          <div style="overflow-x:auto;" id="diag-caches-wrap">
+            <div class="empty-box" data-i18n="diagEmpty">Clique em Executar leitura completa para inspecionar discos, logs de erro e drivers deste PC.</div>
+          </div>
+          <div id="diag-folders-grid" style="margin-top:20px; display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;"></div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secDiagWinConfig">Auditoria do Windows (GPU, flags, inicialização e serviços)</h2>
+            <span class="section-note" id="diag-mobo-note">--</span>
+          </div>
+          <div class="spec-grid" id="diag-winconfig-grid">
+            <div class="empty-box" data-i18n="diagEmpty">Clique em Executar leitura completa para inspecionar discos, logs de erro e drivers deste PC.</div>
+          </div>
+          <div id="diag-winconfig-tables" style="margin-top:20px; display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;"></div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
             <h2 class="section-title" data-i18n="secDiagEvents">Eventos do Windows (7 dias) e saúde geral</h2>
             <span class="section-note" id="diag-os-caption">--</span>
           </div>
@@ -2301,6 +2323,15 @@
       }
     };
     Object.keys(DIAG_I18N).forEach(k => Object.assign(I18N[k], DIAG_I18N[k]));
+    const DIAG_DEEP_I18N = {
+      'pt-BR': { secDiagStorage: 'Espaço recuperável e mapa de arquivos', secDiagWinConfig: 'Auditoria do Windows (GPU, flags, inicialização e serviços)' },
+      'en': { secDiagStorage: 'Reclaimable space and storage map', secDiagWinConfig: 'Windows audit (GPU, flags, startup and services)' },
+      'es': { secDiagStorage: 'Espacio recuperable y mapa de archivos', secDiagWinConfig: 'Auditoría de Windows (GPU, ajustes, inicio y servicios)' },
+      'fr': { secDiagStorage: 'Espace récupérable et carte des fichiers', secDiagWinConfig: 'Audit Windows (GPU, réglages, démarrage et services)' },
+      'de': { secDiagStorage: 'Freigebbarer Speicher und Ordnerkarte', secDiagWinConfig: 'Windows-Audit (GPU, Schalter, Autostart und Dienste)' },
+      'zh-Hans': { secDiagStorage: '可回收空间与文件占用分布', secDiagWinConfig: 'Windows 深度配置审计（显卡、系统开关、启动项与服务）' }
+    };
+    Object.keys(DIAG_DEEP_I18N).forEach(k => Object.assign(I18N[k], DIAG_DEEP_I18N[k]));
 
     let currentLang = 'pt-BR';
     const t = (key) => (I18N[currentLang] && I18N[currentLang][key]) || I18N['pt-BR'][key] || key;
@@ -3412,6 +3443,121 @@
         `);
       }
       extra.innerHTML = parts.join('');
+
+      // Storage Audit: reclaimable caches + user folders + secondary drive folders
+      const sa = d.storageAudit || {};
+      const caches = asArr(sa.caches);
+      const userFolders = asArr(sa.userFolders);
+      const driveTops = asArr(sa.driveTopFolders);
+      const fmtSz = (item) => {
+        const prefix = item.truncated ? '>= ' : '';
+        if (item.sizeGB >= 1) return `${prefix}${item.sizeGB} GB`;
+        return `${prefix}${item.sizeMB} MB`;
+      };
+      document.getElementById('diag-reclaimable-tag').textContent = typeof sa.reclaimableGB === 'number'
+        ? `${sa.reclaimableGB} GB recuperáveis`
+        : nm;
+
+      const cWrap = document.getElementById('diag-caches-wrap');
+      if (caches.length > 0) {
+        cWrap.innerHTML = `
+          <table class="ba-table">
+            <thead><tr><th>Cache / Arquivo de sistema</th><th>Categoria</th><th>Tamanho</th></tr></thead>
+            <tbody>
+              ${caches.map(c => `
+                <tr>
+                  <td><strong>${esc(c.label)}</strong><div class="section-note">${esc(c.path)}</div></td>
+                  <td><span class="state-tag ${c.reclaimable ? 'warn' : 'info'}">${c.reclaimable ? 'Recuperável' : 'Sistema'}</span></td>
+                  <td class="num" style="font-weight:700;">${esc(fmtSz(c))}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } else {
+        cWrap.innerHTML = `<div class="empty-box">${esc(nm)}</div>`;
+      }
+
+      const fGrid = document.getElementById('diag-folders-grid');
+      const folderCards = [];
+      if (userFolders.length > 0) {
+        folderCards.push(`
+          <div style="background:var(--pit); border:1px solid var(--line); border-radius:var(--r-control); padding:14px;">
+            <div class="tech-label" style="margin-bottom:8px;">Pastas do usuário (C:)</div>
+            ${userFolders.map(u => `<div class="spec-row"><span class="spec-k" style="color:var(--paper);">${esc(u.name)}</span><span class="spec-v num">${esc(fmtSz(u))}</span></div>`).join('')}
+          </div>
+        `);
+      }
+      driveTops.forEach(dt => {
+        const sub = asArr(dt.folders);
+        if (sub.length === 0) return;
+        folderCards.push(`
+          <div style="background:var(--pit); border:1px solid var(--line); border-radius:var(--r-control); padding:14px;">
+            <div class="tech-label" style="margin-bottom:8px;">Maiores pastas em ${esc(dt.drive)}</div>
+            ${sub.map(f => `<div class="spec-row"><span class="spec-k" style="color:var(--paper);">${esc(f.name)}</span><span class="spec-v num">${esc(fmtSz(f))}</span></div>`).join('')}
+          </div>
+        `);
+      });
+      fGrid.innerHTML = folderCards.join('');
+
+      // Windows Config Audit: GPU, flags, named startup, services, top RAM processes
+      const wc = d.windowsConfig || {};
+      const gpu = wc.gpu || {};
+      const fl = wc.flags || {};
+      const startupItems = asArr(wc.startupItems);
+      const services = asArr(wc.services);
+      const topProcs = asArr(wc.topProcesses);
+      const boolStr = (v) => v === true ? 'Ligado' : v === false ? 'Desligado' : nm;
+
+      document.getElementById('diag-mobo-note').textContent = fl.motherboard
+        ? `${fl.motherboard} | BIOS ${fl.biosVersion || '--'} (${fl.biosDate || '--'})`
+        : nm;
+
+      const cfgRows = [
+        ['GPU principal', gpu.name || nm],
+        ['Driver da GPU', gpu.driverVersion ? `${gpu.driverVersion} (${gpu.driverDate || '--'}, ${gpu.driverAgeDays ?? '--'} d)` : nm],
+        ['Resolução / Taxa', gpu.resolution ? `${gpu.resolution} @ ${gpu.refreshRateHz || '--'} Hz` : nm],
+        ['HAGS (Agendamento GPU)', fl.hagsMode === 2 ? 'Ligado (2)' : fl.hagsMode === 1 ? 'Desligado (1)' : 'Padrão do driver'],
+        ['Game DVR (gravação fundo)', boolStr(fl.gameDvrEnabled)],
+        ['Modo de Jogo', boolStr(fl.gameModeEnabled)],
+        ['Inicialização Rápida', boolStr(fl.fastStartupEnabled)],
+        ['VBS / Integridade (HVCI)', fl.vbsStatus ? `${fl.vbsStatus} (HVCI: ${boolStr(fl.hvciEnabled)})` : nm],
+        ['SSD TRIM (NTFS)', boolStr(fl.ssdTrimEnabled)],
+        ['Plano de energia ativo', fl.powerPlanName || nm]
+      ];
+      document.getElementById('diag-winconfig-grid').innerHTML = cfgRows.map(([k, v]) => `
+        <div class="spec-row">
+          <span class="spec-k">${esc(k)}</span>
+          <span class="spec-v num">${esc(v)}</span>
+        </div>
+      `).join('');
+
+      const tCards = [];
+      if (startupItems.length > 0) {
+        tCards.push(`
+          <div style="background:var(--pit); border:1px solid var(--line); border-radius:var(--r-control); padding:14px;">
+            <div class="tech-label" style="margin-bottom:8px;">Programas na inicialização (${startupItems.length})</div>
+            ${startupItems.slice(0, 15).map(s => `<div class="spec-row"><span class="spec-k" style="color:var(--paper);">${esc(s.name)}</span><span class="spec-v">${esc(s.source)}</span></div>`).join('')}
+          </div>
+        `);
+      }
+      if (services.length > 0) {
+        tCards.push(`
+          <div style="background:var(--pit); border:1px solid var(--line); border-radius:var(--r-control); padding:14px;">
+            <div class="tech-label" style="margin-bottom:8px;">Serviços monitorados</div>
+            ${services.map(s => `<div class="spec-row"><span class="spec-k" style="color:var(--paper);">${esc(s.name)}</span><span class="spec-v">${esc(s.status)} / ${esc(s.startType)}</span></div>`).join('')}
+          </div>
+        `);
+      }
+      if (topProcs.length > 0) {
+        tCards.push(`
+          <div style="background:var(--pit); border:1px solid var(--line); border-radius:var(--r-control); padding:14px;">
+            <div class="tech-label" style="margin-bottom:8px;">Maiores consumidores de RAM agora</div>
+            ${topProcs.map(p => `<div class="spec-row"><span class="spec-k" style="color:var(--paper);">${esc(p.name)} (${esc(p.count)}x)</span><span class="spec-v num">${esc(p.memoryMB)} MB</span></div>`).join('')}
+          </div>
+        `);
+      }
+      document.getElementById('diag-winconfig-tables').innerHTML = tCards.join('');
     }
 
     function exportDiagnosticsTxt() {
@@ -3468,6 +3614,50 @@
       if (broken.length) {
         lines.push('', '=== DISPOSITIVOS COM ERRO DE DRIVER ===');
         broken.forEach(b => lines.push(`${b.name} (Codigo ${b.errorCode}, Status: ${b.status || '--'})`));
+      }
+
+      const sa = d.storageAudit || {};
+      const caches = asArr(sa.caches);
+      const userFolders = asArr(sa.userFolders);
+      const driveTops = asArr(sa.driveTopFolders);
+      lines.push('', '=== ESPACO RECUPERAVEL E MAPA DE ARQUIVOS ===');
+      lines.push('Total recuperavel medido: ' + (sa.reclaimableGB ?? '--') + ' GB');
+      caches.forEach(c => {
+        const sz = (c.truncated ? '>= ' : '') + (c.sizeGB >= 1 ? c.sizeGB + ' GB' : c.sizeMB + ' MB');
+        lines.push(`- ${c.label}: ${sz} [${c.reclaimable ? 'RECUPERAVEL' : 'SISTEMA'}] (${c.path})`);
+      });
+      if (userFolders.length) {
+        lines.push('Pastas do usuario (C:):');
+        userFolders.forEach(u => lines.push(`  ${u.name}: ${u.truncated ? '>= ' : ''}${u.sizeGB} GB`));
+      }
+      driveTops.forEach(dt => {
+        const sub = asArr(dt.folders);
+        if (!sub.length) return;
+        lines.push(`Maiores pastas em ${dt.drive}:`);
+        sub.forEach(f => lines.push(`  ${f.name}: ${f.truncated ? '>= ' : ''}${f.sizeGB} GB`));
+      });
+
+      const wc = d.windowsConfig || {};
+      const gpu = wc.gpu || {};
+      const fl = wc.flags || {};
+      lines.push('', '=== AUDITORIA DO WINDOWS ===');
+      lines.push(`GPU: ${gpu.name || '--'} | Driver: ${gpu.driverVersion || '--'} (${gpu.driverDate || '--'}, ${gpu.driverAgeDays ?? '--'} dias) | Tela: ${gpu.resolution || '--'} @ ${gpu.refreshRateHz || '--'} Hz`);
+      lines.push(`Placa-mae: ${fl.motherboard || '--'} | BIOS: ${fl.biosVersion || '--'} (${fl.biosDate || '--'})`);
+      lines.push(`Plano de energia: ${fl.powerPlanName || '--'} | HAGS: ${fl.hagsMode ?? 'padrao'} | GameDVR: ${fl.gameDvrEnabled} | GameMode: ${fl.gameModeEnabled} | FastStartup: ${fl.fastStartupEnabled} | VBS: ${fl.vbsStatus || '--'} (HVCI: ${fl.hvciEnabled}) | TRIM: ${fl.ssdTrimEnabled}`);
+      const startupItems = asArr(wc.startupItems);
+      if (startupItems.length) {
+        lines.push(`Programas na inicializacao (${startupItems.length}):`);
+        startupItems.forEach(s => lines.push(`  - ${s.name} [${s.source}]`));
+      }
+      const svcs = asArr(wc.services);
+      if (svcs.length) {
+        lines.push('Servicos monitorados:');
+        svcs.forEach(s => lines.push(`  - ${s.name}: ${s.status} (${s.startType})`));
+      }
+      const topProcs = asArr(wc.topProcesses);
+      if (topProcs.length) {
+        lines.push('Top processos por RAM:');
+        topProcs.forEach(p => lines.push(`  - ${p.name} (${p.count}x): ${p.memoryMB} MB`));
       }
 
       const blob = new Blob([lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });

@@ -1,20 +1,110 @@
-# FrameForge - Leitura somente leitura de saude do Windows e de todos os discos
+# FrameForge - Leitura profunda somente leitura do Windows, configuracoes e todos os discos
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File lib\diagnostics.ps1
 # Nunca altera configuracoes, registro, servicos ou arquivos do sistema.
 
 $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
+# Auxiliar somente leitura em C# para medir pastas rapido sem travar em junctions/reparse points
+if (-not ('FFDirScan' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+
+public class FFDirScanResult {
+    public long Bytes;
+    public int Files;
+    public bool Truncated;
+}
+
+public static class FFDirScan {
+    public static FFDirScanResult Measure(string root, int maxMs, int maxFiles) {
+        var res = new FFDirScanResult();
+        if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) return res;
+        var sw = Stopwatch.StartNew();
+        var stack = new Stack<string>();
+        stack.Push(root);
+        while (stack.Count > 0) {
+            if (sw.ElapsedMilliseconds >= maxMs || res.Files >= maxFiles) {
+                res.Truncated = true;
+                break;
+            }
+            string dir = stack.Pop();
+            try {
+                var attr = File.GetAttributes(dir);
+                if ((attr & FileAttributes.ReparsePoint) != 0) continue;
+            } catch { continue; }
+            try {
+                foreach (var f in Directory.EnumerateFiles(dir)) {
+                    try {
+                        var fi = new FileInfo(f);
+                        res.Bytes += fi.Length;
+                        res.Files++;
+                    } catch { }
+                    if (res.Files >= maxFiles || sw.ElapsedMilliseconds >= maxMs) {
+                        res.Truncated = true;
+                        break;
+                    }
+                }
+                if (res.Truncated) break;
+                foreach (var sub in Directory.EnumerateDirectories(dir)) {
+                    stack.Push(sub);
+                }
+            } catch { }
+        }
+        return res;
+    }
+}
+"@ -Language CSharp -ErrorAction SilentlyContinue
+}
+
+function Measure-FolderSafe {
+    param([string]$Path, [int]$MaxMs = 250, [int]$MaxFiles = 40000)
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) {
+        return @{ exists = $false; bytes = 0L; sizeMB = 0.0; sizeGB = 0.0; truncated = $false }
+    }
+    try {
+        $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        if (-not $item.PSIsContainer) {
+            $b = [int64]$item.Length
+            return @{
+                exists = $true
+                bytes = $b
+                sizeMB = [math]::Round($b / 1MB, 1)
+                sizeGB = [math]::Round($b / 1GB, 2)
+                truncated = $false
+            }
+        }
+        $r = [FFDirScan]::Measure($Path, $MaxMs, $MaxFiles)
+        return @{
+            exists = $true
+            bytes = [int64]$r.Bytes
+            sizeMB = [math]::Round($r.Bytes / 1MB, 1)
+            sizeGB = [math]::Round($r.Bytes / 1GB, 2)
+            truncated = [bool]$r.Truncated
+        }
+    } catch {
+        return @{ exists = $false; bytes = 0L; sizeMB = 0.0; sizeGB = 0.0; truncated = $false }
+    }
+}
+
 function To-IsoTime($dt) {
     if ($null -eq $dt) { return $null }
     try { return ([datetime]$dt).ToString('yyyy-MM-dd HH:mm') } catch { return $null }
 }
 
+function Get-RegVal {
+    param([string]$Path, [string]$Name)
+    try {
+        $p = Get-ItemProperty -Path $Path -Name $Name -ErrorAction Stop
+        return $p.$Name
+    } catch { return $null }
+}
+
 function Get-EventSummary {
-    param(
-        [hashtable]$Filter,
-        [int]$MaxEvents = 100
-    )
+    param([hashtable]$Filter, [int]$MaxEvents = 100)
     try {
         $ev = @(Get-WinEvent -FilterHashtable $Filter -MaxEvents $MaxEvents -ErrorAction Stop)
         if ($ev.Count -eq 0) {
@@ -34,7 +124,6 @@ function Get-EventSummary {
             latestMessage = $msg
         }
     } catch {
-        # Sem eventos correspondentes retorna 0; erro de permissao/servico retorna null
         if ($_.FullyQualifiedErrorId -like '*NoMatchingEventsFound*' -or $_.Exception.Message -like '*No events were found*' -or $_.Exception.Message -like '*Nenhum evento*') {
             return @{ count = 0; latest = $null; latestProvider = $null; latestMessage = $null }
         }
@@ -76,13 +165,13 @@ try {
             Add-Finding -Severity 'critico' -Category 'Disco' `
                 -Title ("Pouco espaco livre em " + $d.DeviceID) `
                 -Evidence ("Livre: $freeGB GB de $totalGB GB ($usedPct% em uso).") `
-                -NextStep ("Libere pelo menos 20 GB em " + $d.DeviceID + " para evitar travamentos de paginacao, cache e atualizacoes.")
+                -NextStep ("Libere pelo menos 20 GB em " + $d.DeviceID + " usando os modulos de limpeza ou removendo arquivos pesados listados abaixo.")
         } elseif ($freePct -lt 15 -or $freeGB -lt 20) {
             $status = 'atencao'
             Add-Finding -Severity 'atencao' -Category 'Disco' `
                 -Title ("Espaco reduzido em " + $d.DeviceID) `
                 -Evidence ("Livre: $freeGB GB de $totalGB GB ($usedPct% em uso).") `
-                -NextStep ("Revise arquivos grandes ou caches em " + $d.DeviceID + " para manter folga acima de 15%.")
+                -NextStep ("Revise caches e pastas pesadas em " + $d.DeviceID + " para manter folga acima de 15%.")
         }
 
         $volumes += [ordered]@{
@@ -120,8 +209,8 @@ try {
         $bus = if ($pd.BusType) { [string]$pd.BusType } else { $null }
 
         $smartFail = $null
-        if ($smartMap.Count -gt 0) {
-            $matched = $smartMap.Keys | Where-Object { $pd.SerialNumber -and $_ -like ('*' + $pd.SerialNumber.Trim().ToUpper() + '*') } | Select-Object -First 1
+        if ($smartMap.Count -gt 0 -and $pd.SerialNumber) {
+            $matched = $smartMap.Keys | Where-Object { $_ -like ('*' + $pd.SerialNumber.Trim().ToUpper() + '*') } | Select-Object -First 1
             if ($matched) { $smartFail = $smartMap[$matched] }
         }
 
@@ -168,7 +257,114 @@ try {
 }
 
 # ------------------------------------------------------------------
-# 3. Logs de eventos do Windows (ultimos 7 dias, leitura limitada)
+# 3. Auditoria de armazenamento (caches recuperaveis + pastas pesadas)
+# ------------------------------------------------------------------
+$localApp = $env:LOCALAPPDATA
+$roamingApp = $env:APPDATA
+$userProf = $env:USERPROFILE
+
+$cacheTargets = @(
+    @{ id = 'user_temp'; label = 'Temporarios do usuario (%TEMP%)'; path = $env:TEMP; reclaimable = $true; kind = 'cache' },
+    @{ id = 'win_temp'; label = 'Temporarios do Windows (C:\Windows\Temp)'; path = 'C:\Windows\Temp'; reclaimable = $true; kind = 'cache' },
+    @{ id = 'wu_download'; label = 'Cache do Windows Update'; path = 'C:\Windows\SoftwareDistribution\Download'; reclaimable = $true; kind = 'cache' },
+    @{ id = 'minidump'; label = 'Dumps de tela azul (Minidump)'; path = 'C:\Windows\Minidump'; reclaimable = $true; kind = 'cache' },
+    @{ id = 'memory_dmp'; label = 'Dump completo de memoria (MEMORY.DMP)'; path = 'C:\Windows\MEMORY.DMP'; reclaimable = $true; kind = 'cache' },
+    @{ id = 'wer_cache'; label = 'Relatorios de falha (Windows WER)'; path = 'C:\ProgramData\Microsoft\Windows\WER'; reclaimable = $true; kind = 'cache' },
+    @{ id = 'nv_dxcache'; label = 'Cache de shaders NVIDIA (DXCache)'; path = (Join-Path $localApp 'NVIDIA\DXCache'); reclaimable = $true; kind = 'cache' },
+    @{ id = 'nv_glcache'; label = 'Cache OpenGL NVIDIA (GLCache)'; path = (Join-Path $localApp 'NVIDIA\GLCache'); reclaimable = $true; kind = 'cache' },
+    @{ id = 'chrome_cache'; label = 'Cache do Google Chrome'; path = (Join-Path $localApp 'Google\Chrome\User Data\Default\Cache\Cache_Data'); reclaimable = $true; kind = 'cache' },
+    @{ id = 'edge_cache'; label = 'Cache do Microsoft Edge'; path = (Join-Path $localApp 'Microsoft\Edge\User Data\Default\Cache\Cache_Data'); reclaimable = $true; kind = 'cache' },
+    @{ id = 'capcut_cache'; label = 'Cache do CapCut'; path = (Join-Path $localApp 'CapCut\User Data\Cache'); reclaimable = $true; kind = 'cache' },
+    @{ id = 'davinci_cache'; label = 'Cache do DaVinci Resolve'; path = (Join-Path $roamingApp 'Blackmagic Design\DaVinci Resolve\Support\CacheClip'); reclaimable = $true; kind = 'cache' },
+    @{ id = 'premiere_cache'; label = 'Media Cache do Adobe Premiere'; path = (Join-Path $roamingApp 'Adobe\Common\Media Cache Files'); reclaimable = $true; kind = 'cache' },
+    @{ id = 'hiberfil'; label = 'Arquivo de hibernacao (C:\hiberfil.sys)'; path = 'C:\hiberfil.sys'; reclaimable = $false; kind = 'system' },
+    @{ id = 'pagefile'; label = 'Arquivo de paginacao (C:\pagefile.sys)'; path = 'C:\pagefile.sys'; reclaimable = $false; kind = 'system' }
+)
+
+$cacheList = @()
+$reclaimableBytes = 0L
+$hiberGB = 0.0
+foreach ($ct in $cacheTargets) {
+    $m = Measure-FolderSafe -Path $ct.path -MaxMs 200 -MaxFiles 35000
+    if ($m.exists -and $m.bytes -gt 0) {
+        if ($ct.reclaimable) { $reclaimableBytes += $m.bytes }
+        if ($ct.id -eq 'hiberfil') { $hiberGB = $m.sizeGB }
+        $cacheList += [ordered]@{
+            id = $ct.id
+            label = $ct.label
+            path = $ct.path
+            sizeMB = $m.sizeMB
+            sizeGB = $m.sizeGB
+            truncated = $m.truncated
+            reclaimable = $ct.reclaimable
+            kind = $ct.kind
+        }
+    }
+}
+$cacheList = @($cacheList | Sort-Object { $_.sizeMB } -Descending)
+$reclaimableGB = [math]::Round($reclaimableBytes / 1GB, 2)
+
+if ($reclaimableGB -ge 2.0) {
+    Add-Finding -Severity 'atencao' -Category 'Armazenamento' `
+        -Title ("$reclaimableGB GB em caches recuperaveis medidos") `
+        -Evidence 'Soma de TEMP, cache do Windows Update, WER, dumps e caches de navegador/shaders/editores.' `
+        -NextStep 'Voce pode usar os modulos Arquivos temporarios e Limpeza profunda de disco no FrameForge (atencao: limpeza e Sem volta).'
+}
+if ($hiberGB -ge 4.0) {
+    Add-Finding -Severity 'info' -Category 'Armazenamento' `
+        -Title ("Arquivo de hibernacao ocupa $hiberGB GB (C:\hiberfil.sys)") `
+        -Evidence ("Medido em C:\hiberfil.sys: $hiberGB GB.") `
+        -NextStep 'Em desktops (que nao usam hibernacao), o modulo Hibernacao do FrameForge desliga esse arquivo de forma reversivel.'
+}
+
+# Pastas principais do usuario em C:
+$userFolderNames = @('Downloads', 'Desktop', 'Documents', 'Videos', 'AppData\Local', 'AppData\Roaming')
+$userFolders = @()
+foreach ($uf in $userFolderNames) {
+    $full = Join-Path $userProf $uf
+    $m = Measure-FolderSafe -Path $full -MaxMs 250 -MaxFiles 40000
+    if ($m.exists) {
+        $userFolders += [ordered]@{
+            name = $uf
+            path = $full
+            sizeGB = $m.sizeGB
+            sizeMB = $m.sizeMB
+            truncated = $m.truncated
+        }
+    }
+}
+$userFolders = @($userFolders | Sort-Object { $_.sizeMB } -Descending)
+
+# Maiores pastas de 1o nivel em unidades secundarias (D:, E:, ...)
+$skipDirs = @('System Volume Information', '$RECYCLE.BIN', 'Recovery', 'Config.Msi', 'WindowsApps', 'WpSystem', 'WUDownloadCache')
+$driveTopFolders = @()
+foreach ($vol in $volumes) {
+    if ($vol.drive -eq 'C:') { continue }
+    $root = $vol.drive + '\'
+    $subList = @()
+    try {
+        $dirs = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop | Where-Object { $skipDirs -notcontains $_.Name } | Select-Object -First 15)
+        foreach ($sd in $dirs) {
+            $m = Measure-FolderSafe -Path $sd.FullName -MaxMs 140 -MaxFiles 25000
+            if ($m.bytes -gt 0) {
+                $subList += [ordered]@{
+                    name = $sd.Name
+                    sizeGB = $m.sizeGB
+                    sizeMB = $m.sizeMB
+                    truncated = $m.truncated
+                }
+            }
+        }
+    } catch { }
+    $subList = @($subList | Sort-Object { $_.sizeMB } -Descending | Select-Object -First 5)
+    $driveTopFolders += [ordered]@{
+        drive = $vol.drive
+        folders = $subList
+    }
+}
+
+# ------------------------------------------------------------------
+# 4. Logs de eventos do Windows (ultimos 7 dias, leitura limitada)
 # ------------------------------------------------------------------
 $kp41 = Get-EventSummary -Filter @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 41; StartTime = $since7d } -MaxEvents 50
 $bsod = Get-EventSummary -Filter @{ LogName = 'System'; Id = 1001; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; StartTime = $since7d } -MaxEvents 50
@@ -196,11 +392,7 @@ try {
             $grouped[$appName].count++
         }
         $crashingApps = @($grouped.GetEnumerator() | Sort-Object { $_.Value.count } -Descending | Select-Object -First 5 | ForEach-Object {
-            [ordered]@{
-                app = $_.Key
-                count = $_.Value.count
-                latest = $_.Value.latest
-            }
+            [ordered]@{ app = $_.Key; count = $_.Value.count; latest = $_.Value.latest }
         })
     }
 } catch { }
@@ -246,7 +438,7 @@ if ($crashingApps.Count -gt 0 -and $crashingApps[0].count -ge 3) {
 }
 
 # ------------------------------------------------------------------
-# 4. Dispositivos e drivers com erro (ConfigManagerErrorCode != 0)
+# 5. Dispositivos e drivers com erro (ConfigManagerErrorCode != 0)
 # ------------------------------------------------------------------
 $brokenDevices = @()
 try {
@@ -268,7 +460,195 @@ try {
 } catch { }
 
 # ------------------------------------------------------------------
-# 5. Saude geral do sistema
+# 6. Configuracao profunda do Windows (GPU, flags, startup nomeado, servicos, top RAM)
+# ------------------------------------------------------------------
+$gpuInfo = [ordered]@{ name = $null; driverVersion = $null; driverDate = $null; driverAgeDays = $null; resolution = $null; refreshRateHz = $null }
+try {
+    $gpus = @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop)
+    $primaryGpu = $gpus | Where-Object { $_.Name -match 'NVIDIA|AMD|Radeon|GeForce|RTX|GTX|Arc' } | Select-Object -First 1
+    if (-not $primaryGpu) { $primaryGpu = $gpus | Select-Object -First 1 }
+    if ($primaryGpu) {
+        $gpuInfo.name = [string]$primaryGpu.Name
+        $gpuInfo.driverVersion = [string]$primaryGpu.DriverVersion
+        if ($primaryGpu.DriverDate) {
+            $dd = [datetime]$primaryGpu.DriverDate
+            $gpuInfo.driverDate = $dd.ToString('yyyy-MM-dd')
+            $gpuInfo.driverAgeDays = [math]::Round(((Get-Date) - $dd).TotalDays, 0)
+        }
+        $activeDisplay = $gpus | Where-Object { $_.CurrentHorizontalResolution -gt 0 } | Select-Object -First 1
+        if ($activeDisplay) {
+            $gpuInfo.resolution = "$($activeDisplay.CurrentHorizontalResolution)x$($activeDisplay.CurrentVerticalResolution)"
+            $gpuInfo.refreshRateHz = if ($activeDisplay.CurrentRefreshRate) { [int]$activeDisplay.CurrentRefreshRate } else { $null }
+        }
+    }
+} catch { }
+
+if ($gpuInfo.driverAgeDays -and $gpuInfo.driverAgeDays -gt 180) {
+    Add-Finding -Severity 'atencao' -Category 'Video' `
+        -Title ("Driver da GPU com $($gpuInfo.driverAgeDays) dias") `
+        -Evidence ("$($gpuInfo.name): versao $($gpuInfo.driverVersion) de $($gpuInfo.driverDate).") `
+        -NextStep 'Baixe a versao estavel mais recente no site do fabricante (NVIDIA/AMD/Intel).'
+}
+
+$hagsVal = Get-RegVal -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name 'HwSchMode'
+$hagsMode = if ($null -ne $hagsVal) { [int]$hagsVal } else { $null }
+if ($hagsMode -eq 1 -and $gpuInfo.name -match 'NVIDIA|RTX|GTX|Radeon|RX') {
+    Add-Finding -Severity 'info' -Category 'Video' `
+        -Title 'Agendamento de GPU por hardware (HAGS) esta desligado' `
+        -Evidence ("HwSchMode = 1 em $($gpuInfo.name).") `
+        -NextStep 'O modulo opcional HAGS no FrameForge permite testar ligado (pode variar por editor; teste com seu projeto).'
+}
+
+$dvr1 = Get-RegVal -Path 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled'
+$dvr2 = Get-RegVal -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Name 'AppCaptureEnabled'
+$gameDvrEnabled = $null
+if ($null -ne $dvr1 -or $null -ne $dvr2) {
+    $gameDvrEnabled = ($dvr1 -eq 1) -or ($dvr2 -eq 1)
+}
+if ($gameDvrEnabled -eq $true) {
+    Add-Finding -Severity 'atencao' -Category 'Windows' `
+        -Title 'Gravacao em segundo plano (Game DVR) esta ligada' `
+        -Evidence ("GameDVR_Enabled = $dvr1, AppCaptureEnabled = $dvr2.") `
+        -NextStep 'Se nao usa gravacao da Xbox Game Bar, desligue em Configuracoes -> Jogos -> Capturas para evitar uso extra de encoder da GPU.'
+}
+
+$gmVal = Get-RegVal -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'AutoGameModeEnabled'
+$gameModeEnabled = if ($null -ne $gmVal) { [bool]($gmVal -eq 1) } else { $null }
+
+$fsVal = Get-RegVal -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -Name 'HiberbootEnabled'
+$fastStartupEnabled = if ($null -ne $fsVal) { [bool]($fsVal -eq 1) } else { $null }
+
+$vbsStatus = $null; $hvciEnabled = $null
+try {
+    $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction Stop | Select-Object -First 1
+    if ($dg) {
+        $vbsMap = @{ 0 = 'Desligado'; 1 = 'Habilitado (inativo)'; 2 = 'Ativo' }
+        $vbsStatus = $vbsMap[[int]$dg.VirtualizationBasedSecurityStatus]
+        if ($dg.SecurityServicesRunning) { $hvciEnabled = ($dg.SecurityServicesRunning -contains 2) }
+    }
+} catch { }
+if ($null -eq $hvciEnabled) {
+    $hvReg = Get-RegVal -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' -Name 'Enabled'
+    if ($null -ne $hvReg) { $hvciEnabled = ($hvReg -eq 1) }
+}
+if ($hvciEnabled -eq $true) {
+    Add-Finding -Severity 'info' -Category 'Windows' `
+        -Title 'Integridade de Memoria (VBS/HVCI) esta ativa' `
+        -Evidence ("VBS: $vbsStatus, HVCI = true.") `
+        -NextStep 'Recurso de seguranca do Windows (mantem protecao de kernel). So avalie desligar se precisar de compatibilidade especifica.'
+}
+
+$trimVal = Get-RegVal -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'NtfsDisableDeleteNotify'
+$ssdTrimEnabled = if ($null -ne $trimVal) { [bool]($trimVal -eq 0) } else { $true }
+
+$activeGuid = Get-RegVal -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -Name 'ActivePowerScheme'
+$schemeNames = @{
+    '381b4222-f694-41f0-9685-ff5bb260df2e' = 'Equilibrado'
+    '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' = 'Alto desempenho'
+    'a1841308-3541-4fab-bc81-f71556f20b4a' = 'Economia de energia'
+    'e9a42b02-d5df-448d-aa00-03f14749eb61' = 'Desempenho maximo'
+}
+$powerPlanName = if ($activeGuid -and $schemeNames.ContainsKey($activeGuid.ToLower())) { $schemeNames[$activeGuid.ToLower()] } elseif ($activeGuid) { "Personalizado ($activeGuid)" } else { $null }
+
+$biosVersion = $null; $biosDate = $null; $motherboard = $null
+try {
+    $b = Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop | Select-Object -First 1
+    if ($b) {
+        $biosVersion = [string]$b.SMBIOSBIOSVersion
+        if ($b.ReleaseDate) { $biosDate = ([datetime]$b.ReleaseDate).ToString('yyyy-MM-dd') }
+    }
+    $mb = Get-CimInstance -ClassName Win32_BaseBoard -ErrorAction Stop | Select-Object -First 1
+    if ($mb) { $motherboard = ("$($mb.Manufacturer) $($mb.Product)").Trim() }
+} catch { }
+
+# Startup items nomeados
+$startupItems = @()
+$runSources = @(
+    @{ source = 'HKCU Run'; path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' },
+    @{ source = 'HKLM Run'; path = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run' },
+    @{ source = 'HKLM Run (32-bit)'; path = 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run' }
+)
+foreach ($rs in $runSources) {
+    try {
+        if (Test-Path $rs.path) {
+            $item = Get-Item -Path $rs.path -ErrorAction Stop
+            $props = Get-ItemProperty -Path $rs.path -ErrorAction Stop
+            foreach ($pn in $item.Property) {
+                $cmd = [string]$props.$pn
+                if ($cmd.Length -gt 120) { $cmd = $cmd.Substring(0, 120) + '...' }
+                $startupItems += [ordered]@{ name = [string]$pn; source = $rs.source; command = $cmd }
+            }
+        }
+    } catch { }
+}
+foreach ($sf in @(
+    @{ source = 'Pasta Inicializar (Usuario)'; path = (Join-Path $roamingApp 'Microsoft\Windows\Start Menu\Programs\Startup') },
+    @{ source = 'Pasta Inicializar (Todos)'; path = 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup' }
+)) {
+    try {
+        if (Test-Path $sf.path) {
+            foreach ($lnk in @(Get-ChildItem -LiteralPath $sf.path -File -ErrorAction Stop | Where-Object { $_.Name -ne 'desktop.ini' })) {
+                $startupItems += [ordered]@{ name = $lnk.BaseName; source = $sf.source; command = $lnk.Name }
+            }
+        }
+    } catch { }
+}
+
+if ($startupItems.Count -ge 10) {
+    $sampleNames = ($startupItems | Select-Object -First 5 | ForEach-Object { $_.name }) -join ', '
+    Add-Finding -Severity 'atencao' -Category 'Inicializacao' `
+        -Title ("$($startupItems.Count) programas iniciam junto com o Windows") `
+        -Evidence ("Exemplos: $sampleNames.") `
+        -NextStep 'Revise a lista na aba Diagnostico ou use o modulo Inicializacao no FrameForge para remover itens pesados do boot.'
+}
+
+# Servicos chave
+$keySvcNames = @('SysMain', 'WSearch', 'DiagTrack', 'DoSvc', 'Spooler', 'XblGameSave', 'wuauserv')
+$servicesList = @()
+$wuStatus = $null; $wuStart = $null
+foreach ($sn in $keySvcNames) {
+    try {
+        $svc = Get-CimInstance -ClassName Win32_Service -Filter ("Name='" + $sn + "'") -ErrorAction Stop
+        if ($svc) {
+            $servicesList += [ordered]@{
+                name = [string]$svc.Name
+                displayName = [string]$svc.DisplayName
+                status = [string]$svc.State
+                startType = [string]$svc.StartMode
+            }
+            if ($sn -eq 'wuauserv') { $wuStatus = [string]$svc.State; $wuStart = [string]$svc.StartMode }
+            if ($sn -eq 'DiagTrack' -and $svc.State -eq 'Running') {
+                Add-Finding -Severity 'info' -Category 'Servicos' `
+                    -Title 'Servico de telemetria (DiagTrack) esta em execucao' `
+                    -Evidence 'DiagTrack = Running.' `
+                    -NextStep 'O modulo Servicos dispensaveis ou Telemetria do FrameForge desativa este servico de forma reversivel.'
+            }
+        }
+    } catch { }
+}
+
+# Top 8 processos por RAM agora
+$topProcesses = @()
+try {
+    $procs = @(Get-Process -ErrorAction Stop)
+    $byName = @{}
+    foreach ($p in $procs) {
+        $n = [string]$p.ProcessName
+        if (-not $byName.ContainsKey($n)) { $byName[$n] = @{ bytes = 0L; count = 0 } }
+        $byName[$n].bytes += [int64]$p.WorkingSet64
+        $byName[$n].count++
+    }
+    $topProcesses = @($byName.GetEnumerator() | Sort-Object { $_.Value.bytes } -Descending | Select-Object -First 8 | ForEach-Object {
+        [ordered]@{
+            name = $_.Key
+            memoryMB = [math]::Round($_.Value.bytes / 1MB, 0)
+            count = $_.Value.count
+        }
+    })
+} catch { }
+
+# ------------------------------------------------------------------
+# 7. Saude geral do sistema
 # ------------------------------------------------------------------
 $osCaption = $null; $osBuild = $null; $osArch = $null
 $uptimeHours = $null; $uptimeDays = $null
@@ -306,8 +686,8 @@ $pendingReboot = $false
 try {
     if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') { $pendingReboot = $true }
     if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') { $pendingReboot = $true }
-    $pfr = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name 'PendingFileRenameOperations' -ErrorAction SilentlyContinue
-    if ($pfr -and $pfr.PendingFileRenameOperations -and $pfr.PendingFileRenameOperations.Count -gt 0) { $pendingReboot = $true }
+    $pfr = Get-RegVal -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name 'PendingFileRenameOperations'
+    if ($pfr -and $pfr.Count -gt 0) { $pendingReboot = $true }
 } catch { }
 
 if ($pendingReboot) {
@@ -326,37 +706,11 @@ try {
     }
 } catch { }
 
-$wuStatus = $null; $wuStart = $null
-try {
-    $wu = Get-CimInstance -ClassName Win32_Service -Filter "Name='wuauserv'" -ErrorAction Stop
-    if ($wu) { $wuStatus = [string]$wu.State; $wuStart = [string]$wu.StartMode }
-} catch { }
-
 $defenderRealtime = $null
 try {
     $mp = Get-MpComputerStatus -ErrorAction Stop
     if ($null -ne $mp.RealTimeProtectionEnabled) { $defenderRealtime = [bool]$mp.RealTimeProtectionEnabled }
 } catch { }
-
-$startupCount = 0
-foreach ($runPath in @(
-    'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
-    'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run',
-    'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'
-)) {
-    try {
-        if (Test-Path $runPath) {
-            $props = (Get-Item -Path $runPath -ErrorAction Stop).Property
-            if ($props) { $startupCount += $props.Count }
-        }
-    } catch { }
-}
-if ($startupCount -ge 12) {
-    Add-Finding -Severity 'info' -Category 'Inicializacao' `
-        -Title 'Muitos programas configurados na inicializacao' `
-        -Evidence ("$startupCount entradas encontradas nas chaves Run do registro.") `
-        -NextStep 'Revise o modulo Inicializacao ou o Gerenciador de Tarefas para desativar programas que nao precisa no boot.'
-}
 
 # Ordena findings: critico -> atencao -> info
 $sevRank = @{ 'critico' = 0; 'atencao' = 1; 'info' = 2 }
@@ -380,10 +734,36 @@ $result = [ordered]@{
         windowsUpdateStatus = $wuStatus
         windowsUpdateStartType = $wuStart
         defenderRealtime = $defenderRealtime
-        startupCount = $startupCount
+        startupCount = $startupItems.Count
     }
     volumes = $volumes
     physicalDisks = $physicalDisks
+    storageAudit = [ordered]@{
+        reclaimableGB = $reclaimableGB
+        caches = $cacheList
+        userFolders = $userFolders
+        driveTopFolders = $driveTopFolders
+    }
+    windowsConfig = [ordered]@{
+        gpu = $gpuInfo
+        flags = [ordered]@{
+            hagsMode = $hagsMode
+            gameDvrEnabled = $gameDvrEnabled
+            gameModeEnabled = $gameModeEnabled
+            fastStartupEnabled = $fastStartupEnabled
+            vbsStatus = $vbsStatus
+            hvciEnabled = $hvciEnabled
+            ssdTrimEnabled = $ssdTrimEnabled
+            powerPlanName = $powerPlanName
+            powerPlanGuid = $activeGuid
+            biosVersion = $biosVersion
+            biosDate = $biosDate
+            motherboard = $motherboard
+        }
+        startupItems = $startupItems
+        services = $servicesList
+        topProcesses = $topProcesses
+    }
     events = [ordered]@{
         windowDays = 7
         kernelPower41 = $kp41
@@ -397,4 +777,4 @@ $result = [ordered]@{
     findings = $sortedFindings
 }
 
-$result | ConvertTo-Json -Depth 6 -Compress
+$result | ConvertTo-Json -Depth 7 -Compress
