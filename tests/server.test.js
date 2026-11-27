@@ -194,6 +194,8 @@ check('diagnostico: rota GET /diagnostics existe, fixture demo valida e diagnost
     const demo = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'diagnostics-demo.json'), 'utf8'));
     assert.ok(demo.system && Array.isArray(demo.volumes) && demo.volumes.length >= 2);
     assert.ok(Array.isArray(demo.physicalDisks) && Array.isArray(demo.findings));
+    assert.ok(demo.storageAudit && typeof demo.storageAudit.reclaimableGB === 'number' && Array.isArray(demo.storageAudit.caches));
+    assert.ok(demo.windowsConfig && demo.windowsConfig.gpu && demo.windowsConfig.flags && Array.isArray(demo.windowsConfig.startupItems) && Array.isArray(demo.windowsConfig.services) && Array.isArray(demo.windowsConfig.topProcesses));
     assert.ok(/fetch\('\/diagnostics'\)/.test(html), 'pagina nao chama /diagnostics');
 });
 

@@ -16,7 +16,7 @@
     "windowsUpdateStatus": "Running",
     "windowsUpdateStartType": "Manual",
     "defenderRealtime": true,
-    "startupCount": 14
+    "startupCount": 11
   },
   "volumes": [
     {
@@ -60,6 +60,71 @@
       "smartPredictFailure": false
     }
   ],
+  "storageAudit": {
+    "reclaimableGB": 4.82,
+    "caches": [
+      { "id": "hiberfil", "label": "Arquivo de hibernacao (C:\\hiberfil.sys)", "path": "C:\\hiberfil.sys", "sizeMB": 12800.0, "sizeGB": 12.5, "truncated": false, "reclaimable": false, "kind": "system" },
+      { "id": "pagefile", "label": "Arquivo de paginacao (C:\\pagefile.sys)", "path": "C:\\pagefile.sys", "sizeMB": 8192.0, "sizeGB": 8.0, "truncated": false, "reclaimable": false, "kind": "system" },
+      { "id": "wu_download", "label": "Cache do Windows Update", "path": "C:\\Windows\\SoftwareDistribution\\Download", "sizeMB": 2410.0, "sizeGB": 2.35, "truncated": false, "reclaimable": true, "kind": "cache" },
+      { "id": "user_temp", "label": "Temporarios do usuario (%TEMP%)", "path": "C:\\Users\\Demo\\AppData\\Local\\Temp", "sizeMB": 1620.0, "sizeGB": 1.58, "truncated": false, "reclaimable": true, "kind": "cache" },
+      { "id": "nv_dxcache", "label": "Cache de shaders NVIDIA (DXCache)", "path": "C:\\Users\\Demo\\AppData\\Local\\NVIDIA\\DXCache", "sizeMB": 910.0, "sizeGB": 0.89, "truncated": false, "reclaimable": true, "kind": "cache" }
+    ],
+    "userFolders": [
+      { "name": "Downloads", "path": "C:\\Users\\Demo\\Downloads", "sizeGB": 48.2, "sizeMB": 49356.8, "truncated": false },
+      { "name": "Videos", "path": "C:\\Users\\Demo\\Videos", "sizeGB": 31.4, "sizeMB": 32153.6, "truncated": false },
+      { "name": "AppData\\Local", "path": "C:\\Users\\Demo\\AppData\\Local", "sizeGB": 19.7, "sizeMB": 20172.8, "truncated": true }
+    ],
+    "driveTopFolders": [
+      {
+        "drive": "D:",
+        "folders": [
+          { "name": "ProjetosVideo", "sizeGB": 312.4, "sizeMB": 319897.6, "truncated": true },
+          { "name": "Jogos", "sizeGB": 184.0, "sizeMB": 188416.0, "truncated": true }
+        ]
+      }
+    ]
+  },
+  "windowsConfig": {
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 4060",
+      "driverVersion": "32.0.15.6614",
+      "driverDate": "2026-04-12",
+      "driverAgeDays": 229,
+      "resolution": "1920x1080",
+      "refreshRateHz": 60
+    },
+    "flags": {
+      "hagsMode": 1,
+      "gameDvrEnabled": true,
+      "gameModeEnabled": true,
+      "fastStartupEnabled": true,
+      "vbsStatus": "Ativo",
+      "hvciEnabled": true,
+      "ssdTrimEnabled": true,
+      "powerPlanName": "Equilibrado",
+      "powerPlanGuid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "biosVersion": "V1.14",
+      "biosDate": "2025-09-10",
+      "motherboard": "ASUSTeK PRIME B650M"
+    },
+    "startupItems": [
+      { "name": "Discord", "source": "HKCU Run", "command": "Update.exe --processStart Discord.exe" },
+      { "name": "Steam", "source": "HKCU Run", "command": "steam.exe -silent" },
+      { "name": "OneDrive", "source": "HKCU Run", "command": "OneDrive.exe /background" },
+      { "name": "Spotify", "source": "HKCU Run", "command": "Spotify.exe --autostart" }
+    ],
+    "services": [
+      { "name": "SysMain", "displayName": "SysMain", "status": "Running", "startType": "Auto" },
+      { "name": "DiagTrack", "displayName": "Connected User Experiences and Telemetry", "status": "Running", "startType": "Auto" },
+      { "name": "WSearch", "displayName": "Windows Search", "status": "Running", "startType": "Auto" },
+      { "name": "wuauserv", "displayName": "Windows Update", "status": "Running", "startType": "Manual" }
+    ],
+    "topProcesses": [
+      { "name": "Resolve", "memoryMB": 5120, "count": 1 },
+      { "name": "chrome", "memoryMB": 2480, "count": 18 },
+      { "name": "Discord", "memoryMB": 640, "count": 5 }
+    ]
+  },
   "events": {
     "windowDays": 7,
     "kernelPower41": { "count": 2, "latest": "2026-11-26 22:14", "latestProvider": "Microsoft-Windows-Kernel-Power", "latestMessage": null },
@@ -80,7 +145,7 @@
       "category": "Disco",
       "title": "Pouco espaco livre em C:",
       "evidence": "Livre: 34.2 GB de 476.3 GB (92.8% em uso).",
-      "nextStep": "Libere pelo menos 20 GB em C: para evitar travamentos de paginacao, cache e atualizacoes."
+      "nextStep": "Libere pelo menos 20 GB em C: usando os modulos de limpeza ou removendo arquivos pesados listados abaixo."
     },
     {
       "severity": "critico",
@@ -91,17 +156,17 @@
     },
     {
       "severity": "atencao",
-      "category": "Drivers",
-      "title": "1 dispositivo(s) com erro de driver",
-      "evidence": "USB Audio Interface (codigo 43)",
-      "nextStep": "Abra o Gerenciador de Dispositivos e reinstale ou atualize o driver dos itens listados."
+      "category": "Armazenamento",
+      "title": "4.82 GB em caches recuperaveis medidos",
+      "evidence": "Soma de TEMP, cache do Windows Update, WER, dumps e caches de navegador/shaders/editores.",
+      "nextStep": "Voce pode usar os modulos Arquivos temporarios e Limpeza profunda de disco no FrameForge (atencao: limpeza e Sem volta)."
     },
     {
-      "severity": "info",
-      "category": "Sistema",
-      "title": "Reinicio pendente do Windows",
-      "evidence": "Chaves de reinicio pendente (Windows Update/CBS/Session Manager) estao presentes.",
-      "nextStep": "Reinicie o PC quando puder para concluir instalacoes pendentes."
+      "severity": "atencao",
+      "category": "Video",
+      "title": "Driver da GPU com 229 dias",
+      "evidence": "NVIDIA GeForce RTX 4060: versao 32.0.15.6614 de 2026-04-12.",
+      "nextStep": "Baixe a versao estavel mais recente no site do fabricante (NVIDIA/AMD/Intel)."
     }
   ]
 }
