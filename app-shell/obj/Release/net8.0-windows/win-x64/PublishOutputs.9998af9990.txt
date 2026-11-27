@@ -1,0 +1,13 @@
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\FrameForge.exe
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\runtimes\win-x64\native\WebView2Loader.dll
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\FrameForge.dll
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\FrameForge.deps.json
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\FrameForge.runtimeconfig.json
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\FrameForge.pdb
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\WebView2Loader.dll
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\Microsoft.Web.WebView2.Core.dll
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\Microsoft.Web.WebView2.WinForms.dll
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\Microsoft.Web.WebView2.Wpf.dll
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\Microsoft.Web.WebView2.Core.xml
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\Microsoft.Web.WebView2.WinForms.xml
+C:\Users\paulo\AppData\Local\FrameForge\app-dist\Microsoft.Web.WebView2.Wpf.xml
