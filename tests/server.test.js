@@ -186,5 +186,16 @@ check('leitor de eventos entrega o ultimo evento mesmo sem quebra de linha final
     assert.deepStrictEqual(events, [{ complete: true }]);
 });
 
+check('diagnostico: rota GET /diagnostics existe, fixture demo valida e diagnostics.ps1 e 100% somente leitura', () => {
+    const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+    assert.ok(/app\.get\('\/diagnostics'/.test(srv), 'rota GET /diagnostics ausente em server.js');
+    const ps = fs.readFileSync(path.join(__dirname, '..', 'lib', 'diagnostics.ps1'), 'utf8');
+    assert.ok(!/\b(Set-ItemProperty|New-ItemProperty|Remove-Item|Remove-ItemProperty|Set-Service|Stop-Service|Disable-ScheduledTask|Register-ScheduledTask|powercfg|bcdedit|netsh|DISM)\b/i.test(ps), 'diagnostics.ps1 contem comando de alteracao');
+    const demo = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'diagnostics-demo.json'), 'utf8'));
+    assert.ok(demo.system && Array.isArray(demo.volumes) && demo.volumes.length >= 2);
+    assert.ok(Array.isArray(demo.physicalDisks) && Array.isArray(demo.findings));
+    assert.ok(/fetch\('\/diagnostics'\)/.test(html), 'pagina nao chama /diagnostics');
+});
+
 if (fails) { console.log(fails + ' FALHA(S)'); process.exit(1); }
 console.log('TODOS OS TESTES PASSARAM');
