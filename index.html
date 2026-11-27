@@ -1,641 +1,3005 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-produto="frameforge">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FrameForge</title>
-    <link rel="icon" href="favicon.ico" type="image/x-icon">
-    <style>
-        /* Direcao aprovada pelo dono (mock em PredatorForge/docs/ui-codex/frameforge.html, 21/11):
-           carvao, papel, cinza quente e uma cor forte (Latao); letra Chakra Petch (local, sem rede);
-           raios 8 px nos controles, 16 px nos paineis, 24 px na janela; acao ativa/primaria com
-           cantos chanfrados; aba inclinada no topo de cada painel. Sem degrade, sombra ou vidro. */
-        @font-face { font-family: "Chakra Petch"; font-weight: 400; src: url("fonts/ChakraPetch-Regular.ttf"); }
-        @font-face { font-family: "Chakra Petch"; font-weight: 500; src: url("fonts/ChakraPetch-Medium.ttf"); }
-        @font-face { font-family: "Chakra Petch"; font-weight: 600; src: url("fonts/ChakraPetch-SemiBold.ttf"); }
-        @font-face { font-family: "Chakra Petch"; font-weight: 700; src: url("fonts/ChakraPetch-Bold.ttf"); }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FrameForge</title>
+  <link rel="icon" href="favicon.ico" type="image/x-icon">
+  <style>
+    @font-face { font-family: "Chakra Petch"; src: url("fonts/ChakraPetch-Regular.ttf") format("truetype"); font-weight: 400; font-display: block; }
+    @font-face { font-family: "Chakra Petch"; src: url("fonts/ChakraPetch-Medium.ttf") format("truetype"); font-weight: 500; font-display: block; }
+    @font-face { font-family: "Chakra Petch"; src: url("fonts/ChakraPetch-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: block; }
+    @font-face { font-family: "Chakra Petch"; src: url("fonts/ChakraPetch-Bold.ttf") format("truetype"); font-weight: 700; font-display: block; }
 
-        :root {
-            --accent: #E8B931;
-            --ink: #121110;
-            --paper: #ECE6DA;
-            --muted: #9C9588;
-            --panel: #171513;
-            --control: #1C1A17;
-            --raised: #201D19;
-            --stroke: #514B42;
-            --line: #38332C;
-            --control-stroke: #716A5E;
-        }
+    :root {
+      --ink: #121110;
+      --paper: #ECE6DA;
+      --muted: #9C9588;
+      --latao: #E8B931;
+      --accent: var(--latao);
+      --accent-press: #C29A22;
+      --accent-dim: #54441A;
+      --accent-ink: #121110;
 
-        * { box-sizing: border-box; }
-        body { margin: 0; background: var(--ink); color: var(--paper); font: 500 15px/1.5 "Chakra Petch", Bahnschrift, "Segoe UI", sans-serif; }
-        h1, h2, h3, p, ul { margin: 0; }
-        button { font: inherit; color: inherit; min-height: 36px; background: var(--control); border: 1px solid var(--control-stroke); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
-        button:hover { border-color: var(--paper); }
-        button:disabled { cursor: not-allowed; color: var(--muted); border-color: var(--stroke); }
-        :focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
-        [hidden] { display: none !important; }
+      --pit: #0B0A09;
+      --panel: #171513;
+      --control: #1C1A17;
+      --raised: #24211D;
+      --line: #38332C;
+      --stroke: #514B42;
+      --control-stroke: #716A5E;
 
-        h1 { font-size: 34px; line-height: 1.2; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-        h1::before { content: "//"; color: var(--accent); margin-right: 12px; letter-spacing: 0; }
-        h2 { font-size: 17px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 14px; }
-        h3 { font-size: 16px; font-weight: 600; }
-        small, .muted { color: var(--muted); }
-        small { font-size: 13px; }
-        .eyebrow { text-transform: uppercase; letter-spacing: .13em; font-size: 12px; font-weight: 600; color: var(--accent); }
+      --ok: #8FB573;
+      --warn: #E8B931;
+      --danger: #FF6B5A;
+      --info: #B9C4CC;
+      --hazard-a: #2A2622;
+      --hazard-b: #171513;
 
-        .app { max-width: 1440px; min-height: calc(100vh - 40px); margin: 20px auto; border: 1px solid var(--stroke); border-top: 3px solid var(--accent); border-radius: 24px; overflow: hidden; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
-        aside { padding: 30px 18px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 32px; }
-        .brand { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; min-width: 0; }
-        .brand svg { width: 28px; height: 28px; flex: none; color: var(--accent); }
-        nav { display: grid; gap: 8px; }
-        nav button { text-align: left; background: transparent; border-color: transparent; min-height: 44px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
-        aside footer { margin-top: auto; color: var(--muted); font-size: 12px; }
-        aside footer a { color: var(--paper); }
-        main { min-width: 0; padding: 32px; }
-        main > section > header { display: flex; gap: 20px; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+      --font: "Chakra Petch", Bahnschrift, sans-serif;
+      --font-cjk: "Noto Sans SC", "Microsoft YaHei", "Chakra Petch", sans-serif;
+      --t-display: 700 40px/1.05 var(--font);
+      --t-title: 700 28px/1.15 var(--font);
+      --t-head: 600 18px/1.25 var(--font);
+      --t-body: 500 15px/1.5 var(--font);
+      --t-small: 500 13px/1.4 var(--font);
+      --t-label: 600 12px/1.2 var(--font);
+      --t-num: 600 15px/1 var(--font);
+      --track-title: 0.04em;
+      --track-label: 0.08em;
 
-        /* acao ativa / principal: Latao com cantos chanfrados */
-        nav button[aria-current=page], .primary, .btn-primary { background: var(--accent); color: var(--ink); border-color: var(--accent); border-radius: 0; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 10px 22px; }
-        .primary:hover, .btn-primary:hover { background: var(--paper); border-color: var(--paper); }
-        .primary:disabled, .btn-primary:disabled { background: var(--stroke); border-color: var(--stroke); color: var(--muted); }
+      --s-1: 4px;
+      --s-2: 8px;
+      --s-3: 12px;
+      --s-4: 16px;
+      --s-5: 24px;
+      --s-6: 32px;
+      --s-7: 48px;
 
-        .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-        .wide { grid-column: 1 / -1; }
-        .panel { position: relative; border: 1px solid var(--stroke); border-radius: 16px; padding: 24px; background: var(--panel); min-width: 0; }
-        .panel::before { content: ""; position: absolute; top: -1px; left: 28px; width: 64px; height: 4px; background: var(--accent); transform: skewX(-35deg); }
-        .panel + .panel { margin-top: 20px; }
-        .grid > .panel + .panel { margin-top: 0; }
-        .controls { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0; }
-        .notice { border-left: 6px solid var(--accent); padding: 14px 18px; background: #201C17; margin: 18px 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
-        .empty { border: 1px dashed var(--control-stroke); border-radius: 12px; padding: 28px; text-align: center; color: var(--muted); }
-        .row { display: flex; gap: 18px; align-items: center; justify-content: space-between; padding: 15px 0; border-bottom: 1px solid var(--line); }
-        .row:last-child { border-bottom: 0; }
-        .row > div { min-width: 0; }
-        .row p { color: var(--muted); font-size: 13px; margin-top: 4px; }
-        .status { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 16px; font-size: 12px; color: var(--muted); }
+      --r-control: 4px;
+      --r-panel: 10px;
+      --r-window: 14px;
+      --cut-s: 6px;
+      --cut-m: 12px;
+      --cut-l: 22px;
+      --clip-s: polygon(var(--cut-s) 0, 100% 0, 100% calc(100% - var(--cut-s)), calc(100% - var(--cut-s)) 100%, 0 100%, 0 var(--cut-s));
+      --clip-m: polygon(var(--cut-m) 0, 100% 0, 100% calc(100% - var(--cut-m)), calc(100% - var(--cut-m)) 100%, 0 100%, 0 var(--cut-m));
+      --clip-l: polygon(var(--cut-l) 0, 100% 0, 100% calc(100% - var(--cut-l)), calc(100% - var(--cut-l)) 100%, 0 100%, 0 var(--cut-l));
 
-        /* leitura da maquina */
-        .hardware-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 28px; }
-        .hardware-item { padding: 12px 0; border-bottom: 1px solid var(--line); min-width: 0; }
-        .hardware-label { color: var(--muted); font-size: 13px; }
-        .hardware-value { font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-        .app-tag { display: inline-block; font-size: 13px; padding: 4px 10px; margin: 4px 6px 0 0; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
-        .app-tag.found { color: var(--paper); border-color: var(--control-stroke); }
+      --shadow-rest: none;
+      --shadow-float: 0 12px 0 -6px #0B0A09, 0 0 0 1px #514B42;
+      --glow-live: 0 0 0 1px var(--accent), 0 0 10px 0 var(--accent);
+      --bevel-up: inset 0 1px 0 0 #3A352E, inset 0 -2px 0 0 #0B0A09;
+      --bevel-down: inset 0 2px 0 0 #0B0A09, inset 0 -1px 0 0 #2A2622;
+      --focus: 0 0 0 2px var(--ink), 0 0 0 4px var(--paper);
 
-        /* plano: pontos de partida e itens */
-        .preset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-        .options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
-        .preset-item, .option-item { background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 16px; cursor: pointer; user-select: none; }
-        .preset-item:hover, .option-item:hover { border-color: var(--paper); }
-        .preset-item.selected { border-color: var(--accent); border-radius: 0; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); border-bottom: 4px solid var(--accent); }
-        .preset-title, .option-title { font-weight: 600; }
-        .preset-desc, .option-desc { font-size: 13px; color: var(--muted); margin-top: 4px; }
-        .preset-count { font-size: 12px; color: var(--accent); margin-top: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
-        .option-item { display: flex; align-items: flex-start; gap: 14px; }
-        .option-item.active { border-color: var(--control-stroke); }
-        .option-content { flex: 1; min-width: 0; }
-        .checkbox { width: 22px; height: 22px; border: 1px solid var(--control-stroke); border-radius: 4px; flex: none; display: flex; align-items: center; justify-content: center; color: transparent; background: var(--control); }
-        .option-item.active .checkbox { background: var(--accent); border-color: var(--accent); color: var(--ink); }
-        .checkbox svg { width: 16px; height: 16px; }
+      --e-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --e-in: cubic-bezier(0.7, 0, 0.84, 0);
+      --e-snap: cubic-bezier(0.3, 1.4, 0.5, 1);
+      --e-std: cubic-bezier(0.4, 0, 0.2, 1);
+      --d-press: 70ms;
+      --d-fast: 90ms;
+      --d-snap: 160ms;
+      --d-base: 200ms;
+      --d-exit: 140ms;
+      --d-data: 400ms;
+      --d-wait: 900ms;
+      --d-previa: 1200ms;
+      --z-camada: 30;
+      --lista-max: 256px;
+    }
 
-        /* execucao */
-        .progress-container, .results { display: none; }
-        .progress-container.active, .results.active { display: block; }
-        .rule { height: 10px; background: var(--stroke); margin: 6px 4px 16px; overflow: hidden; transform: skewX(-25deg); }
-        .progress-bar { display: block; height: 100%; background: var(--accent); width: 0%; transition: width 300ms ease; }
-        .results-title { font-size: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
-        .results-title b { color: var(--accent); }
-        .results-list { list-style: none; padding: 0; }
-        .results-list li { padding: 11px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-        .results-list li:last-child { border-bottom: 0; }
-        .btn { margin-top: 8px; }
+    html[lang="zh-Hans"] {
+      --font: var(--font-cjk);
+    }
 
-        @media (max-width: 1100px) { .app { margin: 12px; grid-template-columns: 190px minmax(0, 1fr); } main { padding: 24px; } .panel { padding: 20px; } }
-        @media (max-width: 740px) { .app { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--stroke); gap: 18px; } nav { display: flex; flex-wrap: wrap; } aside footer { display: none; } .grid { grid-template-columns: 1fr; } main > section > header { align-items: start; flex-direction: column; } h1 { font-size: 26px; } }
-        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
-    </style>
+    @media (prefers-reduced-motion: reduce) {
+      :root {
+        --d-press: 0ms;
+        --d-fast: 0ms;
+        --d-snap: 0ms;
+        --d-base: 0ms;
+        --d-exit: 0ms;
+        --d-data: 0ms;
+        --d-wait: 0ms;
+        --d-previa: 0ms;
+      }
+      .previa-arrow, .wait-pulse { animation: none !important; }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+      background: var(--ink);
+      color: var(--paper);
+      font: var(--t-body);
+      -webkit-font-smoothing: antialiased;
+    }
+    body { margin: 0; overflow-x: hidden; }
+    h1, h2, h3, p, ul, dl, dt, dd { margin: 0; }
+    ul { padding: 0; list-style: none; }
+    .num, [data-num] { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+    ::selection { background: var(--accent); color: var(--accent-ink); }
+    :focus { outline: none; }
+    :focus-visible { box-shadow: var(--focus); }
+    [hidden] { display: none !important; }
+
+    ::-webkit-scrollbar { width: 12px; height: 12px; }
+    ::-webkit-scrollbar-track { background: var(--pit); }
+    ::-webkit-scrollbar-thumb { background: var(--stroke); border: 3px solid var(--pit); border-radius: 2px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--control-stroke); }
+    ::-webkit-scrollbar-thumb:active { background: var(--accent); }
+    ::-webkit-scrollbar-corner { background: var(--pit); }
+
+    /* ---------- buttons ---------- */
+    .btn {
+      font: var(--t-small);
+      font-weight: 600;
+      color: var(--paper);
+      background: var(--control);
+      border: 1px solid var(--control-stroke);
+      border-radius: var(--r-control);
+      min-height: 36px;
+      min-width: 36px;
+      padding: var(--s-2) var(--s-4);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s-2);
+      box-shadow: var(--bevel-up);
+      transition: background-color var(--d-fast) var(--e-out), border-color var(--d-fast) var(--e-out), transform var(--d-press) var(--e-out);
+      white-space: normal;
+      text-align: center;
+    }
+    .btn:hover:not(:disabled) { background: var(--raised); border-color: var(--paper); }
+    .btn:active:not(:disabled) { transform: translateY(1px); box-shadow: var(--bevel-down); }
+    .btn:disabled { cursor: not-allowed; color: var(--muted); border-color: var(--line); background: var(--panel); box-shadow: none; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: 1px solid var(--accent);
+      border-radius: 0;
+      clip-path: var(--clip-s);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: var(--track-title);
+      padding: var(--s-2) var(--s-5);
+      min-height: 40px;
+      box-shadow: none;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--paper); border-color: var(--paper); color: var(--ink); }
+    .btn-primary:active:not(:disabled) { background: var(--accent-press); border-color: var(--accent-press); color: var(--accent-ink); transform: translateY(1px); }
+    .btn-primary:disabled { background: var(--stroke); border-color: var(--stroke); color: var(--muted); }
+
+    .btn-danger {
+      border-color: var(--danger);
+      color: var(--danger);
+      background: var(--control);
+    }
+    .btn-danger:hover:not(:disabled) { background: var(--raised); border-color: var(--paper); color: var(--paper); }
+
+    .btn-sm { min-height: 30px; padding: var(--s-1) var(--s-3); font-size: 12px; }
+
+    /* ---------- shell layout ---------- */
+    .shell {
+      max-width: 1440px;
+      min-height: 100svh;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 244px minmax(0, 1fr);
+      border-left: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+    }
+
+    aside.rail {
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      padding: var(--s-5) var(--s-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-5);
+      min-width: 0;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: var(--s-3);
+      min-width: 0;
+    }
+    .brand-mark { width: 32px; height: 32px; flex: none; }
+    .brand-text { min-width: 0; }
+    .brand-name {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: var(--track-title);
+      text-transform: uppercase;
+      line-height: 1.1;
+    }
+    .brand-slogan {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    nav.rail-nav { display: flex; flex-direction: column; gap: var(--s-1); }
+    .nav-btn {
+      width: 100%;
+      min-height: 40px;
+      padding: var(--s-2) var(--s-3);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--r-control);
+      color: var(--paper);
+      font: var(--t-small);
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-2);
+      transition: background-color var(--d-fast) var(--e-out), border-color var(--d-fast) var(--e-out), color var(--d-fast) var(--e-out);
+    }
+    .nav-btn:hover { background: var(--control); border-color: var(--line); }
+    .nav-btn[aria-current="page"] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      border-radius: 0;
+      clip-path: var(--clip-s);
+      font-weight: 700;
+    }
+    .nav-count {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 2px;
+      background: var(--pit);
+      color: var(--muted);
+    }
+    .nav-btn[aria-current="page"] .nav-count {
+      background: var(--ink);
+      color: var(--accent);
+    }
+
+    .rail-footer {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-3);
+      padding-top: var(--s-4);
+      border-top: 1px solid var(--line);
+    }
+    .rail-meta { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    /* ---------- custom drawn dropdown (c-dropdown) ---------- */
+    .dd-wrap { position: relative; min-width: 0; }
+    .dd-trigger {
+      width: 100%;
+      min-height: 36px;
+      padding: var(--s-2) var(--s-3);
+      background: var(--control);
+      border: 1px solid var(--control-stroke);
+      border-radius: var(--r-control);
+      color: var(--paper);
+      font: var(--t-small);
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-2);
+      box-shadow: var(--bevel-up);
+      transition: background-color var(--d-fast) var(--e-out), border-color var(--d-fast) var(--e-out);
+      text-align: left;
+    }
+    .dd-trigger:hover { background: var(--raised); border-color: var(--paper); }
+    .dd-trigger[aria-expanded="true"] { border-color: var(--accent); background: var(--raised); }
+    .dd-chevron { width: 14px; height: 14px; flex: none; transition: transform var(--d-base) var(--e-out); }
+    .dd-trigger[aria-expanded="true"] .dd-chevron { transform: rotate(180deg); }
+
+    .dd-menu {
+      position: absolute;
+      left: 0;
+      right: 0;
+      min-width: 180px;
+      max-height: var(--lista-max);
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      border-radius: var(--r-control);
+      box-shadow: var(--shadow-float);
+      z-index: var(--z-camada);
+      padding: var(--s-1);
+      opacity: 0;
+      transform: translateY(-4px);
+      pointer-events: none;
+      transition: opacity var(--d-exit) var(--e-in), transform var(--d-exit) var(--e-in);
+    }
+    .dd-menu.up { bottom: calc(100% + var(--s-1)); top: auto; transform: translateY(4px); }
+    .dd-menu.down { top: calc(100% + var(--s-1)); bottom: auto; }
+    .dd-menu.open {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+      transition: opacity var(--d-base) var(--e-out), transform var(--d-base) var(--e-out);
+    }
+    .dd-opt {
+      width: 100%;
+      min-height: 34px;
+      padding: var(--s-2) var(--s-3);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 2px;
+      color: var(--paper);
+      font: var(--t-small);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-2);
+      transition: background-color var(--d-fast) var(--e-out);
+    }
+    .dd-opt:hover { background: var(--raised); }
+    .dd-opt[aria-selected="true"] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 700;
+      clip-path: var(--clip-s);
+      border-radius: 0;
+    }
+
+    /* ---------- main stage ---------- */
+    main.stage {
+      min-width: 0;
+      padding: var(--s-6) var(--s-6) var(--s-5);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-5);
+    }
+
+    .screen {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-5);
+      animation: screenIn var(--d-base) var(--e-out);
+    }
+    @keyframes screenIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .screen-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--s-4);
+      flex-wrap: wrap;
+      padding-bottom: var(--s-4);
+      border-bottom: 1px solid var(--line);
+    }
+    .screen-title {
+      font: var(--t-title);
+      text-transform: uppercase;
+      letter-spacing: var(--track-title);
+    }
+    .screen-sub {
+      font: var(--t-small);
+      color: var(--muted);
+      margin-top: var(--s-1);
+      max-width: 68ch;
+    }
+
+    /* ---------- surfaces (minimalismo de laudo) ---------- */
+    .report-hero {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      padding: var(--s-5);
+      clip-path: var(--clip-m);
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: var(--s-5);
+      align-items: start;
+    }
+    .corner-tl, .corner-br {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      pointer-events: none;
+    }
+    .corner-tl { top: 8px; left: 8px; border-top: 1px solid var(--accent); border-left: 1px solid var(--accent); }
+    .corner-br { bottom: 8px; right: 8px; border-bottom: 1px solid var(--accent); border-right: 1px solid var(--accent); }
+
+    .hero-metric-val {
+      font: var(--t-display);
+      color: var(--paper);
+      margin-top: var(--s-2);
+      word-break: break-word;
+    }
+    .hero-metric-unit { font: var(--t-small); color: var(--muted); font-weight: 500; margin-left: var(--s-1); }
+    .tech-label {
+      font: var(--t-label);
+      text-transform: uppercase;
+      letter-spacing: var(--track-label);
+      color: var(--muted);
+    }
+
+    .section-block {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--r-panel);
+      padding: var(--s-5);
+      min-width: 0;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      flex-wrap: wrap;
+      margin-bottom: var(--s-4);
+    }
+    .section-title { font: var(--t-head); }
+    .section-note { font: var(--t-small); color: var(--muted); }
+
+    /* ---------- notice / alert (NO left colored stripe!) ---------- */
+    .callout {
+      background: var(--raised);
+      border: 1px solid var(--stroke);
+      border-radius: var(--r-control);
+      padding: var(--s-3) var(--s-4);
+      display: flex;
+      align-items: flex-start;
+      gap: var(--s-3);
+      flex-wrap: wrap;
+    }
+    .callout-tag {
+      font: var(--t-label);
+      text-transform: uppercase;
+      letter-spacing: var(--track-label);
+      padding: 3px 8px;
+      border-radius: 2px;
+      background: var(--pit);
+      border: 1px solid var(--control-stroke);
+      color: var(--paper);
+      flex: none;
+    }
+    .callout.is-warn { border-color: var(--warn); }
+    .callout.is-warn .callout-tag { border-color: var(--warn); color: var(--warn); }
+    .callout.is-danger { border-color: var(--danger); }
+    .callout.is-danger .callout-tag { border-color: var(--danger); color: var(--danger); }
+    .callout.is-ok { border-color: var(--ok); }
+    .callout.is-ok .callout-tag { border-color: var(--ok); color: var(--ok); }
+    .callout-body { flex: 1; min-width: 200px; font: var(--t-small); color: var(--paper); }
+    .callout-body p + p { margin-top: var(--s-1); }
+
+    /* ---------- data tables & key-value rows ---------- */
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 var(--s-6);
+    }
+    .spec-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--s-3);
+      padding: var(--s-3) 0;
+      border-bottom: 1px solid var(--line);
+      min-width: 0;
+    }
+    .spec-k { font: var(--t-small); color: var(--muted); flex: 0 1 auto; }
+    .spec-v { font: var(--t-body); font-weight: 600; color: var(--paper); text-align: right; overflow-wrap: anywhere; min-width: 0; }
+
+    /* ---------- reversibility badges (Desfaz / Parcial / Sem volta hatched) ---------- */
+    .rev-badge {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font: var(--t-label);
+      text-transform: uppercase;
+      letter-spacing: var(--track-label);
+      padding: 4px 10px;
+      border-radius: 2px;
+      border: 1px solid var(--control-stroke);
+      background: var(--pit);
+      color: var(--paper);
+      overflow: hidden;
+      flex: none;
+    }
+    .rev-badge.rev-auto { border-color: var(--ok); color: var(--ok); }
+    .rev-badge.rev-parcial { border-color: var(--warn); color: var(--warn); }
+    .rev-badge.rev-semvolta {
+      border-color: var(--danger);
+      color: var(--paper);
+      background: var(--hazard-b);
+    }
+    .rev-hatch-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.9;
+    }
+    .rev-badge > span { position: relative; z-index: 1; }
+
+    .state-tag {
+      display: inline-flex;
+      align-items: center;
+      font: var(--t-label);
+      text-transform: uppercase;
+      letter-spacing: var(--track-label);
+      padding: 3px 8px;
+      border-radius: 2px;
+      border: 1px solid var(--stroke);
+      background: var(--pit);
+      color: var(--muted);
+      flex: none;
+    }
+    .state-tag.ok { border-color: var(--ok); color: var(--ok); }
+    .state-tag.warn { border-color: var(--warn); color: var(--warn); }
+    .state-tag.danger { border-color: var(--danger); color: var(--danger); }
+    .state-tag.info { border-color: var(--info); color: var(--info); }
+
+    /* ---------- physical I/O rocker switch (Forge UI v2) ---------- */
+    .rocker-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      flex: none;
+    }
+    .rocker-state-text {
+      font: var(--t-label);
+      text-transform: uppercase;
+      letter-spacing: var(--track-label);
+      color: var(--muted);
+      min-width: 72px;
+      text-align: right;
+    }
+    .rocker {
+      position: relative;
+      width: 68px;
+      height: 34px;
+      padding: 3px;
+      background: var(--pit);
+      border: 1px solid var(--control-stroke);
+      border-radius: var(--r-control);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color var(--d-fast) var(--e-out);
+      flex: none;
+    }
+    .rocker:hover:not(:disabled) { border-color: var(--paper); }
+    .rocker:disabled { cursor: not-allowed; opacity: 0.55; border-color: var(--line); }
+
+    .rocker-paddle {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-radius: 2px;
+      overflow: hidden;
+      background: var(--control);
+      transition: transform var(--d-snap) var(--e-snap);
+    }
+    .rocker-half {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: background-color var(--d-fast) var(--e-out), box-shadow var(--d-fast) var(--e-out);
+    }
+    .rocker-half svg { width: 12px; height: 12px; }
+
+    /* OFF state: left ("O") recessed, right ("I") raised */
+    .rocker[aria-checked="false"] .rocker-o {
+      background: var(--pit);
+      box-shadow: var(--bevel-down);
+      color: var(--paper);
+    }
+    .rocker[aria-checked="false"] .rocker-i {
+      background: var(--raised);
+      box-shadow: var(--bevel-up);
+      color: var(--muted);
+    }
+
+    /* ON state: left ("O") raised, right ("I") recessed in accent + live LED */
+    .rocker[aria-checked="true"] { border-color: var(--accent); }
+    .rocker[aria-checked="true"] .rocker-o {
+      background: var(--raised);
+      box-shadow: var(--bevel-up);
+      color: var(--muted);
+    }
+    .rocker[aria-checked="true"] .rocker-i {
+      background: var(--accent);
+      box-shadow: var(--bevel-down);
+      color: var(--accent-ink);
+    }
+    .rocker-led {
+      position: absolute;
+      right: 4px;
+      top: 4px;
+      width: 4px;
+      height: 4px;
+      border-radius: 1px;
+      background: var(--accent-dim);
+      transition: background-color var(--d-fast) var(--e-out), box-shadow var(--d-fast) var(--e-out);
+    }
+    .rocker[aria-checked="true"] .rocker-led {
+      background: var(--paper);
+      box-shadow: var(--glow-live);
+    }
+    .rocker[aria-checked="true"] + .rocker-state-text,
+    .rocker-wrap.is-on .rocker-state-text { color: var(--accent); }
+
+    /* WAITING state: distinct dashed border + pulsing text, distinguishable in grayscale */
+    .rocker[data-state="waiting"] { border-style: dashed; border-color: var(--warn); }
+    .wait-pulse { animation: waitBlink var(--d-wait) steps(2) infinite; }
+    @keyframes waitBlink {
+      0% { opacity: 1; }
+      100% { opacity: 0.35; }
+    }
+
+    /* ---------- preset selector bar ---------- */
+    .preset-controls {
+      display: grid;
+      grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+      gap: var(--s-4);
+      align-items: start;
+    }
+    .seg-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-2);
+    }
+    .seg-btn {
+      min-height: 36px;
+      padding: var(--s-2) var(--s-3);
+      background: var(--control);
+      border: 1px solid var(--control-stroke);
+      border-radius: var(--r-control);
+      color: var(--paper);
+      font: var(--t-small);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--d-fast) var(--e-out), border-color var(--d-fast) var(--e-out);
+    }
+    .seg-btn:hover { background: var(--raised); border-color: var(--paper); }
+    .seg-btn[aria-selected="true"] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      border-radius: 0;
+      clip-path: var(--clip-s);
+      font-weight: 700;
+    }
+
+    /* ---------- module list (calm report rows) ---------- */
+    .plan-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-4);
+      flex-wrap: wrap;
+      padding: var(--s-4);
+      background: var(--pit);
+      border: 1px solid var(--stroke);
+      border-radius: var(--r-control);
+    }
+    .plan-bar-actions { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+
+    .mod-list { display: flex; flex-direction: column; }
+    .mod-row {
+      padding: var(--s-4) 0;
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--s-3) var(--s-5);
+      align-items: start;
+    }
+    .mod-row:last-child { border-bottom: 0; }
+    .mod-row.is-skipped { opacity: 0.82; }
+    .mod-head {
+      display: flex;
+      align-items: center;
+      gap: var(--s-2);
+      flex-wrap: wrap;
+    }
+    .mod-title { font: var(--t-body); font-weight: 700; }
+    .mod-desc { font: var(--t-small); color: var(--muted); margin-top: var(--s-1); max-width: 72ch; }
+    .mod-reason {
+      margin-top: var(--s-2);
+      font: var(--t-small);
+      color: var(--warn);
+      background: var(--pit);
+      border: 1px solid var(--line);
+      border-radius: var(--r-control);
+      padding: var(--s-2) var(--s-3);
+    }
+    .mod-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: var(--s-2);
+    }
+
+    /* ---------- animated Previa panel ---------- */
+    .previa-box {
+      grid-column: 1 / -1;
+      background: var(--pit);
+      border: 1px solid var(--stroke);
+      border-radius: var(--r-control);
+      padding: var(--s-3) var(--s-4);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-4);
+      flex-wrap: wrap;
+    }
+    .previa-meta {
+      display: flex;
+      align-items: center;
+      gap: var(--s-2);
+      flex-wrap: wrap;
+    }
+    .previa-tag {
+      font: var(--t-label);
+      text-transform: uppercase;
+      letter-spacing: var(--track-label);
+      padding: 2px 8px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      background: var(--panel);
+    }
+    .previa-flow {
+      display: flex;
+      align-items: center;
+      gap: var(--s-3);
+      flex-wrap: wrap;
+      font: var(--t-small);
+    }
+    .previa-val {
+      padding: 4px 10px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      color: var(--paper);
+      font-weight: 600;
+    }
+    .previa-val.after { border-color: var(--accent); color: var(--accent); }
+    .previa-arrow {
+      width: 24px;
+      height: 14px;
+      color: var(--accent);
+      animation: previaShift var(--d-previa) var(--e-std) infinite;
+    }
+    @keyframes previaShift {
+      0% { transform: translateX(-3px); opacity: 0.45; }
+      50% { transform: translateX(3px); opacity: 1; }
+      100% { transform: translateX(-3px); opacity: 0.45; }
+    }
+
+    /* ---------- execution & history tables ---------- */
+    .track-bar {
+      height: 10px;
+      background: var(--pit);
+      border: 1px solid var(--stroke);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .track-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width var(--d-data) var(--e-std);
+    }
+
+    .exec-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-2);
+      margin-top: var(--s-3);
+    }
+    .exec-chip {
+      font: var(--t-small);
+      padding: 4px 10px;
+      background: var(--pit);
+      border: 1px solid var(--line);
+      border-radius: var(--r-control);
+      color: var(--muted);
+    }
+    .exec-chip.run { border-color: var(--accent); color: var(--accent); }
+    .exec-chip.done { border-color: var(--ok); color: var(--ok); }
+    .exec-chip.skipped { border-color: var(--warn); color: var(--warn); }
+
+    .ba-table {
+      width: 100%;
+      border-collapse: collapse;
+      font: var(--t-small);
+    }
+    .ba-table th {
+      text-align: left;
+      font: var(--t-label);
+      text-transform: uppercase;
+      letter-spacing: var(--track-label);
+      color: var(--muted);
+      padding: var(--s-2) var(--s-3);
+      border-bottom: 1px solid var(--stroke);
+    }
+    .ba-table td {
+      padding: var(--s-3);
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+    .ba-table tr:last-child td { border-bottom: 0; }
+    .ba-cell-before { color: var(--muted); }
+    .ba-cell-after { color: var(--paper); font-weight: 600; }
+
+    .run-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--r-panel);
+      padding: var(--s-4);
+    }
+    .run-card + .run-card { margin-top: var(--s-4); }
+    .run-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      flex-wrap: wrap;
+      padding-bottom: var(--s-3);
+      border-bottom: 1px solid var(--line);
+      margin-bottom: var(--s-3);
+    }
+
+    /* ---------- performance metrics ---------- */
+    .perf-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--s-4);
+    }
+    .perf-box {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--r-panel);
+      padding: var(--s-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-2);
+    }
+    .perf-box.is-primary { border-color: var(--stroke); }
+    .perf-val { font: var(--t-display); color: var(--paper); }
+    .perf-sub { font: var(--t-small); color: var(--muted); }
+
+    /* ---------- app profiles ---------- */
+    .app-row {
+      padding: var(--s-4) 0;
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+      gap: var(--s-4);
+      align-items: start;
+    }
+    .app-row:last-child { border-bottom: 0; }
+    .app-mods { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+
+    /* ---------- loading / entrada overlay ---------- */
+    .entrada-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--s-6);
+      transition: opacity var(--d-base) var(--e-out);
+    }
+    .entrada-overlay.closing { opacity: 0; pointer-events: none; }
+    .entrada-card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      clip-path: var(--clip-l);
+      padding: var(--s-6);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-4);
+    }
+    .entrada-steps { display: flex; flex-direction: column; gap: var(--s-2); }
+    .entrada-step {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      padding: var(--s-2) var(--s-3);
+      background: var(--pit);
+      border: 1px solid var(--line);
+      font: var(--t-small);
+    }
+    .entrada-step.done { border-color: var(--ok); }
+    .entrada-step.fail { border-color: var(--danger); }
+
+    /* ---------- custom modal dialog (replaces window.confirm/alert) ---------- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(11, 10, 9, 0.84);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--s-4);
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 520px;
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      border-radius: var(--r-control);
+      box-shadow: var(--shadow-float);
+      padding: var(--s-5);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-4);
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: var(--s-2);
+      flex-wrap: wrap;
+    }
+
+    /* ---------- footer status ---------- */
+    .stage-footer {
+      margin-top: auto;
+      padding-top: var(--s-4);
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .empty-box {
+      padding: var(--s-5);
+      border: 1px dashed var(--stroke);
+      border-radius: var(--r-control);
+      color: var(--muted);
+      font: var(--t-small);
+    }
+
+    /* ---------- responsive (1024 / 1280 / 1440 / narrow) ---------- */
+    @media (max-width: 1080px) {
+      .shell { grid-template-columns: 204px minmax(0, 1fr); }
+      main.stage { padding: var(--s-5); }
+      .report-hero { grid-template-columns: 1fr; }
+      .perf-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .preset-controls { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 780px) {
+      .shell { grid-template-columns: 1fr; }
+      aside.rail { border-right: 0; border-bottom: 1px solid var(--line); }
+      nav.rail-nav { flex-direction: row; flex-wrap: wrap; }
+      .nav-btn { width: auto; }
+      .spec-grid, .perf-strip, .app-row, .mod-row { grid-template-columns: 1fr; }
+      .mod-right { align-items: flex-start; }
+    }
+  </style>
 </head>
 <body>
-    <div class="app">
-        <aside>
-            <div class="brand">
-                <svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M60 44H196V96H104V116H168V156H104V212H60Z M140 58H180V82H140Z"/></svg>
-                <b>FrameForge</b>
-            </div>
-            <nav aria-label="Telas">
-                <button data-screen="leitura">Leitura</button>
-                <button data-screen="plano">Plano</button>
-                <button data-screen="execucao">Execução</button>
-                <button data-screen="historico">Histórico</button>
-            </nav>
-            <footer>Otimização do Windows para edição de vídeo e transmissão<br><br><a href="https://github.com/Paulothedeveloper/FrameForge" target="_blank" rel="noopener">Código no GitHub</a></footer>
-        </aside>
-
-        <main>
-            <section class="screen" id="leitura">
-                <header>
-                    <div><p class="eyebrow">FrameForge / diagnóstico</p><h1>Leitura da máquina</h1></div>
-                    <small>Lido agora deste PC · nada sai dele</small>
-                </header>
-                <div class="notice" id="machine-notice" role="status" hidden></div>
-                <section class="panel" id="hardware-card">
-                    <h2>Esta máquina</h2>
-                    <div id="hardware-grid" class="hardware-grid">
-                        <p class="muted">Lendo a máquina...</p>
-                    </div>
-                    <p id="hardware-recommendation" class="notice" style="display:none"></p>
-                    <div class="controls"><button class="primary" data-screen="plano">Revisar plano</button></div>
-                </section>
-            </section>
-
-            <section class="screen" id="plano" hidden>
-                <header>
-                    <div><p class="eyebrow">FrameForge / revisão antes de aplicar</p><h1>Plano</h1></div>
-                    <small>Nada é alterado até você aplicar</small>
-                </header>
-                <section class="panel">
-                    <h2>Ponto de partida</h2>
-                    <p class="muted" style="margin-bottom:16px">Escolha o uso mais próximo do seu e ajuste os itens abaixo.</p>
-                    <div class="preset-grid" id="preset-grid"></div>
-                </section>
-                <section class="panel">
-                    <h2>O que fica de fora nesta máquina</h2>
-                    <div id="skip-list"><div class="empty">Aguardando a leitura da máquina.</div></div>
-                </section>
-                <section class="panel">
-                    <h2>O que será aplicado</h2>
-                    <div class="controls" style="margin-top:0">
-                        <button id="select-all">Marcar tudo</button>
-                        <button id="deselect-all">Desmarcar tudo</button>
-                    </div>
-                    <div class="options-grid" id="options-grid"></div>
-                    <div class="controls" style="margin-bottom:0"><button class="primary" id="optimize-btn">Aplicar o plano</button></div>
-                </section>
-            </section>
-
-            <section class="screen" id="execucao" hidden>
-                <header>
-                    <div><p class="eyebrow">FrameForge / acompanhamento</p><h1>Execução</h1></div>
-                    <small>Cada mudança entra no diário antes de ser feita</small>
-                </header>
-                <section class="panel">
-                    <h2>Andamento</h2>
-                    <div class="empty" id="exec-empty">Nenhuma execução nesta sessão.</div>
-                    <div class="progress-container" id="progress-container">
-                        <div class="rule"><span class="progress-bar" id="progress-bar"></span></div>
-                        <p id="status-text" role="status">Preparando...</p>
-                        <p class="muted" id="status-hint" style="display:none; font-size:13px; margin-top:8px">
-                            Algumas etapas, como a limpeza profunda de disco, podem levar vários minutos. Não interrompa.
-                        </p>
-                    </div>
-                    <div class="results" id="results">
-                        <div class="results-title"><b>//</b> Resultado</div>
-                        <ul class="results-list" id="results-list"></ul>
-                        <p class="notice" id="reboot-note">Reinicie o computador para as alterações valerem por completo.</p>
-                    </div>
-                </section>
-            </section>
-
-            <section class="screen" id="historico" hidden>
-                <header>
-                    <div><p class="eyebrow">FrameForge / alterações anteriores</p><h1>Histórico</h1></div>
-                    <small>Diário em %ProgramData%\FrameForge\journal</small>
-                </header>
-                <section class="panel">
-                    <h2>Desfazer</h2>
-                    <p class="muted">Cada alteração de registro, serviço, energia e tarefa fica gravada com o valor anterior. Desfazer reverte todas as execuções ainda não desfeitas, da mais nova para a mais antiga, e mostra o que voltou.</p>
-                    <div class="notice">Limpeza de arquivos, comandos de rede e de boot não têm volta automática: aparecem no resultado com a instrução para voltar à mão.</div>
-                    <div class="controls" style="margin-bottom:0"><button id="undo-btn">Desfazer otimizações</button></div>
-                </section>
-                <section class="panel">
-                    <h2>Execuções anteriores</h2>
-                    <div class="empty">A lista item a item de cada execução ainda não aparece nesta tela. Os arquivos do diário, um por execução, estão na pasta indicada acima.</div>
-                </section>
-            </section>
-
-            <div class="status" role="status">Servidor local em 127.0.0.1 · nenhuma informação sai deste PC</div>
-        </main>
+  <!-- Entrada / Loading overlay -->
+  <div class="entrada-overlay" id="entrada" role="dialog" aria-modal="true" aria-labelledby="entrada-title">
+    <div class="entrada-card">
+      <div class="brand-lockup">
+        <svg class="brand-mark" viewBox="0 0 256 256" aria-hidden="true">
+          <path fill="#E8B931" fill-rule="evenodd" d="M24 56H256V176L232 200H0V80ZM32 72 16 88V184H224L240 168V72Z M80 88H192V112H112V128H176L160 152H112V176H80Z"/>
+        </svg>
+        <div class="brand-text">
+          <div class="brand-name" id="entrada-title">FrameForge</div>
+          <div class="brand-slogan" data-i18n="descriptor">Otimizador de Windows para edição de vídeo e transmissão</div>
+        </div>
+      </div>
+      <p id="entrada-msg" data-i18n="loadingMsg">Lendo a máquina. Nada será alterado nesta etapa.</p>
+      <div class="entrada-steps" id="entrada-steps">
+        <div class="entrada-step" data-step="server">
+          <span data-i18n="stepServer">Servidor local 127.0.0.1</span>
+          <span class="state-tag info" data-step-state>Aguardando</span>
+        </div>
+        <div class="entrada-step" data-step="hardware">
+          <span data-i18n="stepHardware">Leitura de hardware e perfil</span>
+          <span class="state-tag info" data-step-state>Aguardando</span>
+        </div>
+        <div class="entrada-step" data-step="admin">
+          <span data-i18n="stepAdmin">Permissão de administrador</span>
+          <span class="state-tag info" data-step-state>Aguardando</span>
+        </div>
+      </div>
+      <div id="entrada-actions" hidden>
+        <button class="btn btn-primary" id="entrada-continue" data-i18n="continueApp">Abrir painel</button>
+        <button class="btn" id="entrada-retry" data-i18n="retryRead">Ler novamente</button>
+      </div>
     </div>
+  </div>
 
-    <script>
-        const options = [
-            { id: 'power', title: 'Plano de Energia Alto Desempenho', desc: 'Só na tomada; respeita notebook e utilitário do fabricante', checked: true },
-            { id: 'hibernation', title: 'Desabilitar Hibernação', desc: 'Libera espaço em disco (só em desktop)', checked: true },
-            { id: 'registry', title: 'Otimizações de Registro', desc: 'Tweaks de responsividade do sistema', checked: true },
-            { id: 'services', title: 'Desabilitar Serviços Desnecessários', desc: 'Telemetria, Xbox, mapas e afins', checked: true },
-            { id: 'network', title: 'Otimizar Rede para Streaming', desc: 'Zero throttling', checked: true },
-            { id: 'temp', title: 'Limpar Arquivos Temporários', desc: 'Remove cache e temp files', checked: true },
-            { id: 'diskcleanup', title: 'Limpeza Profunda de Disco', desc: 'WinSxS, cache do Update, lixeira', checked: true },
-            { id: 'ssdopt', title: 'Otimizar Armazenamento (SSD/HDD)', desc: 'TRIM em SSD, desfrag em HDD, automático', checked: true },
-            { id: 'telemetry', title: 'Reduzir Telemetria', desc: 'Desativa coleta de dados e rastreamento', checked: true },
-            { id: 'startup', title: 'Limpar Inicialização', desc: 'Remove apps pesados conhecidos do boot', checked: true },
-            { id: 'pagefile', title: 'Memória Virtual Gerenciada', desc: 'Garante PageFile gerenciado pelo sistema, nunca tamanho fixo', checked: true },
-            { id: 'defender', title: 'Exclusões no Defender', desc: 'Adiciona CapCut e OBS', checked: true },
-            { id: 'updates', title: 'Windows Update Manual', desc: 'Você controla quando atualizar', checked: true },
-            { id: 'video', title: 'Otimizações para Vídeo/GPU', desc: 'GPU Priority Level 8', checked: true },
-            { id: 'background', title: 'Desabilitar Apps em Background', desc: 'Economiza recursos', checked: true },
-            { id: 'boot', title: 'Otimizar Tempo de Boot', desc: 'Inicialização mais rápida', checked: true },
-            { id: 'priority', title: 'Prioridade Automática CapCut/OBS', desc: 'Prioridade HIGH a cada 5min', checked: true },
-            { id: 'gpu', title: 'Otimizar GPU', desc: 'Tweaks por fabricante (NVIDIA/AMD)', checked: true },
-            // optIn: nunca entra em preset nem em "Marcar tudo"; so com clique direto.
-            { id: 'hags', title: 'Agendamento de GPU por Hardware (HAGS)', desc: 'Opcional: muda o uso de VRAM, pode piorar em alguns editores', checked: false, optIn: true }
-        ];
+  <!-- Custom modal dialog (replaces alert/confirm) -->
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h2 class="section-title" id="modal-title">Confirmar</h2>
+      <div id="modal-body" class="section-note" style="color: var(--paper);"></div>
+      <div class="modal-actions">
+        <button class="btn" id="modal-cancel" data-i18n="cancel">Cancelar</button>
+        <button class="btn btn-primary" id="modal-confirm" data-i18n="confirm">Confirmar</button>
+      </div>
+    </div>
+  </div>
 
-        // Tudo que vem do PC (nomes de processo, de GPU, motivos) passa por aqui
-        // antes de entrar em innerHTML.
-        const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        let machineSkips = [];
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none;">
+    <defs>
+      <pattern id="ff-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="4" height="8" fill="#2A2622"/>
+        <rect x="4" width="4" height="8" fill="#171513"/>
+      </pattern>
+    </defs>
+  </svg>
 
-        const SCREENS = ['leitura', 'plano', 'execucao', 'historico'];
-        function showScreen(id) {
-            if (!SCREENS.includes(id)) id = 'leitura';
-            SCREENS.forEach(s => { document.getElementById(s).hidden = s !== id; });
-            document.querySelectorAll('nav button').forEach(b => {
-                if (b.dataset.screen === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-            });
-            window.scrollTo(0, 0);
+  <div class="shell">
+    <aside class="rail">
+      <div class="brand-lockup">
+        <svg class="brand-mark" viewBox="0 0 256 256" aria-hidden="true">
+          <path fill="#E8B931" fill-rule="evenodd" d="M24 56H256V176L232 200H0V80ZM32 72 16 88V184H224L240 168V72Z M80 88H192V112H112V128H176L160 152H112V176H80Z"/>
+        </svg>
+        <div class="brand-text">
+          <div class="brand-name">FrameForge</div>
+          <div class="brand-slogan" data-i18n="slogan">Mede antes de mexer.</div>
+        </div>
+      </div>
+
+      <nav class="rail-nav" aria-label="Navegação principal">
+        <button class="nav-btn" data-screen="inicio" aria-current="page">
+          <span data-i18n="navInicio">Início</span>
+        </button>
+        <button class="nav-btn" data-screen="modulos">
+          <span data-i18n="navModulos">Módulos</span>
+          <span class="nav-count num" id="nav-mod-count">0</span>
+        </button>
+        <button class="nav-btn" data-screen="execucao">
+          <span data-i18n="navExecucao">Execução</span>
+        </button>
+        <button class="nav-btn" data-screen="historico">
+          <span data-i18n="navHistorico">Histórico</span>
+          <span class="nav-count num" id="nav-hist-count">0</span>
+        </button>
+        <button class="nav-btn" data-screen="desempenho">
+          <span data-i18n="navDesempenho">Desempenho</span>
+        </button>
+        <button class="nav-btn" data-screen="aplicativos">
+          <span data-i18n="navAplicativos">Aplicativos</span>
+        </button>
+      </nav>
+
+      <div class="rail-footer">
+        <div class="dd-wrap" id="lang-dd">
+          <button class="dd-trigger" type="button" id="lang-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Idioma">
+            <span id="lang-current">Português (BR)</span>
+            <svg class="dd-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+            </svg>
+          </button>
+          <div class="dd-menu up" id="lang-menu" role="listbox" aria-label="Idioma">
+            <button class="dd-opt" role="option" data-lang="pt-BR" aria-selected="true"><span>Português (BR)</span><span class="num">PT</span></button>
+            <button class="dd-opt" role="option" data-lang="en" aria-selected="false"><span>English</span><span class="num">EN</span></button>
+            <button class="dd-opt" role="option" data-lang="es" aria-selected="false"><span>Español</span><span class="num">ES</span></button>
+            <button class="dd-opt" role="option" data-lang="fr" aria-selected="false"><span>Français</span><span class="num">FR</span></button>
+            <button class="dd-opt" role="option" data-lang="de" aria-selected="false"><span>Deutsch</span><span class="num">DE</span></button>
+            <button class="dd-opt" role="option" data-lang="zh-Hans" aria-selected="false"><span>简体中文</span><span class="num">ZH</span></button>
+          </div>
+        </div>
+        <div class="rail-meta" data-i18n="descriptor">Otimizador de Windows para edição de vídeo e transmissão</div>
+      </div>
+    </aside>
+
+    <main class="stage">
+      <!-- Inline status toast / feedback -->
+      <div class="callout is-warn" id="global-toast" role="status" aria-live="polite" hidden>
+        <span class="callout-tag" id="toast-tag">Aviso</span>
+        <div class="callout-body" id="toast-msg"></div>
+        <button class="btn btn-sm" id="toast-close" type="button" data-i18n="close">Fechar</button>
+      </div>
+
+      <!-- 1. INICIO / PERFIL DA MAQUINA -->
+      <section class="screen" id="screen-inicio">
+        <header class="screen-head">
+          <div>
+            <h1 class="screen-title" data-i18n="titleInicio">Perfil da máquina</h1>
+            <p class="screen-sub" data-i18n="subInicio">Leitura local feita agora. Nenhuma configuração foi alterada.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn" id="rescan-btn" type="button" data-i18n="btnRescan">Ler novamente</button>
+            <button class="btn btn-primary" type="button" data-screen="modulos" data-i18n="btnReviewPlan">Revisar módulos</button>
+          </div>
+        </header>
+
+        <div class="callout is-warn" id="admin-banner" hidden>
+          <span class="callout-tag" data-i18n="tagReadOnly">Só leitura</span>
+          <div class="callout-body" id="admin-banner-text" data-i18n="nonAdminMsg">Permissão de administrador indisponível. O programa segue só com leitura e simulação.</div>
+        </div>
+
+        <div class="callout is-warn" id="machine-notice" hidden>
+          <span class="callout-tag" data-i18n="tagMachine">Leitura</span>
+          <div class="callout-body" id="machine-notice-body"></div>
+        </div>
+
+        <div class="report-hero">
+          <span class="corner-tl" aria-hidden="true"></span>
+          <span class="corner-br" aria-hidden="true"></span>
+          <div>
+            <div class="tech-label" data-i18n="lblMachineSummary">Resumo da leitura</div>
+            <div class="hero-metric-val num" id="hero-skips">--</div>
+            <p class="screen-sub" id="hero-verdict" style="margin-top:8px;">Lendo a máquina. Nada será alterado nesta etapa.</p>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="spec-row" style="padding-top:0;">
+              <span class="spec-k" data-i18n="lblSystemType">Tipo</span>
+              <span class="spec-v" id="hero-type">--</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-k" data-i18n="lblStability">Estabilidade (30 dias)</span>
+              <span class="spec-v num" id="hero-stability">--</span>
+            </div>
+            <div class="spec-row" style="border-bottom:0; padding-bottom:0;">
+              <span class="spec-k" data-i18n="lblRecommended">Ponto de partida</span>
+              <span class="spec-v" id="hero-preset">--</span>
+            </div>
+          </div>
+        </div>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secHardware">Hardware e estado do Windows</h2>
+            <span class="section-note" data-i18n="localOnlyNote">Lido localmente em 127.0.0.1</span>
+          </div>
+          <div class="spec-grid" id="hardware-spec-grid">
+            <p class="section-note" data-i18n="loadingMsg">Lendo a máquina. Nada será alterado nesta etapa.</p>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secSkips">Itens pulados nesta máquina</h2>
+            <span class="section-note" id="skip-count-note"></span>
+          </div>
+          <div id="inicio-skip-list">
+            <div class="empty-box" data-i18n="waitingRead">Aguardando a leitura da máquina.</div>
+          </div>
+        </section>
+      </section>
+
+      <!-- 2. MODULOS -->
+      <section class="screen" id="screen-modulos" hidden>
+        <header class="screen-head">
+          <div>
+            <h1 class="screen-title" data-i18n="titleModulos">Módulos</h1>
+            <p class="screen-sub" data-i18n="subModulos">Veja o selo de reversibilidade e a prévia antes de alterar qualquer configuração.</p>
+          </div>
+        </header>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secPreset">Ponto de partida</h2>
+            <span class="section-note" id="preset-active-desc"></span>
+          </div>
+          <div class="preset-controls">
+            <div class="seg-group" id="preset-seg" role="tablist" aria-label="Pontos de partida"></div>
+          </div>
+        </section>
+
+        <div class="plan-bar">
+          <div>
+            <div id="plan-summary" style="font-weight:700;">Plano: 0 mudanças.</div>
+            <div class="section-note" id="plan-irrev-note">0 não têm volta e estão marcadas.</div>
+          </div>
+          <div class="plan-bar-actions">
+            <div class="rocker-wrap" id="dryrun-wrap">
+              <span class="section-note" data-i18n="lblDryRun">Simular sem alterar</span>
+              <button class="rocker" type="button" role="switch" id="dryrun-switch" aria-checked="false" aria-label="Simular sem alterar">
+                <span class="rocker-paddle">
+                  <span class="rocker-half rocker-o">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </span>
+                  <span class="rocker-half rocker-i">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2V9.8" stroke="currentColor" stroke-width="1.8"/></svg>
+                    <span class="rocker-led" aria-hidden="true"></span>
+                  </span>
+                </span>
+              </button>
+            </div>
+            <button class="btn btn-sm" id="select-default-btn" type="button" data-i18n="btnSelectDefault">Selecionar padrão</button>
+            <button class="btn btn-sm" id="clear-all-btn" type="button" data-i18n="btnClearAll">Desligar tudo</button>
+            <button class="btn btn-primary" id="apply-plan-btn" type="button" data-i18n="btnApplyPlan">Aplicar o plano</button>
+          </div>
+        </div>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secModulesList">Ajustes disponíveis</h2>
+            <span class="section-note" data-i18n="revLegend">Desfaz = volta pelo diário | Sem volta = permanente</span>
+          </div>
+          <div class="mod-list" id="modules-list"></div>
+        </section>
+      </section>
+
+      <!-- 3. EXECUCAO -->
+      <section class="screen" id="screen-execucao" hidden>
+        <header class="screen-head">
+          <div>
+            <h1 class="screen-title" data-i18n="titleExecucao">Execução</h1>
+            <p class="screen-sub" data-i18n="subExecucao">Cada mudança entra no diário antes de ser aplicada. Previsto e medido aparecem separados.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn" type="button" data-screen="historico" data-i18n="btnOpenHistory">Abrir histórico</button>
+          </div>
+        </header>
+
+        <section class="section-block" id="exec-empty-panel">
+          <div class="empty-box" data-i18n="execEmpty">Nenhuma execução iniciada nesta sessão. Escolha os módulos e clique em Aplicar o plano ou Simular.</div>
+        </section>
+
+        <section class="section-block" id="exec-live-panel" hidden>
+          <div class="section-head">
+            <h2 class="section-title" id="exec-heading">Andamento</h2>
+            <span class="num" id="exec-pct" style="font-size:20px; font-weight:700; color:var(--accent);">0 %</span>
+          </div>
+          <div class="track-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="exec-progressbar">
+            <div class="track-fill" id="exec-bar-fill"></div>
+          </div>
+          <p id="exec-status" style="margin-top:12px; font-weight:600;" role="status">Preparando...</p>
+          <p class="section-note" id="exec-slow-hint" hidden style="margin-top:6px;" data-i18n="slowHint">Algumas etapas, como limpeza de componentes (DISM), podem levar vários minutos. Não interrompa.</p>
+          <div class="exec-chips" id="exec-chips"></div>
+        </section>
+
+        <section class="section-block" id="exec-items-panel" hidden>
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secExecItems">Itens registrados</h2>
+            <span class="section-note" id="exec-items-meta">Previsto x Medido</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="ba-table">
+              <thead>
+                <tr>
+                  <th data-i18n="colItem">Item</th>
+                  <th data-i18n="colPlanned">Previsto</th>
+                  <th data-i18n="colMeasured">Medido</th>
+                  <th data-i18n="colRev">Reversibilidade</th>
+                </tr>
+              </thead>
+              <tbody id="exec-items-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="section-block" id="exec-notes-panel" hidden>
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secExecSummary">Resumo da execução</h2>
+          </div>
+          <ul id="exec-notes-list" style="display:flex; flex-direction:column; gap:8px;"></ul>
+          <div class="callout is-ok" id="reboot-box" style="margin-top:16px;" hidden>
+            <span class="callout-tag" data-i18n="tagReboot">Reinício</span>
+            <div class="callout-body" data-i18n="rebootNote">Reinicie o computador quando puder para que todos os ajustes entrem em vigor. Nada reinicia sozinho.</div>
+            <button class="btn btn-primary" id="reboot-now-btn" type="button" data-i18n="btnRebootNow">Reiniciar o PC agora</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- 4. HISTORICO -->
+      <section class="screen" id="screen-historico" hidden>
+        <header class="screen-head">
+          <div>
+            <h1 class="screen-title" data-i18n="titleHistorico">Histórico</h1>
+            <p class="screen-sub" id="hist-folder-sub">Diário em %ProgramData%\FrameForge\journal</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn" id="hist-refresh-btn" type="button" data-i18n="btnRefresh">Atualizar</button>
+            <button class="btn btn-danger" id="undo-all-btn" type="button" data-i18n="btnUndoAll">Desfazer tudo</button>
+          </div>
+        </header>
+
+        <div class="callout" id="hist-undo-feedback" hidden>
+          <span class="callout-tag" data-i18n="tagUndo">Desfazer</span>
+          <div class="callout-body" id="hist-undo-lines"></div>
+        </div>
+
+        <div id="hist-runs-container">
+          <div class="empty-box" data-i18n="histLoading">Carregando execuções do diário...</div>
+        </div>
+      </section>
+
+      <!-- 5. DESEMPENHO -->
+      <section class="screen" id="screen-desempenho" hidden>
+        <header class="screen-head">
+          <div>
+            <h1 class="screen-title" data-i18n="titleDesempenho">Desempenho</h1>
+            <p class="screen-sub" data-i18n="subDesempenho">Leitura ao vivo desta máquina. O que não puder ser lido aparece como sem medição.</p>
+          </div>
+          <span class="state-tag info" id="perf-source-tag">Ao vivo</span>
+        </header>
+
+        <div class="perf-strip">
+          <div class="perf-box is-primary">
+            <span class="tech-label" data-i18n="lblCpu">CPU</span>
+            <div class="perf-val num" id="perf-cpu-val">--</div>
+            <div class="track-bar" id="perf-cpu-bar-wrap" hidden><div class="track-fill" id="perf-cpu-bar"></div></div>
+            <div class="perf-sub" id="perf-cpu-sub">sem medição</div>
+          </div>
+          <div class="perf-box">
+            <span class="tech-label" data-i18n="lblRam">Memória RAM</span>
+            <div class="perf-val num" id="perf-ram-val">--</div>
+            <div class="track-bar" id="perf-ram-bar-wrap" hidden><div class="track-fill" id="perf-ram-bar"></div></div>
+            <div class="perf-sub num" id="perf-ram-sub">sem medição</div>
+          </div>
+          <div class="perf-box">
+            <span class="tech-label" data-i18n="lblGpu">GPU</span>
+            <div class="perf-val num" id="perf-gpu-val">--</div>
+            <div class="track-bar" id="perf-gpu-bar-wrap" hidden><div class="track-fill" id="perf-gpu-bar"></div></div>
+            <div class="perf-sub num" id="perf-gpu-sub">sem medição</div>
+          </div>
+        </div>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secTopProcs">Processos com mais memória agora</h2>
+            <span class="section-note num" id="perf-updated-at">--</span>
+          </div>
+          <div id="perf-top-list">
+            <div class="empty-box" data-i18n="perfWaiting">Aguardando leitura ao vivo...</div>
+          </div>
+        </section>
+      </section>
+
+      <!-- 6. APLICATIVOS -->
+      <section class="screen" id="screen-aplicativos" hidden>
+        <header class="screen-head">
+          <div>
+            <h1 class="screen-title" data-i18n="titleAplicativos">Perfil por aplicativo</h1>
+            <p class="screen-sub" data-i18n="subAplicativos">Estado instalado e aberto dos editores detectados, com os módulos dedicados e gerais que se aplicam a cada um.</p>
+          </div>
+          <button class="btn" type="button" data-screen="modulos" data-i18n="btnReviewPlan">Revisar módulos</button>
+        </header>
+
+        <section class="section-block">
+          <div id="apps-profile-list">
+            <div class="empty-box" data-i18n="waitingRead">Aguardando a leitura da máquina.</div>
+          </div>
+        </section>
+      </section>
+
+      <footer class="stage-footer">
+        <span data-i18n="footerLocal">Servidor local em 127.0.0.1. Nenhuma informação sai deste PC.</span>
+        <span class="num" id="footer-mode">MIT</span>
+      </footer>
+    </main>
+  </div>
+
+  <script src="assets/model.js"></script>
+  <script>
+    'use strict';
+
+    // Todo POST leva este cabecalho: o servidor recusa o que vier sem ele.
+    const FF_HEADERS = { 'Content-Type': 'application/json', 'X-FrameForge': '1' };
+
+    const esc = s => String(s === null || s === undefined ? '' : s)
+      .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    // <sse-reader>
+    function createSseReader(onEvent) {
+      const decoder = new TextDecoder();
+      let buf = '';
+      const drain = (final) => {
+        const lines = buf.split('\n');
+        buf = final ? '' : lines.pop();
+        lines.forEach(line => {
+          line = line.trim();
+          if (!line.startsWith('data: ')) return;
+          let data;
+          try { data = JSON.parse(line.slice(6)); } catch (e) { return; }
+          onEvent(data);
+        });
+      };
+      return {
+        push(bytes) { buf += decoder.decode(bytes, { stream: true }); drain(false); },
+        end() { buf += decoder.decode(); drain(true); }
+      };
+    }
+    // </sse-reader>
+
+    // ---------- 6-language i18n dictionary ----------
+    const I18N = {
+      'pt-BR': {
+        langName: 'Português (BR)',
+        descriptor: 'Otimizador de Windows para edição de vídeo e transmissão',
+        slogan: 'Mede antes de mexer.',
+        loadingMsg: 'Lendo a máquina. Nada será alterado nesta etapa.',
+        stepServer: 'Servidor local 127.0.0.1',
+        stepHardware: 'Leitura de hardware e perfil',
+        stepAdmin: 'Permissão de administrador',
+        continueApp: 'Abrir painel',
+        retryRead: 'Ler novamente',
+        cancel: 'Cancelar',
+        confirm: 'Confirmar',
+        close: 'Fechar',
+        navInicio: 'Início',
+        navModulos: 'Módulos',
+        navExecucao: 'Execução',
+        navHistorico: 'Histórico',
+        navDesempenho: 'Desempenho',
+        navAplicativos: 'Aplicativos',
+        titleInicio: 'Perfil da máquina',
+        subInicio: 'Leitura local feita agora. Nenhuma configuração foi alterada.',
+        btnRescan: 'Ler novamente',
+        btnReviewPlan: 'Revisar módulos',
+        tagReadOnly: 'Só leitura',
+        nonAdminMsg: 'Permissão de administrador indisponível. O programa segue só com leitura e simulação.',
+        demoMsg: 'Modo de demonstração ativo. Nenhuma alteração real é aplicada nesta máquina.',
+        tagMachine: 'Leitura',
+        lblMachineSummary: 'Resumo da leitura',
+        lblSystemType: 'Tipo',
+        lblStability: 'Estabilidade (30 dias)',
+        lblRecommended: 'Ponto de partida',
+        secHardware: 'Hardware e estado do Windows',
+        localOnlyNote: 'Lido localmente em 127.0.0.1',
+        secSkips: 'Itens pulados nesta máquina',
+        waitingRead: 'Aguardando a leitura da máquina.',
+        noSkips: 'Nada fica de fora: a leitura não encontrou motivo para pular nenhum item.',
+        titleModulos: 'Módulos',
+        subModulos: 'Veja o selo de reversibilidade e a prévia antes de alterar qualquer configuração.',
+        secPreset: 'Ponto de partida',
+        lblDryRun: 'Simular sem alterar',
+        btnSelectDefault: 'Selecionar padrão',
+        btnClearAll: 'Desligar tudo',
+        btnApplyPlan: 'Aplicar o plano',
+        btnSimulatePlan: 'Simular o plano',
+        secModulesList: 'Ajustes disponíveis',
+        revLegend: 'Desfaz = volta pelo diário | Sem volta = permanente',
+        badgeAuto: 'Desfaz',
+        badgeParcial: 'Parcial',
+        badgeSemVolta: 'Sem volta',
+        swOn: 'Ligado',
+        swOff: 'Desligado',
+        swSkipped: 'Pulado',
+        swWaiting: 'Conferindo',
+        btnPrevia: 'Prévia',
+        previaNothing: 'Nada foi alterado.',
+        titleExecucao: 'Execução',
+        subExecucao: 'Cada mudança entra no diário antes de ser aplicada. Previsto e medido aparecem separados.',
+        btnOpenHistory: 'Abrir histórico',
+        execEmpty: 'Nenhuma execução iniciada nesta sessão. Escolha os módulos e clique em Aplicar o plano ou Simular.',
+        slowHint: 'Algumas etapas, como limpeza de componentes (DISM), podem levar vários minutos. Não interrompa.',
+        secExecItems: 'Itens registrados',
+        colItem: 'Item',
+        colPlanned: 'Previsto',
+        colMeasured: 'Medido',
+        colRev: 'Reversibilidade',
+        secExecSummary: 'Resumo da execução',
+        tagReboot: 'Reinício',
+        rebootNote: 'Reinicie o computador quando puder para que todos os ajustes entrem em vigor. Nada reinicia sozinho.',
+        btnRebootNow: 'Reiniciar o PC agora',
+        rebooting: 'Reiniciando em 10s...',
+        titleHistorico: 'Histórico',
+        btnRefresh: 'Atualizar',
+        btnUndoAll: 'Desfazer tudo',
+        btnUndoRun: 'Desfazer execução',
+        btnUndoItem: 'Desfazer',
+        tagUndo: 'Desfazer',
+        histLoading: 'Carregando execuções do diário...',
+        histEmpty: 'Nenhuma execução registrada no diário ainda.',
+        colBefore: 'Antes',
+        colAfter: 'Depois',
+        colState: 'Estado',
+        colAction: 'Ação',
+        noMeasure: 'sem medição',
+        titleDesempenho: 'Desempenho',
+        subDesempenho: 'Leitura ao vivo desta máquina. O que não puder ser lido aparece como sem medição.',
+        lblCpu: 'CPU',
+        lblRam: 'Memória RAM',
+        lblGpu: 'GPU',
+        secTopProcs: 'Processos com mais memória agora',
+        perfWaiting: 'Aguardando leitura ao vivo...',
+        titleAplicativos: 'Perfil por aplicativo',
+        subAplicativos: 'Estado instalado e aberto dos editores detectados, com os módulos dedicados e gerais que se aplicam a cada um.',
+        footerLocal: 'Servidor local em 127.0.0.1. Nenhuma informação sai deste PC.',
+        appOpen: 'Aberto',
+        appInstalled: 'Instalado',
+        appNotFound: 'Não encontrado',
+        dedicatedLabel: 'Dedicados',
+        generalLabel: 'Gerais',
+        noDedicated: 'Nenhum módulo exclusivo; usa os ajustes gerais do sistema.',
+        selectAtLeastOne: 'Selecione pelo menos um módulo antes de continuar.',
+        confirmApplyTitle: 'Confirmar aplicação do plano',
+        confirmSimTitle: 'Confirmar simulação (nada será alterado)',
+        confirmUndoTitle: 'Confirmar desfazer',
+        planSummary: (n, irrev) => `Plano: ${n} mudança(s) selecionada(s).`,
+        planIrrev: (irrev) => `${irrev} não têm volta e estão marcadas.`
+      },
+      'en': {
+        langName: 'English',
+        descriptor: 'Windows optimizer for video editing and streaming',
+        slogan: 'Measure before touching.',
+        loadingMsg: 'Reading this machine. Nothing will be changed in this step.',
+        stepServer: 'Local server 127.0.0.1',
+        stepHardware: 'Hardware and profile scan',
+        stepAdmin: 'Administrator privileges',
+        continueApp: 'Open dashboard',
+        retryRead: 'Scan again',
+        cancel: 'Cancel',
+        confirm: 'Confirm',
+        close: 'Close',
+        navInicio: 'Overview',
+        navModulos: 'Modules',
+        navExecucao: 'Execution',
+        navHistorico: 'History',
+        navDesempenho: 'Performance',
+        navAplicativos: 'Apps',
+        titleInicio: 'Machine profile',
+        subInicio: 'Local readout taken just now. No settings have been changed.',
+        btnRescan: 'Scan again',
+        btnReviewPlan: 'Review modules',
+        tagReadOnly: 'Read only',
+        nonAdminMsg: 'Administrator permission is unavailable. Running in read-only and dry-run mode.',
+        demoMsg: 'Demo mode active. No real changes are applied to this machine.',
+        tagMachine: 'Readout',
+        lblMachineSummary: 'Scan summary',
+        lblSystemType: 'Form factor',
+        lblStability: 'Stability (30 days)',
+        lblRecommended: 'Starting preset',
+        secHardware: 'Hardware and Windows state',
+        localOnlyNote: 'Read locally on 127.0.0.1',
+        secSkips: 'Items skipped on this machine',
+        waitingRead: 'Waiting for machine scan.',
+        noSkips: 'Nothing skipped: no safety reason found to exclude any item.',
+        titleModulos: 'Modules',
+        subModulos: 'Check the reversibility badge and preview before changing any setting.',
+        secPreset: 'Starting preset',
+        lblDryRun: 'Dry-run (no changes)',
+        btnSelectDefault: 'Select defaults',
+        btnClearAll: 'Turn all off',
+        btnApplyPlan: 'Apply plan',
+        btnSimulatePlan: 'Simulate plan',
+        secModulesList: 'Available adjustments',
+        revLegend: 'Reversible = journal undo | Permanent = no undo',
+        badgeAuto: 'Reversible',
+        badgeParcial: 'Partial',
+        badgeSemVolta: 'Permanent',
+        swOn: 'On',
+        swOff: 'Off',
+        swSkipped: 'Skipped',
+        swWaiting: 'Checking',
+        btnPrevia: 'Preview',
+        previaNothing: 'Nothing was changed.',
+        titleExecucao: 'Execution',
+        subExecucao: 'Every change is written to the journal before applying. Planned and measured are shown separately.',
+        btnOpenHistory: 'Open history',
+        execEmpty: 'No run started in this session. Select modules and click Apply plan or Simulate.',
+        slowHint: 'Some steps, such as component cleanup (DISM), can take several minutes. Do not interrupt.',
+        secExecItems: 'Recorded items',
+        colItem: 'Item',
+        colPlanned: 'Planned',
+        colMeasured: 'Measured',
+        colRev: 'Reversibility',
+        secExecSummary: 'Run summary',
+        tagReboot: 'Reboot',
+        rebootNote: 'Restart your computer when convenient for all changes to take full effect. Nothing restarts automatically.',
+        btnRebootNow: 'Restart PC now',
+        rebooting: 'Restarting in 10s...',
+        titleHistorico: 'History',
+        btnRefresh: 'Refresh',
+        btnUndoAll: 'Undo all',
+        btnUndoRun: 'Undo run',
+        btnUndoItem: 'Undo',
+        tagUndo: 'Undo',
+        histLoading: 'Loading journal runs...',
+        histEmpty: 'No runs recorded in the journal yet.',
+        colBefore: 'Before',
+        colAfter: 'After',
+        colState: 'State',
+        colAction: 'Action',
+        noMeasure: 'no measurement',
+        titleDesempenho: 'Performance',
+        subDesempenho: 'Live readout from this machine. Unavailable metrics show as no measurement.',
+        lblCpu: 'CPU',
+        lblRam: 'RAM Memory',
+        lblGpu: 'GPU',
+        secTopProcs: 'Top memory processes right now',
+        perfWaiting: 'Waiting for live readout...',
+        titleAplicativos: 'Per-app profile',
+        subAplicativos: 'Installed and running state of detected editors, with dedicated and general modules.',
+        footerLocal: 'Local server on 127.0.0.1. No data leaves this PC.',
+        appOpen: 'Running',
+        appInstalled: 'Installed',
+        appNotFound: 'Not found',
+        dedicatedLabel: 'Dedicated',
+        generalLabel: 'General',
+        noDedicated: 'No dedicated module; uses general system adjustments.',
+        selectAtLeastOne: 'Turn on at least one module before continuing.',
+        confirmApplyTitle: 'Confirm applying plan',
+        confirmSimTitle: 'Confirm dry-run (nothing will change)',
+        confirmUndoTitle: 'Confirm undo',
+        planSummary: (n) => `Plan: ${n} module(s) selected.`,
+        planIrrev: (irrev) => `${irrev} are permanent and marked.`
+      },
+      'es': {
+        langName: 'Español',
+        descriptor: 'Optimizador de Windows para edición de vídeo y transmisión',
+        slogan: 'Mide antes de tocar.',
+        loadingMsg: 'Leyendo el equipo. Nada se modificará en esta etapa.',
+        stepServer: 'Servidor local 127.0.0.1',
+        stepHardware: 'Lectura de hardware y perfil',
+        stepAdmin: 'Permisos de administrador',
+        continueApp: 'Abrir panel',
+        retryRead: 'Leer de nuevo',
+        cancel: 'Cancelar',
+        confirm: 'Confirmar',
+        close: 'Cerrar',
+        navInicio: 'Inicio',
+        navModulos: 'Módulos',
+        navExecucao: 'Ejecución',
+        navHistorico: 'Historial',
+        navDesempenho: 'Rendimiento',
+        navAplicativos: 'Aplicaciones',
+        titleInicio: 'Perfil del equipo',
+        subInicio: 'Lectura local tomada ahora. Ninguna configuración fue alterada.',
+        btnRescan: 'Leer de nuevo',
+        btnReviewPlan: 'Revisar módulos',
+        tagReadOnly: 'Solo lectura',
+        nonAdminMsg: 'Sin permisos de administrador. El programa sigue en modo solo lectura y simulación.',
+        demoMsg: 'Modo demostración activo. No se aplican cambios reales.',
+        tagMachine: 'Lectura',
+        lblMachineSummary: 'Resumen de lectura',
+        lblSystemType: 'Tipo',
+        lblStability: 'Estabilidad (30 días)',
+        lblRecommended: 'Punto de partida',
+        secHardware: 'Hardware y estado de Windows',
+        localOnlyNote: 'Leído localmente en 127.0.0.1',
+        secSkips: 'Elementos omitidos en este equipo',
+        waitingRead: 'Esperando lectura del equipo.',
+        noSkips: 'Nada omitido: no hubo motivo para excluir elementos.',
+        titleModulos: 'Módulos',
+        subModulos: 'Revise el sello de reversibilidad y la vista previa antes de aplicar.',
+        secPreset: 'Punto de partida',
+        lblDryRun: 'Simular sin alterar',
+        btnSelectDefault: 'Predeterminados',
+        btnClearAll: 'Apagar todo',
+        btnApplyPlan: 'Aplicar plan',
+        btnSimulatePlan: 'Simular plan',
+        secModulesList: 'Ajustes disponibles',
+        revLegend: 'Reversible = diario | Sin retorno = permanente',
+        badgeAuto: 'Reversible',
+        badgeParcial: 'Parcial',
+        badgeSemVolta: 'Sin retorno',
+        swOn: 'Activo',
+        swOff: 'Apagado',
+        swSkipped: 'Omitido',
+        swWaiting: 'Verificando',
+        btnPrevia: 'Vista previa',
+        previaNothing: 'Nada fue alterado.',
+        titleExecucao: 'Ejecución',
+        subExecucao: 'Cada cambio se registra antes de aplicarse. Previsto y medido aparecen separados.',
+        btnOpenHistory: 'Abrir historial',
+        execEmpty: 'Sin ejecuciones en esta sesión.',
+        slowHint: 'Algunas etapas (DISM) pueden tardar varios minutos. No interrumpa.',
+        secExecItems: 'Elementos registrados',
+        colItem: 'Elemento',
+        colPlanned: 'Previsto',
+        colMeasured: 'Medido',
+        colRev: 'Reversibilidad',
+        secExecSummary: 'Resumen',
+        tagReboot: 'Reinicio',
+        rebootNote: 'Reinicie el equipo cuando pueda para aplicar por completo. Nada reinicia solo.',
+        btnRebootNow: 'Reiniciar PC ahora',
+        rebooting: 'Reiniciando en 10s...',
+        titleHistorico: 'Historial',
+        btnRefresh: 'Actualizar',
+        btnUndoAll: 'Deshacer todo',
+        btnUndoRun: 'Deshacer ejecución',
+        btnUndoItem: 'Deshacer',
+        tagUndo: 'Deshacer',
+        histLoading: 'Cargando diario...',
+        histEmpty: 'Aún no hay ejecuciones en el diario.',
+        colBefore: 'Antes',
+        colAfter: 'Después',
+        colState: 'Estado',
+        colAction: 'Acción',
+        noMeasure: 'sin medición',
+        titleDesempenho: 'Rendimiento',
+        subDesempenho: 'Lectura en vivo de este equipo. Lo que no se lee aparece como sin medición.',
+        lblCpu: 'CPU',
+        lblRam: 'Memoria RAM',
+        lblGpu: 'GPU',
+        secTopProcs: 'Procesos con más memoria ahora',
+        perfWaiting: 'Esperando lectura en vivo...',
+        titleAplicativos: 'Perfil por aplicación',
+        subAplicativos: 'Estado instalado y abierto de los editores detectados.',
+        footerLocal: 'Servidor local en 127.0.0.1. Ningún dato sale de este PC.',
+        appOpen: 'Abierto',
+        appInstalled: 'Instalado',
+        appNotFound: 'No encontrado',
+        dedicatedLabel: 'Dedicados',
+        generalLabel: 'Generales',
+        noDedicated: 'Sin módulo exclusivo; usa los ajustes generales.',
+        selectAtLeastOne: 'Active al menos un módulo antes de continuar.',
+        confirmApplyTitle: 'Confirmar aplicación del plan',
+        confirmSimTitle: 'Confirmar simulación',
+        confirmUndoTitle: 'Confirmar deshacer',
+        planSummary: (n) => `Plan: ${n} módulo(s) seleccionado(s).`,
+        planIrrev: (irrev) => `${irrev} sin retorno y marcados.`
+      },
+      'fr': {
+        langName: 'Français',
+        descriptor: 'Optimiseur Windows pour le montage vidéo et la diffusion',
+        slogan: 'Mesurer avant de toucher.',
+        loadingMsg: 'Lecture de la machine en cours. Rien ne sera modifié à cette étape.',
+        stepServer: 'Serveur local 127.0.0.1',
+        stepHardware: 'Lecture du matériel et du profil',
+        stepAdmin: 'Droits administrateur',
+        continueApp: 'Ouvrir le panneau',
+        retryRead: 'Relire la machine',
+        cancel: 'Annuler',
+        confirm: 'Confirmer',
+        close: 'Fermer',
+        navInicio: 'Aperçu',
+        navModulos: 'Modules',
+        navExecucao: 'Exécution',
+        navHistorico: 'Historique',
+        navDesempenho: 'Performances',
+        navAplicativos: 'Applications',
+        titleInicio: 'Profil de la machine',
+        subInicio: 'Lecture locale effectuée maintenant. Aucun réglage modifié.',
+        btnRescan: 'Relire',
+        btnReviewPlan: 'Vérifier les modules',
+        tagReadOnly: 'Lecture seule',
+        nonAdminMsg: 'Droits administrateur indisponibles. Mode lecture seule et simulation actif.',
+        demoMsg: 'Mode démonstration actif. Aucune modification réelle ne sera appliquée.',
+        tagMachine: 'Lecture',
+        lblMachineSummary: 'Résumé du diagnostic',
+        lblSystemType: 'Format',
+        lblStability: 'Stabilité (30 jours)',
+        lblRecommended: 'Profil conseillé',
+        secHardware: 'Matériel et état Windows',
+        localOnlyNote: 'Lu localement sur 127.0.0.1',
+        secSkips: 'Éléments ignorés sur cette machine',
+        waitingRead: 'En attente de lecture de la machine.',
+        noSkips: 'Aucun élément ignoré par mesure de sécurité.',
+        titleModulos: 'Modules',
+        subModulos: 'Consultez la réversibilité et l aperçu avant toute modification.',
+        secPreset: 'Point de départ',
+        lblDryRun: 'Simuler sans modifier',
+        btnSelectDefault: 'Sélection par défaut',
+        btnClearAll: 'Tout désactiver',
+        btnApplyPlan: 'Appliquer le plan',
+        btnSimulatePlan: 'Simuler le plan',
+        secModulesList: 'Réglages disponibles',
+        revLegend: 'Réversible = journal | Irréversible = permanent',
+        badgeAuto: 'Réversible',
+        badgeParcial: 'Partiel',
+        badgeSemVolta: 'Irréversible',
+        swOn: 'Actif',
+        swOff: 'Éteint',
+        swSkipped: 'Ignoré',
+        swWaiting: 'Vérification',
+        btnPrevia: 'Aperçu',
+        previaNothing: 'Aucune modification effectuée.',
+        titleExecucao: 'Exécution',
+        subExecucao: 'Chaque changement est journalisé avant exécution. Prévu et mesuré sont séparés.',
+        btnOpenHistory: 'Ouvrir l historique',
+        execEmpty: 'Aucune exécution lancée durant cette session.',
+        slowHint: 'Certaines étapes (DISM) peuvent prendre plusieurs minutes. Ne pas interrompre.',
+        secExecItems: 'Éléments enregistrés',
+        colItem: 'Élément',
+        colPlanned: 'Prévu',
+        colMeasured: 'Mesuré',
+        colRev: 'Réversibilité',
+        secExecSummary: 'Résumé de l exécution',
+        tagReboot: 'Redémarrage',
+        rebootNote: 'Redémarrez votre ordinateur lorsque vous le souhaitez. Aucun redémarrage automatique.',
+        btnRebootNow: 'Redémarrer maintenant',
+        rebooting: 'Redémarrage dans 10s...',
+        titleHistorico: 'Historique',
+        btnRefresh: 'Actualiser',
+        btnUndoAll: 'Tout annuler',
+        btnUndoRun: 'Annuler l exécution',
+        btnUndoItem: 'Annuler',
+        tagUndo: 'Annulation',
+        histLoading: 'Chargement du journal...',
+        histEmpty: 'Aucune exécution dans le journal pour le moment.',
+        colBefore: 'Avant',
+        colAfter: 'Après',
+        colState: 'État',
+        colAction: 'Action',
+        noMeasure: 'sans mesure',
+        titleDesempenho: 'Performances',
+        subDesempenho: 'Lecture en direct de cette machine. Les valeurs indisponibles affichent sans mesure.',
+        lblCpu: 'Processeur',
+        lblRam: 'Mémoire RAM',
+        lblGpu: 'Carte graphique',
+        secTopProcs: 'Processus les plus gourmands en mémoire',
+        perfWaiting: 'En attente de lecture en direct...',
+        titleAplicativos: 'Profil par application',
+        subAplicativos: 'État installé et actif des logiciels de montage détectés.',
+        footerLocal: 'Serveur local sur 127.0.0.1. Aucune donnée ne quitte ce PC.',
+        appOpen: 'Ouvert',
+        appInstalled: 'Installé',
+        appNotFound: 'Introuvable',
+        dedicatedLabel: 'Dédiés',
+        generalLabel: 'Généraux',
+        noDedicated: 'Aucun module dédié; utilise les réglages généraux.',
+        selectAtLeastOne: 'Activez au moins un module avant de continuer.',
+        confirmApplyTitle: 'Confirmer l application du plan',
+        confirmSimTitle: 'Confirmer la simulation',
+        confirmUndoTitle: 'Confirmer l annulation',
+        planSummary: (n) => `Plan : ${n} module(s) sélectionné(s).`,
+        planIrrev: (irrev) => `${irrev} irréversible(s) et signalé(s).`
+      },
+      'de': {
+        langName: 'Deutsch',
+        descriptor: 'Windows-Optimierer für Videoschnitt und Livestreaming',
+        slogan: 'Messen vor dem Ändern.',
+        loadingMsg: 'System wird gelesen. In diesem Schritt wird nichts geändert.',
+        stepServer: 'Lokaler Server 127.0.0.1',
+        stepHardware: 'Hardware- und Profilanalyse',
+        stepAdmin: 'Administratorrechte',
+        continueApp: 'Übersicht öffnen',
+        retryRead: 'Erneut lesen',
+        cancel: 'Abbrechen',
+        confirm: 'Bestätigen',
+        close: 'Schließen',
+        navInicio: 'Übersicht',
+        navModulos: 'Module',
+        navExecucao: 'Ausführung',
+        navHistorico: 'Verlauf',
+        navDesempenho: 'Leistung',
+        navAplicativos: 'Programme',
+        titleInicio: 'Systemprofil',
+        subInicio: 'Lokale Messung von eben. Es wurden keine Einstellungen geändert.',
+        btnRescan: 'Erneut lesen',
+        btnReviewPlan: 'Module prüfen',
+        tagReadOnly: 'Nur Lesen',
+        nonAdminMsg: 'Keine Administratorrechte verfügbar. Nur Lese- und Simulationsmodus aktiv.',
+        demoMsg: 'Demomodus aktiv. Es werden keine echten Änderungen angewendet.',
+        tagMachine: 'Analyse',
+        lblMachineSummary: 'Analysebericht',
+        lblSystemType: 'Gerätetyp',
+        lblStability: 'Stabilität (30 Tage)',
+        lblRecommended: 'Startprofil',
+        secHardware: 'Hardware und Windows-Status',
+        localOnlyNote: 'Lokal gelesen auf 127.0.0.1',
+        secSkips: 'Auf diesem System übersprungen',
+        waitingRead: 'Warte auf Systemanalyse.',
+        noSkips: 'Nichts übersprungen: kein Sicherheitsgrund für Ausschlüsse gefunden.',
+        titleModulos: 'Module',
+        subModulos: 'Reversibilität und Vorschau vor jeder Änderung prüfen.',
+        secPreset: 'Startprofil',
+        lblDryRun: 'Simulation ohne Änderung',
+        btnSelectDefault: 'Standard wählen',
+        btnClearAll: 'Alle ausschalten',
+        btnApplyPlan: 'Plan anwenden',
+        btnSimulatePlan: 'Plan simulieren',
+        secModulesList: 'Verfügbare Anpassungen',
+        revLegend: 'Umkehrbar = Journal | Dauerhaft = kein Zurück',
+        badgeAuto: 'Umkehrbar',
+        badgeParcial: 'Teilweise',
+        badgeSemVolta: 'Dauerhaft',
+        swOn: 'Ein',
+        swOff: 'Aus',
+        swSkipped: 'Übersprungen',
+        swWaiting: 'Prüft',
+        btnPrevia: 'Vorschau',
+        previaNothing: 'Nichts wurde geändert.',
+        titleExecucao: 'Ausführung',
+        subExecucao: 'Jede Änderung wird vorher protokolliert. Geplant und gemessen sind getrennt.',
+        btnOpenHistory: 'Verlauf öffnen',
+        execEmpty: 'In dieser Sitzung wurde noch kein Durchlauf gestartet.',
+        slowHint: 'Einige Schritte (DISM) können mehrere Minuten dauern. Nicht abbrechen.',
+        secExecItems: 'Protokollierte Einträge',
+        colItem: 'Eintrag',
+        colPlanned: 'Geplant',
+        colMeasured: 'Gemessen',
+        colRev: 'Umkehrbarkeit',
+        secExecSummary: 'Zusammenfassung',
+        tagReboot: 'Neustart',
+        rebootNote: 'Starten Sie den PC bei Gelegenheit neu. Es erfolgt kein automatischer Neustart.',
+        btnRebootNow: 'PC jetzt neu starten',
+        rebooting: 'Neustart in 10s...',
+        titleHistorico: 'Verlauf',
+        btnRefresh: 'Aktualisieren',
+        btnUndoAll: 'Alles rückgängig',
+        btnUndoRun: 'Durchlauf rückgängig',
+        btnUndoItem: 'Rückgängig',
+        tagUndo: 'Rückgängig',
+        histLoading: 'Journal wird geladen...',
+        histEmpty: 'Noch keine Durchläufe im Journal gespeichert.',
+        colBefore: 'Vorher',
+        colAfter: 'Nachher',
+        colState: 'Status',
+        colAction: 'Aktion',
+        noMeasure: 'keine Messung',
+        titleDesempenho: 'Leistung',
+        subDesempenho: 'Live-Messung dieses Systems. Nicht lesbare Werte zeigen keine Messung.',
+        lblCpu: 'Prozessor',
+        lblRam: 'Arbeitsspeicher',
+        lblGpu: 'Grafikkarte',
+        secTopProcs: 'Prozesse mit dem höchsten Speicherbedarf',
+        perfWaiting: 'Warte auf Live-Messung...',
+        titleAplicativos: 'Programmprofil',
+        subAplicativos: 'Installations- und Laufstatus erkannter Videoprogramme.',
+        footerLocal: 'Lokaler Server auf 127.0.0.1. Keine Daten verlassen diesen PC.',
+        appOpen: 'Läuft',
+        appInstalled: 'Installiert',
+        appNotFound: 'Nicht gefunden',
+        dedicatedLabel: 'Spezifisch',
+        generalLabel: 'Allgemein',
+        noDedicated: 'Kein eigenes Modul; nutzt allgemeine Systemanpassungen.',
+        selectAtLeastOne: 'Bitte mindestens ein Modul aktivieren.',
+        confirmApplyTitle: 'Plan anwenden bestätigen',
+        confirmSimTitle: 'Simulation bestätigen',
+        confirmUndoTitle: 'Rückgängig bestätigen',
+        planSummary: (n) => `Plan: ${n} Modul(e) ausgewählt.`,
+        planIrrev: (irrev) => `${irrev} dauerhaft und markiert.`
+      },
+      'zh-Hans': {
+        langName: '简体中文',
+        descriptor: '面向视频剪辑与直播推流的 Windows 优化工具',
+        slogan: '先测量，再调整。',
+        loadingMsg: '正在读取本机信息。此阶段不会修改任何设置。',
+        stepServer: '本地服务 127.0.0.1',
+        stepHardware: '硬件与系统配置读取',
+        stepAdmin: '管理员权限检查',
+        continueApp: '进入面板',
+        retryRead: '重新读取',
+        cancel: '取消',
+        confirm: '确认',
+        close: '关闭',
+        navInicio: '概览',
+        navModulos: '模块',
+        navExecucao: '执行',
+        navHistorico: '历史',
+        navDesempenho: '性能',
+        navAplicativos: '应用',
+        titleInicio: '本机概况',
+        subInicio: '刚刚完成的本地读取。尚未更改任何设置。',
+        btnRescan: '重新读取',
+        btnReviewPlan: '检查模块',
+        tagReadOnly: '只读模式',
+        nonAdminMsg: '未获取管理员权限。当前仅支持读取和模拟运行。',
+        demoMsg: '演示模式已开启。不会对本机应用真实修改。',
+        tagMachine: '读取',
+        lblMachineSummary: '读取摘要',
+        lblSystemType: '设备类型',
+        lblStability: '稳定性 (30天)',
+        lblRecommended: '建议预设',
+        secHardware: '硬件与 Windows 状态',
+        localOnlyNote: '本地读取于 127.0.0.1',
+        secSkips: '本机自动跳过的项目',
+        waitingRead: '正在等待本机读取。',
+        noSkips: '无跳过项：未发现需要排除的安全风险。',
+        titleModulos: '模块',
+        subModulos: '应用前可查看可逆性标记和更改预览。',
+        secPreset: '起始预设',
+        lblDryRun: '模拟运行（不修改）',
+        btnSelectDefault: '选择默认',
+        btnClearAll: '全部关闭',
+        btnApplyPlan: '应用方案',
+        btnSimulatePlan: '模拟方案',
+        secModulesList: '可用调整项',
+        revLegend: '可撤销 = 日志恢复 | 不可逆 = 永久',
+        badgeAuto: '可撤销',
+        badgeParcial: '部分可逆',
+        badgeSemVolta: '不可逆',
+        swOn: '开启',
+        swOff: '关闭',
+        swSkipped: '已跳过',
+        swWaiting: '检查中',
+        btnPrevia: '预览',
+        previaNothing: '尚未进行任何修改。',
+        titleExecucao: '执行',
+        subExecucao: '每项更改在执行前都会写入日志。计划与实测分开显示。',
+        btnOpenHistory: '查看历史',
+        execEmpty: '本次会话尚未开始执行。请选择模块并点击应用或模拟。',
+        slowHint: '部分步骤（如 DISM 清理）可能需要数分钟，请勿中断。',
+        secExecItems: '已记录项目',
+        colItem: '项目',
+        colPlanned: '计划',
+        colMeasured: '实测',
+        colRev: '可逆性',
+        secExecSummary: '执行摘要',
+        tagReboot: '重启',
+        rebootNote: '方便时请重启电脑以使全部更改生效。不会自动重启。',
+        btnRebootNow: '立即重启电脑',
+        rebooting: '10秒后重启...',
+        titleHistorico: '历史',
+        btnRefresh: '刷新',
+        btnUndoAll: '全部撤销',
+        btnUndoRun: '撤销此次执行',
+        btnUndoItem: '撤销',
+        tagUndo: '撤销',
+        histLoading: '正在加载日志...',
+        histEmpty: '日志中尚无执行记录。',
+        colBefore: '修改前',
+        colAfter: '修改后',
+        colState: '状态',
+        colAction: '操作',
+        noMeasure: '无测量值',
+        titleDesempenho: '性能',
+        subDesempenho: '本机实时读取。无法读取的指标会显示无测量值。',
+        lblCpu: '处理器',
+        lblRam: '内存',
+        lblGpu: '显卡',
+        secTopProcs: '当前内存占用最高的进程',
+        perfWaiting: '正在等待实时读取...',
+        titleAplicativos: '应用配置',
+        subAplicativos: '已检测视频软件的安装与运行状态及对应模块。',
+        footerLocal: '本地服务运行于 127.0.0.1。数据不会离开本机。',
+        appOpen: '运行中',
+        appInstalled: '已安装',
+        appNotFound: '未找到',
+        dedicatedLabel: '专属模块',
+        generalLabel: '通用模块',
+        noDedicated: '无专属模块；使用系统通用调整。',
+        selectAtLeastOne: '请先至少开启一个模块。',
+        confirmApplyTitle: '确认应用方案',
+        confirmSimTitle: '确认模拟运行',
+        confirmUndoTitle: '确认撤销',
+        planSummary: (n) => `方案：已选择 ${n} 个模块。`,
+        planIrrev: (irrev) => `其中 ${irrev} 项不可逆并已标记。`
+      }
+    };
+
+    let currentLang = 'pt-BR';
+    const t = (key) => (I18N[currentLang] && I18N[currentLang][key]) || I18N['pt-BR'][key] || key;
+
+    // ---------- Application State ----------
+    const M = window.FFModel;
+    let machineData = null;
+    let selectedIds = new Set(M.DEFAULT_ON);
+    let activePresetId = 'max';
+    let dryRunMode = false;
+    let expandedPreview = new Set();
+    let currentScreen = 'inicio';
+    let currentRun = null;
+    let livePerf = null;
+    let perfTimer = null;
+    let journalData = null;
+
+    // ---------- Toast & Modal helpers (zero alert/confirm) ----------
+    function showToast(msg, level = 'warn') {
+      const box = document.getElementById('global-toast');
+      box.className = 'callout is-' + level;
+      document.getElementById('toast-tag').textContent = level === 'danger' ? 'Erro' : level === 'ok' ? 'OK' : 'Aviso';
+      document.getElementById('toast-msg').textContent = msg;
+      box.hidden = false;
+    }
+    document.getElementById('toast-close').addEventListener('click', () => {
+      document.getElementById('global-toast').hidden = true;
+    });
+
+    function openConfirmModal(title, bodyHtml, confirmLabel, onConfirm) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const titleEl = document.getElementById('modal-title');
+      const bodyEl = document.getElementById('modal-body');
+      const okBtn = document.getElementById('modal-confirm');
+      const cancelBtn = document.getElementById('modal-cancel');
+
+      titleEl.textContent = title;
+      bodyEl.innerHTML = bodyHtml;
+      okBtn.textContent = confirmLabel || t('confirm');
+      backdrop.hidden = false;
+      okBtn.focus();
+
+      const cleanup = () => {
+        backdrop.hidden = true;
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+        document.removeEventListener('keydown', onKey);
+      };
+      const onKey = (ev) => {
+        if (ev.key === 'Escape') cleanup();
+      };
+      document.addEventListener('keydown', onKey);
+      cancelBtn.onclick = cleanup;
+      okBtn.onclick = () => { cleanup(); onConfirm(); };
+    }
+
+    // ---------- Custom Dropdown controller ----------
+    function wireDropdown(wrapId, triggerId, menuId, onSelect) {
+      const wrap = document.getElementById(wrapId);
+      const trigger = document.getElementById(triggerId);
+      const menu = document.getElementById(menuId);
+
+      const close = () => {
+        trigger.setAttribute('aria-expanded', 'false');
+        menu.classList.remove('open');
+      };
+      const open = () => {
+        trigger.setAttribute('aria-expanded', 'true');
+        menu.classList.add('open');
+      };
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (menu.classList.contains('open')) close(); else open();
+      });
+      menu.addEventListener('click', (e) => {
+        const opt = e.target.closest('[role="option"]');
+        if (!opt) return;
+        onSelect(opt);
+        close();
+        trigger.focus();
+      });
+      wrap.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { close(); trigger.focus(); }
+      });
+      document.addEventListener('click', (e) => {
+        if (!wrap.contains(e.target)) close();
+      });
+    }
+
+    // ---------- i18n application ----------
+    function applyLanguage(lang) {
+      if (!I18N[lang]) lang = 'pt-BR';
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      document.getElementById('lang-current').textContent = I18N[lang].langName;
+      document.querySelectorAll('#lang-menu [role="option"]').forEach(opt => {
+        opt.setAttribute('aria-selected', opt.dataset.lang === lang ? 'true' : 'false');
+      });
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.dataset.i18n;
+        if (typeof I18N[lang][key] === 'string') el.textContent = I18N[lang][key];
+      });
+      renderInicio();
+      renderPresetControls();
+      renderModules();
+      renderExecution();
+      renderHistory();
+      renderPerf();
+      renderApps();
+    }
+
+    wireDropdown('lang-dd', 'lang-trigger', 'lang-menu', (opt) => {
+      applyLanguage(opt.dataset.lang);
+    });
+
+    // ---------- Navigation ----------
+    const SCREENS = ['inicio', 'modulos', 'execucao', 'historico', 'desempenho', 'aplicativos'];
+    function showScreen(id) {
+      if (!SCREENS.includes(id)) id = 'inicio';
+      currentScreen = id;
+      SCREENS.forEach(s => {
+        document.getElementById('screen-' + s).hidden = s !== id;
+      });
+      document.querySelectorAll('nav.rail-nav .nav-btn').forEach(btn => {
+        if (btn.dataset.screen === id) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
+      if (id === 'historico') loadJournal();
+      if (id === 'desempenho' || id === 'aplicativos') startPerfPolling();
+      else stopPerfPolling();
+      window.scrollTo(0, 0);
+    }
+
+    document.querySelectorAll('[data-screen]').forEach(el => {
+      el.addEventListener('click', () => showScreen(el.dataset.screen));
+    });
+
+    // ---------- Entrada (Splash / Loading by real events) ----------
+    function aoEvento(step, state, label) {
+      const row = document.querySelector(`.entrada-step[data-step="${step}"]`);
+      if (!row) return;
+      row.classList.remove('done', 'fail');
+      const tag = row.querySelector('[data-step-state]');
+      tag.className = 'state-tag';
+      if (state === 'ok') { row.classList.add('done'); tag.classList.add('ok'); }
+      else if (state === 'warn') { tag.classList.add('warn'); }
+      else if (state === 'fail') { row.classList.add('fail'); tag.classList.add('danger'); }
+      else { tag.classList.add('info'); }
+      tag.textContent = label;
+    }
+
+    function closeEntrada() {
+      const ov = document.getElementById('entrada');
+      ov.classList.add('closing');
+      setTimeout(() => { ov.hidden = true; }, 220);
+    }
+    document.getElementById('entrada-continue').addEventListener('click', closeEntrada);
+    document.getElementById('entrada-retry').addEventListener('click', () => loadHardware(true));
+    document.getElementById('rescan-btn').addEventListener('click', () => loadHardware(false));
+
+    // ---------- Reversibility Badge SVG hatch helper ----------
+    function renderRevBadge(undo) {
+      if (undo === 'auto') {
+        return `<span class="rev-badge rev-auto"><span>${esc(t('badgeAuto'))}</span></span>`;
+      }
+      if (undo === 'parcial') {
+        return `<span class="rev-badge rev-parcial"><span>${esc(t('badgeParcial'))}</span></span>`;
+      }
+      // Hatched Sem volta badge referencing the single global #ff-hatch SVG pattern
+      const hatchSvg = `<svg class="rev-hatch-svg" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 24"><rect width="100" height="24" fill="url(#ff-hatch)"/></svg>`;
+      return `<span class="rev-badge rev-semvolta">${hatchSvg}<span>${esc(t('badgeSemVolta'))}</span></span>`;
+    }
+
+    // ---------- Previa value estimator (before -> after) ----------
+    function getModulePrevia(modId) {
+      const hw = machineData || {};
+      const plans = {
+        '381b4222-f694-41f0-9685-ff5bb260df2e': 'Equilibrado',
+        '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c': 'Alto desempenho',
+        'a1841308-3541-4fab-bc81-f71556f20b4a': 'Economia de energia'
+      };
+      switch (modId) {
+        case 'power': return { from: plans[String(hw.powerPlan || '').toLowerCase()] || 'Plano atual', to: 'Alto desempenho (AC 100 %)' };
+        case 'hibernation': return { from: hw.hibernateEnabled === true ? 'Ligada' : hw.hibernateEnabled === false ? 'Desligada' : 'Estado atual', to: 'Desligada' };
+        case 'registry': return { from: 'MenuShowDelay 400 ms', to: 'MenuShowDelay 0 ms' };
+        case 'services': return { from: 'Automático / Manual', to: 'Desativado (lista segura)' };
+        case 'network': return { from: 'Padrão TCP Windows', to: 'CTCP / RSS / Ack imediato' };
+        case 'temp': return { from: 'Pastas TEMP preenchidas', to: 'Removido (sem volta)' };
+        case 'diskcleanup': return { from: 'Cache Update + WinSxS + Lixeira', to: 'Limpo via DISM (sem volta)' };
+        case 'ssdopt': return { from: hw.diskType === 'HDD' ? 'HDD fragmentado' : 'SSD (LastAccess ativo)', to: hw.diskType === 'HDD' ? 'Desfragmentado' : 'TRIM executado' };
+        case 'telemetry': return { from: 'Coleta padrão Windows', to: 'AllowTelemetry 0' };
+        case 'startup': return { from: 'Apps pesados no boot', to: 'Removidos da inicialização' };
+        case 'pagefile': return { from: hw.memoryPressure && hw.memoryPressure.pagefileSystemManaged ? 'Gerenciado pelo sistema' : 'Tamanho manual / atual', to: 'Gerenciado pelo sistema' };
+        case 'defender': return { from: 'Varredura padrão', to: 'Exclusão CapCut e OBS' };
+        case 'updates': return { from: 'Automático', to: 'Manual' };
+        case 'video': return { from: 'GPU Priority padrão', to: 'GPU Priority 8 / CPU 6' };
+        case 'background': return { from: 'Apps Loja em segundo plano', to: 'Desativado' };
+        case 'boot': return { from: 'Timeout 30 s', to: 'Timeout 3 s' };
+        case 'priority': return { from: 'Prioridade Normal', to: 'Tarefa a cada 5 min: Alta' };
+        case 'gpu': return { from: (hw.gpu && hw.gpu.vendor) ? hw.gpu.vendor + ' padrão' : 'Padrão do driver', to: 'Preferir desempenho' };
+        case 'hags': return { from: hw.hagsMode === 2 ? 'Ligado (2)' : hw.hagsMode === 1 ? 'Desligado (1)' : 'Padrão do driver', to: 'Ligado (2)' };
+        default: return { from: 'Atual', to: 'Ajustado' };
+      }
+    }
+
+    // ---------- Load Hardware (/hardware) ----------
+    async function loadHardware(isInitial) {
+      if (isInitial) {
+        aoEvento('server', 'ok', 'OK');
+        aoEvento('hardware', 'info', 'Lendo...');
+      }
+      try {
+        const res = await fetch('/hardware');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        machineData = await res.json();
+
+        const server = machineData.server || {};
+        const isElevated = !!server.elevated;
+        const isDemo = !!server.demo;
+
+        if (!isElevated || isDemo) {
+          dryRunMode = true;
+          updateDryRunSwitch();
         }
-        document.querySelectorAll('[data-screen]').forEach(b => b.addEventListener('click', () => showScreen(b.dataset.screen)));
-        showScreen(location.hash.slice(1));
-        // Abrir direto em #tela faz o navegador rolar ate a secao: volta ao topo depois.
-        window.addEventListener('load', () => window.scrollTo(0, 0));
-        // A tela Execucao mostra o que esta rodando ou o ultimo resultado.
-        function showRun(title) {
-            document.getElementById('exec-empty').hidden = true;
-            if (title) results.querySelector('.results-title').lastChild.textContent = ' ' + title;
-            showScreen('execucao');
-        }
-        // Todo POST leva este cabecalho: o servidor recusa o que vier sem ele.
-        const FF_HEADERS = { 'Content-Type': 'application/json', 'X-FrameForge': '1' };
 
-        // Leitor do fluxo de eventos do /optimize. Uma leitura da rede pode
-        // cortar um evento (ou um caractere acentuado) no meio: o que sobra
-        // sem quebra de linha fica guardado ate a proxima leitura.
-        // <sse-reader>
-        function createSseReader(onEvent) {
-            const decoder = new TextDecoder();
-            let buf = '';
-            const drain = (final) => {
-                const lines = buf.split('\n');
-                buf = final ? '' : lines.pop();
-                lines.forEach(line => {
-                    line = line.trim();
-                    if (!line.startsWith('data: ')) return;
-                    let data;
-                    try { data = JSON.parse(line.slice(6)); } catch (e) { return; }
-                    onEvent(data);
-                });
-            };
-            return {
-                push(bytes) { buf += decoder.decode(bytes, { stream: true }); drain(false); },
-                end() { buf += decoder.decode(); drain(true); }
-            };
-        }
-        // </sse-reader>
-
-        const presets = [
-            {
-                id: 'max',
-                title: 'Máximo Desempenho',
-                desc: 'Todas as 18 otimizações. Recomendado para máquinas dedicadas a produção de vídeo.',
-                items: options.filter(o => !o.optIn).map(o => o.id)
-            },
-            {
-                id: 'editing',
-                title: 'Edição de Vídeo',
-                desc: 'CapCut, DaVinci Resolve e Premiere. Foco em CPU, disco e renderização.',
-                items: ['power', 'hibernation', 'registry', 'services', 'temp', 'diskcleanup', 'ssdopt', 'pagefile', 'defender', 'video', 'boot', 'gpu']
-            },
-            {
-                id: 'streaming',
-                title: 'Streaming ao Vivo',
-                desc: 'OBS Studio e transmissão em tempo real. Foco em rede, GPU e prioridade de processo.',
-                items: ['power', 'registry', 'services', 'network', 'defender', 'video', 'background', 'priority', 'gpu', 'boot']
-            },
-            {
-                id: 'privacy',
-                title: 'Privacidade e Essencial',
-                desc: 'Limpeza e privacidade, sem mexer em registro de performance ou drivers.',
-                items: ['telemetry', 'services', 'updates', 'background', 'temp', 'diskcleanup']
-            }
-        ];
-
-        const presetGrid = document.getElementById('preset-grid');
-        presets.forEach(preset => {
-            const div = document.createElement('div');
-            div.className = 'preset-item';
-            div.dataset.id = preset.id;
-            div.innerHTML = `
-                <div class="preset-title">${preset.title}</div>
-                <div class="preset-desc">${preset.desc}</div>
-                <div class="preset-count">${preset.items.length} de ${options.length} otimizações</div>
-            `;
-            div.addEventListener('click', () => applyPreset(preset));
-            presetGrid.appendChild(div);
-        });
-
-        function applyPreset(preset) {
-            document.querySelectorAll('.preset-item').forEach(el => {
-                el.classList.toggle('selected', el.dataset.id === preset.id);
-            });
-            document.querySelectorAll('.option-item').forEach(el => {
-                el.classList.toggle('active', preset.items.includes(el.dataset.id));
-            });
+        const adminBanner = document.getElementById('admin-banner');
+        const adminText = document.getElementById('admin-banner-text');
+        if (isDemo) {
+          adminBanner.hidden = false;
+          adminText.textContent = t('demoMsg');
+          document.getElementById('footer-mode').textContent = 'DEMO | MIT';
+        } else if (!isElevated) {
+          adminBanner.hidden = false;
+          adminText.textContent = t('nonAdminMsg');
+          document.getElementById('footer-mode').textContent = 'READ-ONLY | MIT';
+        } else {
+          adminBanner.hidden = true;
+          document.getElementById('footer-mode').textContent = 'ADMIN | MIT';
         }
 
-        const grid = document.getElementById('options-grid');
-        const selectAllBtn = document.getElementById('select-all');
-        const deselectAllBtn = document.getElementById('deselect-all');
-        const optimizeBtn = document.getElementById('optimize-btn');
-        const progressContainer = document.getElementById('progress-container');
-        const progressBar = document.getElementById('progress-bar');
-        const statusText = document.getElementById('status-text');
-        const results = document.getElementById('results');
-        const resultsList = document.getElementById('results-list');
-
-        // Render options
-        options.forEach(opt => {
-            const div = document.createElement('div');
-            div.className = `option-item ${opt.checked ? 'active' : ''}`;
-            div.dataset.id = opt.id;
-            div.innerHTML = `
-                <div class="checkbox">
-                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M20 6L9 17L4 12" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </div>
-                <div class="option-content">
-                    <div class="option-title">${opt.title}</div>
-                    <div class="option-desc">${opt.desc}</div>
-                </div>
-            `;
-            div.addEventListener('click', () => toggleOption(div));
-            grid.appendChild(div);
-        });
-
-        // Preset "Maximo Desempenho" reflete o estado inicial (tudo marcado)
-        document.querySelector('.preset-item[data-id="max"]').classList.add('selected');
-
-        // Deteccao de hardware: roda na carga da pagina, sem precisar de admin.
-        // Recomenda um preset com base nos apps de video/streaming encontrados,
-        // mas nunca forca: so pre-seleciona o que o usuario pode trocar depois.
-        (async () => {
-            const hwGrid = document.getElementById('hardware-grid');
-            const hwRec = document.getElementById('hardware-recommendation');
-            try {
-                const res = await fetch('/hardware');
-                if (!res.ok) throw new Error('falha na deteccao');
-                const hw = await res.json();
-
-                const diskLabel = hw.diskType === 'SSD' ? 'SSD' : hw.diskType === 'HDD' ? 'HDD' : 'Não identificado';
-                const apps = [
-                    { key: 'davinci', label: 'DaVinci Resolve' },
-                    { key: 'premiere', label: 'Premiere Pro' },
-                    { key: 'capcut', label: 'CapCut' },
-                    { key: 'obs', label: 'OBS Studio' }
-                ];
-                const appTags = apps.map(a =>
-                    `<span class="app-tag ${hw.apps && hw.apps[a.key] ? 'found' : ''}">${a.label} · ${hw.apps && hw.apps[a.key] ? 'instalado' : 'não encontrado'}</span>`
-                ).join('');
-
-                hwGrid.innerHTML = `
-                    <div class="hardware-item">
-                        <div class="hardware-label">Disco (C:)</div>
-                        <div class="hardware-value">${diskLabel}</div>
-                    </div>
-                    <div class="hardware-item">
-                        <div class="hardware-label">Memória RAM</div>
-                        <div class="hardware-value">${hw.ramGB ? hw.ramGB + ' GB' : 'Não identificado'}</div>
-                    </div>
-                    <div class="hardware-item">
-                        <div class="hardware-label">Processador</div>
-                        <div class="hardware-value">${esc(hw.cpuName || 'Não identificado')}</div>
-                    </div>
-                    <div class="hardware-item">
-                        <div class="hardware-label">GPU</div>
-                        <div class="hardware-value">${esc((hw.gpu && hw.gpu.name) || 'Não identificado')}</div>
-                    </div>
-                    <div class="hardware-item" style="grid-column: 1 / -1;">
-                        <div class="hardware-label">Editores e transmissão</div>
-                        <div>${appTags}</div>
-                    </div>
-                `;
-
-                // Perfil da maquina: lido antes de mexer. null = nao foi possivel ler.
-                const known = v => v !== null && v !== undefined;
-                const yesNo = v => !known(v) ? 'Não identificado' : (v ? 'Sim' : 'Não');
-                const mem = hw.memoryPressure || {};
-                const inst = hw.instability || {};
-                const top = (hw.topApps && hw.topApps.byCpu) || [];
-                const vendor = hw.vendorPowerTool;
-                const profileItems = [
-                    ['Tipo', !known(hw.isLaptop) ? 'Não identificado' : (hw.isLaptop ? 'Notebook' + (hw.onBattery ? ' (na bateria)' : '') : 'Desktop')],
-                    ['Estabilidade (30 dias)', known(inst.kernelPower41) && known(inst.whea) ? `${inst.kernelPower41} reinícios inesperados, ${inst.whea} eventos WHEA` : 'Não identificado'],
-                    ['Memória virtual', (known(mem.commitGB) ? `${mem.commitGB} de ${mem.commitLimitGB} GB em uso` : 'Não identificado') + (known(mem.resourceExhaustionEvents) ? `, ${mem.resourceExhaustionEvents} esgotamentos em 30 dias` : '')],
-                    ['PageFile gerenciado pelo sistema', yesNo(mem.pagefileSystemManaged)],
-                    ['Busca do Windows em uso', yesNo(hw.usesSearch)],
-                    ['Transparência ligada', yesNo(hw.transparencyOn)],
-                    ['Hibernação ligada', yesNo(hw.hibernateEnabled)],
-                    ['HAGS', hw.hagsMode === 2 ? 'Ligado' : hw.hagsMode === 1 ? 'Desligado' : 'Padrão do driver'],
-                    ['Utilitário do fabricante', !known(vendor) ? 'Não identificado' : (vendor.length ? vendor.join(', ') : 'Nenhum')],
-                    ['Mais tempo de CPU agora', top.length ? top.map(p => p.name).join(', ') : 'Não identificado']
-                ];
-                hwGrid.innerHTML += profileItems.map(([label, value]) => `
-                    <div class="hardware-item">
-                        <div class="hardware-label">${esc(label)}</div>
-                        <div class="hardware-value">${esc(value)}</div>
-                    </div>`).join('');
-
-                // O que NAO sera feito nesta maquina, e por que, antes de aplicar.
-                machineSkips = Array.isArray(hw.skips) ? hw.skips : [];
-                const notices = Array.isArray(hw.notices) ? hw.notices : [];
-                document.getElementById('skip-list').innerHTML = machineSkips.length
-                    ? machineSkips.map(s => `<div class="row"><div><h3>${esc(s.label)}</h3><p>${esc(s.reason)}</p></div><span class="muted">Pulado</span></div>`).join('')
-                    : '<div class="empty">Nada fica de fora: a leitura não encontrou motivo para pular nenhum item.</div>';
-                const noticeBox = document.getElementById('machine-notice');
-                if (notices.length || machineSkips.length) {
-                    noticeBox.innerHTML = notices.map(n => `<p>${esc(n)}</p>`).join('')
-                        + (machineSkips.length ? `<p>${machineSkips.length} item(ns) ficam de fora nesta máquina. O motivo de cada um está na tela Plano.</p>` : '');
-                    noticeBox.hidden = false;
-                }
-
-                // Recomendacao: edicao de video tem prioridade sobre streaming
-                // quando ambos os tipos de app estao presentes, pois o preset
-                // "editing" ja cobre GPU/disco/boot que streaming tambem usa.
-                const hasEditing = hw.apps && (hw.apps.davinci || hw.apps.premiere || hw.apps.capcut);
-                const hasStreaming = hw.apps && hw.apps.obs;
-                let recommendedId = null;
-                let recommendedText = '';
-
-                if (hasEditing && hasStreaming) {
-                    recommendedId = 'editing';
-                    recommendedText = 'Detectamos apps de edição e de streaming. Recomendamos o preset "Edição de Vídeo" primeiro — ele já cobre GPU, disco e boot que o streaming também usa.';
-                } else if (hasEditing) {
-                    recommendedId = 'editing';
-                    recommendedText = 'Detectamos um editor de vídeo instalado. Recomendamos o preset "Edição de Vídeo".';
-                } else if (hasStreaming) {
-                    recommendedId = 'streaming';
-                    recommendedText = 'Detectamos o OBS Studio instalado. Recomendamos o preset "Streaming ao Vivo".';
-                }
-
-                if (recommendedId) {
-                    const presetEl = document.querySelector(`.preset-item[data-id="${recommendedId}"]`);
-                    const presetObj = presets.find(p => p.id === recommendedId);
-                    if (presetEl && presetObj) {
-                        applyPreset(presetObj);
-                    }
-                    hwRec.textContent = recommendedText;
-                    hwRec.style.display = 'block';
-                }
-            } catch (e) {
-                hwGrid.innerHTML = '<p class="muted">Não foi possível ler a máquina. Os itens que dependem da leitura serão pulados por segurança.</p>';
-                document.getElementById('skip-list').innerHTML = '<div class="empty">Leitura falhou: energia, hibernação, busca e efeitos visuais serão pulados por segurança ao aplicar.</div>';
-            }
-        })();
-
-        function toggleOption(element) {
-            element.classList.toggle('active');
-            document.querySelectorAll('.preset-item').forEach(el => el.classList.remove('selected'));
+        const recId = M.recommendPreset(machineData.apps);
+        if (recId && isInitial) {
+          selectPreset(recId);
         }
 
-        selectAllBtn.addEventListener('click', () => {
-            const optIn = options.filter(o => o.optIn).map(o => o.id);
-            document.querySelectorAll('.option-item').forEach(el => {
-                el.classList.toggle('active', !optIn.includes(el.dataset.id));
-            });
-            document.querySelectorAll('.preset-item').forEach(el => {
-                el.classList.toggle('selected', el.dataset.id === 'max');
-            });
+        if (isInitial) {
+          aoEvento('hardware', 'ok', 'OK');
+          aoEvento('admin', isElevated ? 'ok' : 'warn', isElevated ? 'Admin' : t('tagReadOnly'));
+          setTimeout(closeEntrada, 360);
+        }
+      } catch (e) {
+        machineData = null;
+        if (isInitial) {
+          aoEvento('hardware', 'fail', 'Erro');
+          aoEvento('admin', 'warn', t('noMeasure'));
+          document.getElementById('entrada-msg').textContent = 'Não foi possível ler a máquina. Itens que dependem da leitura serão pulados por segurança.';
+          document.getElementById('entrada-actions').hidden = false;
+        } else {
+          showToast('Não foi possível ler a máquina. Itens dependentes ficam pulados por segurança.', 'danger');
+        }
+      }
+      renderInicio();
+      renderPresetControls();
+      renderModules();
+      renderApps();
+      loadJournal();
+    }
+
+    // ---------- Render 1: Inicio ----------
+    function renderInicio() {
+      const hw = machineData;
+      const specGrid = document.getElementById('hardware-spec-grid');
+      const skipList = document.getElementById('inicio-skip-list');
+      const noticeBox = document.getElementById('machine-notice');
+      const noticeBody = document.getElementById('machine-notice-body');
+
+      if (!hw) {
+        document.getElementById('hero-skips').textContent = '--';
+        document.getElementById('hero-verdict').textContent = 'Leitura indisponível. Itens que dependem do hardware serão pulados por segurança.';
+        document.getElementById('hero-type').textContent = t('noMeasure');
+        document.getElementById('hero-stability').textContent = t('noMeasure');
+        document.getElementById('hero-preset').textContent = t('noMeasure');
+        specGrid.innerHTML = `<div class="empty-box">${esc(t('waitingRead'))}</div>`;
+        return;
+      }
+
+      const skips = Array.isArray(hw.skips) ? hw.skips : [];
+      const notices = Array.isArray(hw.notices) ? hw.notices : [];
+      const known = v => v !== null && v !== undefined;
+      const yesNo = v => !known(v) ? t('noMeasure') : (v ? 'Sim' : 'Não');
+      const mem = hw.memoryPressure || {};
+      const inst = hw.instability || {};
+      const vendor = hw.vendorPowerTool;
+      const top = (hw.topApps && hw.topApps.byCpu) || [];
+
+      document.getElementById('hero-skips').innerHTML = `${skips.length}<span class="hero-metric-unit">${skips.length === 1 ? 'item pulado' : 'itens pulados'}</span>`;
+      document.getElementById('hero-verdict').textContent = skips.length
+        ? `${skips.length} ajuste(s) ficam de fora nesta máquina por segurança. Veja o motivo de cada um abaixo.`
+        : t('noSkips');
+
+      document.getElementById('hero-type').textContent = !known(hw.isLaptop)
+        ? t('noMeasure')
+        : (hw.isLaptop ? 'Notebook' + (hw.onBattery ? ' (bateria)' : ' (tomada)') : 'Desktop');
+
+      document.getElementById('hero-stability').textContent = known(inst.kernelPower41) && known(inst.whea)
+        ? `KP41: ${inst.kernelPower41} | WHEA: ${inst.whea}`
+        : t('noMeasure');
+
+      const recId = M.recommendPreset(hw.apps);
+      const recPreset = M.PRESETS.find(p => p.id === recId);
+      document.getElementById('hero-preset').textContent = recPreset ? recPreset.title : 'Máquina dedicada';
+
+      if (notices.length) {
+        noticeBody.innerHTML = notices.map(n => `<p>${esc(n)}</p>`).join('');
+        noticeBox.hidden = false;
+      } else {
+        noticeBox.hidden = true;
+      }
+
+      const rows = [
+        ['Processador', hw.cpuName || t('noMeasure')],
+        ['GPU', (hw.gpu && hw.gpu.name) || t('noMeasure')],
+        ['Memória RAM', known(hw.ramGB) ? `${hw.ramGB} GB` : t('noMeasure')],
+        ['Disco (C:)', hw.diskType || t('noMeasure')],
+        ['Memória virtual', known(mem.commitGB) ? `${mem.commitGB} / ${mem.commitLimitGB} GB (${mem.resourceExhaustionEvents ?? 0} esgotamentos)` : t('noMeasure')],
+        ['PageFile pelo sistema', yesNo(mem.pagefileSystemManaged)],
+        ['Busca do Windows em uso', yesNo(hw.usesSearch)],
+        ['Transparência ligada', yesNo(hw.transparencyOn)],
+        ['Hibernação ligada', yesNo(hw.hibernateEnabled)],
+        ['HAGS', hw.hagsMode === 2 ? 'Ligado' : hw.hagsMode === 1 ? 'Desligado' : 'Padrão do driver'],
+        ['Utilitário do fabricante', !known(vendor) ? t('noMeasure') : (vendor.length ? vendor.join(', ') : 'Nenhum')],
+        ['Mais tempo de CPU', top.length ? top.slice(0, 4).map(p => p.name).join(', ') : t('noMeasure')]
+      ];
+
+      specGrid.innerHTML = rows.map(([k, v]) => `
+        <div class="spec-row">
+          <span class="spec-k">${esc(k)}</span>
+          <span class="spec-v num">${esc(v)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('skip-count-note').textContent = `${skips.length} item(ns)`;
+      skipList.innerHTML = skips.length
+        ? skips.map(s => `
+          <div class="spec-row">
+            <div>
+              <div style="font-weight:700;">${esc(s.label)}</div>
+              <div class="section-note">${esc(s.reason)}</div>
+            </div>
+            <span class="state-tag warn">${esc(t('swSkipped'))}</span>
+          </div>
+        `).join('')
+        : `<div class="empty-box">${esc(t('noSkips'))}</div>`;
+    }
+
+    // ---------- Render 2: Presets & Modules ----------
+    function selectPreset(id) {
+      const p = M.PRESETS.find(x => x.id === id);
+      if (!p) return;
+      activePresetId = p.id;
+      selectedIds = new Set(p.items);
+      renderPresetControls();
+      renderModules();
+    }
+
+    function renderPresetControls() {
+      const seg = document.getElementById('preset-seg');
+      const active = M.PRESETS.find(p => p.id === activePresetId);
+      document.getElementById('preset-active-desc').textContent = active ? active.desc : 'Seleção manual de módulos.';
+
+      seg.innerHTML = M.PRESETS.map(p => `
+        <button class="seg-btn" type="button" role="tab" data-preset="${esc(p.id)}" aria-selected="${p.id === activePresetId ? 'true' : 'false'}">
+          ${esc(p.title)}
+        </button>
+      `).join('');
+
+      seg.querySelectorAll('.seg-btn').forEach(btn => {
+        btn.addEventListener('click', () => selectPreset(btn.dataset.preset));
+      });
+    }
+
+    function updateDryRunSwitch() {
+      const sw = document.getElementById('dryrun-switch');
+      const wrap = document.getElementById('dryrun-wrap');
+      sw.setAttribute('aria-checked', dryRunMode ? 'true' : 'false');
+      wrap.classList.toggle('is-on', dryRunMode);
+      const server = (machineData && machineData.server) || {};
+      const forcedDry = !!server.demo || (machineData && !server.elevated);
+      sw.disabled = forcedDry;
+      document.getElementById('apply-plan-btn').textContent = dryRunMode ? t('btnSimulatePlan') : t('btnApplyPlan');
+    }
+
+    document.getElementById('dryrun-switch').addEventListener('click', () => {
+      const server = (machineData && machineData.server) || {};
+      if (server.demo || (machineData && !server.elevated)) return;
+      dryRunMode = !dryRunMode;
+      updateDryRunSwitch();
+    });
+
+    document.getElementById('select-default-btn').addEventListener('click', () => selectPreset('max'));
+    document.getElementById('clear-all-btn').addEventListener('click', () => {
+      activePresetId = '';
+      selectedIds.clear();
+      renderPresetControls();
+      renderModules();
+    });
+
+    function renderModules() {
+      const plan = M.buildPlan(machineData, [...selectedIds]);
+      const list = document.getElementById('modules-list');
+
+      const activeSelected = plan.filter(p => p.selected && p.state !== 'skip' && p.state !== 'unread');
+      const irrevCount = activeSelected.filter(p => p.undo === 'nenhum').length;
+      document.getElementById('nav-mod-count').textContent = String(activeSelected.length);
+      document.getElementById('plan-summary').textContent = I18N[currentLang].planSummary(activeSelected.length, irrevCount);
+      document.getElementById('plan-irrev-note').textContent = I18N[currentLang].planIrrev(irrevCount);
+      updateDryRunSwitch();
+
+      list.innerHTML = plan.map(mod => {
+        const isSkipped = mod.state === 'skip' || mod.state === 'unread';
+        const isChecked = mod.selected && !isSkipped;
+        const showPrevia = expandedPreview.has(mod.id);
+        const previa = getModulePrevia(mod.id);
+        const stateLabel = isSkipped ? t('swSkipped') : (isChecked ? t('swOn') : t('swOff'));
+
+        let reasonHtml = '';
+        if (isSkipped && mod.reason) {
+          reasonHtml = `<div class="mod-reason">${esc(t('swSkipped'))}: ${esc(mod.reason)}</div>`;
+        } else if (mod.state === 'partial' && mod.parts.length) {
+          reasonHtml = `<div class="mod-reason">${mod.parts.map(pt => `${esc(pt.label)}: ${esc(pt.reason)}`).join(' | ')}</div>`;
+        }
+
+        const previaHtml = showPrevia ? `
+          <div class="previa-box">
+            <div class="previa-meta">
+              <span class="previa-tag">${esc(t('btnPrevia'))}</span>
+              <span class="section-note">${esc(t('previaNothing'))}</span>
+            </div>
+            <div class="previa-flow">
+              <span class="previa-val num">${esc(previa.from)}</span>
+              <svg class="previa-arrow" viewBox="0 0 24 14" fill="none" aria-hidden="true">
+                <path d="M2 7H20M15 2L21 7L15 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+              </svg>
+              <span class="previa-val after num">${esc(previa.to)}</span>
+            </div>
+          </div>
+        ` : '';
+
+        return `
+          <div class="mod-row ${isSkipped ? 'is-skipped' : ''}" data-mod-id="${esc(mod.id)}">
+            <div>
+              <div class="mod-head">
+                <span class="mod-title">${esc(mod.title)}</span>
+                ${renderRevBadge(mod.undo)}
+                ${mod.optIn ? '<span class="state-tag info">Opcional</span>' : ''}
+              </div>
+              <p class="mod-desc">${esc(mod.what)}</p>
+              ${reasonHtml}
+            </div>
+            <div class="mod-right">
+              <div class="rocker-wrap ${isChecked ? 'is-on' : ''}">
+                <span class="rocker-state-text">${esc(stateLabel)}</span>
+                <button class="rocker" type="button" role="switch"
+                  aria-checked="${isChecked ? 'true' : 'false'}"
+                  aria-label="${esc(mod.title)}"
+                  data-toggle-mod="${esc(mod.id)}"
+                  ${isSkipped ? 'disabled' : ''}>
+                  <span class="rocker-paddle">
+                    <span class="rocker-half rocker-o">
+                      <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                    </span>
+                    <span class="rocker-half rocker-i">
+                      <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2V9.8" stroke="currentColor" stroke-width="1.8"/></svg>
+                      <span class="rocker-led" aria-hidden="true"></span>
+                    </span>
+                  </span>
+                </button>
+              </div>
+              <button class="btn btn-sm" type="button" data-previa-mod="${esc(mod.id)}" aria-expanded="${showPrevia ? 'true' : 'false'}">
+                ${esc(t('btnPrevia'))}
+              </button>
+            </div>
+            ${previaHtml}
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-toggle-mod]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.toggleMod;
+          if (selectedIds.has(id)) selectedIds.delete(id);
+          else selectedIds.add(id);
+          activePresetId = '';
+          renderPresetControls();
+          renderModules();
+        });
+      });
+
+      list.querySelectorAll('[data-previa-mod]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.previaMod;
+          if (expandedPreview.has(id)) expandedPreview.delete(id);
+          else expandedPreview.add(id);
+          renderModules();
+        });
+      });
+    }
+
+    // ---------- POST #1: /optimize (SSE) ----------
+    document.getElementById('apply-plan-btn').addEventListener('click', () => {
+      const selected = [...selectedIds];
+      const plan = M.buildPlan(machineData, selected);
+      const activeSelected = plan.filter(p => p.selected && p.state !== 'skip' && p.state !== 'unread');
+      if (activeSelected.length === 0) {
+        showToast(t('selectAtLeastOne'), 'warn');
+        return;
+      }
+      const irrev = activeSelected.filter(p => p.undo === 'nenhum');
+      const skipped = plan.filter(p => p.selected && (p.state === 'skip' || p.state === 'unread'));
+
+      let html = `<p>${dryRunMode ? 'Nenhuma configuração será alterada (modo simulação).' : 'As alterações serão gravadas no diário antes de serem aplicadas.'}</p>`;
+      if (irrev.length) {
+        html += `<p style="margin-top:8px; color:var(--danger);">Sem volta (${irrev.length}): ${irrev.map(x => esc(x.title)).join(', ')}.</p>`;
+      }
+      if (skipped.length) {
+        html += `<p style="margin-top:8px; color:var(--warn);">Pulados nesta máquina (${skipped.length}): ${skipped.map(x => esc(x.title)).join(', ')}.</p>`;
+      }
+
+      openConfirmModal(
+        dryRunMode ? t('confirmSimTitle') : t('confirmApplyTitle'),
+        html,
+        dryRunMode ? t('btnSimulatePlan') : t('btnApplyPlan'),
+        () => runOptimize(selected, dryRunMode)
+      );
+    });
+
+    async function runOptimize(selected, dryRun) {
+      currentRun = M.newRun(dryRun, selected);
+      showScreen('execucao');
+      renderExecution();
+
+      const slowModules = ['diskcleanup', 'ssdopt'];
+      document.getElementById('exec-slow-hint').hidden = !selected.some(id => slowModules.includes(id));
+
+      const applyBtn = document.getElementById('apply-plan-btn');
+      applyBtn.disabled = true;
+
+      try {
+        const body = JSON.stringify({ options: selected, dryRun });
+        const response = await fetch('/optimize', { method: 'POST', headers: FF_HEADERS, body });
+        if (!response.ok) {
+          const problem = await response.json().catch(() => ({}));
+          throw new Error(problem.error || ('HTTP ' + response.status));
+        }
+
+        const sse = createSseReader(ev => {
+          currentRun = M.applyEvent(currentRun, ev);
+          renderExecution();
         });
 
-        // Desfazer: o servidor reverte todas as execucoes ainda nao desfeitas, em
-        // ordem inversa. Nada e enviado alem do POST vazio.
-        document.getElementById('undo-btn').addEventListener('click', async (ev) => {
-            if (!confirm('Desfazer as otimizações?\n\nTodas as execuções ainda não desfeitas são revertidas, da mais nova para a mais antiga: registro, serviços, energia e tarefas voltam ao estado de antes da primeira. Limpezas de arquivos não têm volta.')) {
-                return;
-            }
-            const btn = ev.currentTarget;
-            btn.disabled = true;
-            try {
-                const res = await fetch('/undo', { method: 'POST', headers: FF_HEADERS });
-                const data = await res.json();
-                const lines = data.lines || [data.error || 'Falha ao desfazer'];
-                progressContainer.classList.remove('active');
-                results.classList.add('active');
-                document.getElementById('reboot-note').hidden = true;
-                const rb = document.getElementById('reboot-now-btn');
-                if (rb) rb.style.display = 'none';
-                resultsList.innerHTML = lines.map(l => `<li>${esc(l)}</li>`).join('');
-                showRun('Desfazer');
-            } catch (error) {
-                alert('Erro ao desfazer: ' + error.message);
-            } finally {
-                btn.disabled = false;
-            }
+        const reader = response.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          sse.push(value);
+        }
+        sse.end();
+        loadJournal();
+      } catch (err) {
+        if (currentRun) {
+          currentRun = Object.assign({}, currentRun, { running: false, complete: true, failed: true, status: 'Erro: ' + err.message });
+          renderExecution();
+        }
+        showToast('Erro ao executar: ' + err.message, 'danger');
+      } finally {
+        applyBtn.disabled = false;
+      }
+    }
+
+    function renderExecution() {
+      const emptyPanel = document.getElementById('exec-empty-panel');
+      const livePanel = document.getElementById('exec-live-panel');
+      const itemsPanel = document.getElementById('exec-items-panel');
+      const notesPanel = document.getElementById('exec-notes-panel');
+
+      if (!currentRun) {
+        emptyPanel.hidden = false;
+        livePanel.hidden = true;
+        itemsPanel.hidden = true;
+        notesPanel.hidden = true;
+        return;
+      }
+
+      emptyPanel.hidden = true;
+      livePanel.hidden = false;
+      document.getElementById('exec-heading').textContent = currentRun.dryRun ? 'Simulação (nada alterado)' : 'Execução em andamento';
+      document.getElementById('exec-pct').textContent = `${currentRun.progress} %`;
+      document.getElementById('exec-progressbar').setAttribute('aria-valuenow', String(currentRun.progress));
+      document.getElementById('exec-bar-fill').style.width = `${currentRun.progress}%`;
+      document.getElementById('exec-status').textContent = currentRun.status || 'Preparando...';
+
+      const chips = Object.entries(currentRun.modules).map(([id, st]) => {
+        const mod = M.BY_ID[id];
+        const title = mod ? mod.title : id;
+        return `<span class="exec-chip ${esc(st)}">${esc(title)}: ${esc(st)}</span>`;
+      });
+      document.getElementById('exec-chips').innerHTML = chips.join('');
+
+      if (currentRun.items.length) {
+        itemsPanel.hidden = false;
+        document.getElementById('exec-items-body').innerHTML = currentRun.items.map(item => {
+          const prev = getModulePrevia(item.module);
+          const plannedText = `${prev.from} -> ${prev.to}`;
+          const measuredText = (item.from || item.to)
+            ? `${item.from || t('noMeasure')} -> ${item.to || t('noMeasure')}`
+            : t('noMeasure');
+          const undoKind = item.undo === 'auto' ? 'auto' : 'nenhum';
+          return `
+            <tr>
+              <td><strong>${esc(item.title)}</strong>${item.note ? `<div class="section-note">${esc(item.note)}</div>` : ''}</td>
+              <td class="ba-cell-before num">${esc(plannedText)}</td>
+              <td class="ba-cell-after num">${esc(measuredText)}</td>
+              <td>${renderRevBadge(undoKind)}</td>
+            </tr>
+          `;
+        }).join('');
+      } else {
+        itemsPanel.hidden = true;
+      }
+
+      if (currentRun.complete) {
+        notesPanel.hidden = false;
+        const notes = currentRun.notes.length ? currentRun.notes : [currentRun.status];
+        document.getElementById('exec-notes-list').innerHTML = notes.map(n => `<li style="padding:8px 0; border-bottom:1px solid var(--line);">${esc(n)}</li>`).join('');
+        const rebootBox = document.getElementById('reboot-box');
+        rebootBox.hidden = currentRun.dryRun || currentRun.failed;
+      } else {
+        notesPanel.hidden = true;
+      }
+    }
+
+    // ---------- POST #2: /reboot ----------
+    document.getElementById('reboot-now-btn').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const original = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = t('rebooting');
+      try {
+        const res = await fetch('/reboot', { method: 'POST', headers: FF_HEADERS });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.demo || data.ok === false) {
+          btn.disabled = false;
+          btn.textContent = original;
+          showToast(data.message || data.error || 'Reinício não executado neste modo.', 'warn');
+        }
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = original;
+        showToast('Falha ao solicitar reinício.', 'err');
+      }
+    });
+
+    // ---------- History (/journal) & POST #3 (/undo) ----------
+    async function loadJournal() {
+      try {
+        const res = await fetch('/journal');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        journalData = await res.json();
+        renderHistory();
+      } catch (e) {
+        journalData = null;
+        renderHistory();
+      }
+    }
+
+    document.getElementById('hist-refresh-btn').addEventListener('click', loadJournal);
+
+    async function postUndo(payload) {
+      const fb = document.getElementById('hist-undo-feedback');
+      const linesEl = document.getElementById('hist-undo-lines');
+      try {
+        const body = payload ? JSON.stringify(payload) : '{}';
+        const res = await fetch('/undo', { method: 'POST', headers: FF_HEADERS, body });
+        const data = await res.json();
+        const lines = data.lines || [data.error || 'Falha ao desfazer'];
+        fb.className = 'callout ' + (data.ok ? 'is-ok' : 'is-danger');
+        linesEl.innerHTML = lines.map(l => `<p>${esc(l)}</p>`).join('');
+        fb.hidden = false;
+        await loadJournal();
+      } catch (err) {
+        showToast('Erro ao desfazer: ' + err.message, 'danger');
+      }
+    }
+
+    document.getElementById('undo-all-btn').addEventListener('click', () => {
+      openConfirmModal(
+        t('confirmUndoTitle'),
+        '<p>Todas as execuções pendentes serão revertidas da mais nova para a mais antiga. Itens marcados como Sem volta permanecem inalterados.</p>',
+        t('btnUndoAll'),
+        () => postUndo(null)
+      );
+    });
+
+    function renderHistory() {
+      const container = document.getElementById('hist-runs-container');
+      const folderSub = document.getElementById('hist-folder-sub');
+      const undoAllBtn = document.getElementById('undo-all-btn');
+
+      if (!journalData) {
+        container.innerHTML = `<div class="empty-box">${esc(t('histEmpty'))}</div>`;
+        undoAllBtn.disabled = true;
+        return;
+      }
+
+      folderSub.textContent = `Diário em ${journalData.folder}`;
+      const runs = journalData.runs || [];
+      const totalPending = runs.reduce((acc, r) => acc + (r.pending || 0), 0);
+      document.getElementById('nav-hist-count').textContent = String(runs.length);
+      undoAllBtn.disabled = totalPending === 0;
+
+      if (runs.length === 0) {
+        container.innerHTML = `<div class="empty-box">${esc(t('histEmpty'))}</div>`;
+        return;
+      }
+
+      container.innerHTML = runs.map(run => {
+        if (run.unreadable) {
+          return `
+            <div class="run-card">
+              <div class="run-head">
+                <div><strong>Execução #${esc(run.seq)}</strong> <span class="section-note num">${esc(run.when)}</span></div>
+                <span class="state-tag danger">Ilegível</span>
+              </div>
+              <p class="section-note">Arquivo ${esc(run.file)} não pôde ser lido.</p>
+            </div>
+          `;
+        }
+
+        const rowsHtml = run.entries.map(item => {
+          const canUndo = item.state === 'pendente' && item.undo === 'auto' && !item.blockedBy;
+          let stateHtml = '';
+          if (item.state === 'semvolta') stateHtml = renderRevBadge('nenhum');
+          else if (item.state === 'desfeito') stateHtml = '<span class="state-tag ok">Desfeito</span>';
+          else if (item.state === 'falhou') stateHtml = '<span class="state-tag danger">Falhou</span>';
+          else stateHtml = '<span class="state-tag warn">Pendente</span>';
+
+          let actionHtml = '';
+          if (canUndo) {
+            actionHtml = `<button class="btn btn-sm" type="button" data-undo-file="${esc(run.file)}" data-undo-idx="${item.index}">${esc(t('btnUndoItem'))}</button>`;
+          } else if (item.blockedBy) {
+            actionHtml = `<span class="section-note">Bloqueado por ${esc(item.blockedBy)}</span>`;
+          } else {
+            actionHtml = `<span class="section-note">${item.state === 'semvolta' ? esc(t('badgeSemVolta')) : '--'}</span>`;
+          }
+
+          return `
+            <tr>
+              <td><strong>${esc(item.title)}</strong>${item.note ? `<div class="section-note">${esc(item.note)}</div>` : ''}</td>
+              <td class="ba-cell-before num">${esc(item.from || t('noMeasure'))}</td>
+              <td class="ba-cell-after num">${esc(item.to || t('noMeasure'))}</td>
+              <td>${stateHtml}</td>
+              <td>${actionHtml}</td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <div class="run-card">
+            <div class="run-head">
+              <div>
+                <strong class="num">Execução #${esc(run.seq)}</strong>
+                <span class="section-note num" style="margin-left:8px;">${esc(run.when)}</span>
+                <span class="state-tag ${run.pending ? 'warn' : 'ok'}" style="margin-left:8px;">${run.pending} pendente(s)</span>
+              </div>
+              ${run.pending > 0 ? `<button class="btn btn-sm" type="button" data-undo-run="${esc(run.file)}">${esc(t('btnUndoRun'))}</button>` : ''}
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="ba-table">
+                <thead>
+                  <tr>
+                    <th>${esc(t('colItem'))}</th>
+                    <th>${esc(t('colBefore'))}</th>
+                    <th>${esc(t('colAfter'))}</th>
+                    <th>${esc(t('colState'))}</th>
+                    <th>${esc(t('colAction'))}</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-undo-run]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const file = btn.dataset.undoRun;
+          openConfirmModal(t('confirmUndoTitle'), `<p>Desfazer todos os itens reversíveis de <strong>${esc(file)}</strong>?</p>`, t('btnUndoRun'), () => postUndo({ journal: file }));
         });
+      });
 
-        deselectAllBtn.addEventListener('click', () => {
-            document.querySelectorAll('.option-item').forEach(el => {
-                el.classList.remove('active');
-            });
-            document.querySelectorAll('.preset-item').forEach(el => el.classList.remove('selected'));
+      container.querySelectorAll('[data-undo-file]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const file = btn.dataset.undoFile;
+          const index = Number(btn.dataset.undoIdx);
+          openConfirmModal(t('confirmUndoTitle'), `<p>Desfazer este item do diário <strong>${esc(file)}</strong>?</p>`, t('btnUndoItem'), () => postUndo({ journal: file, index }));
         });
+      });
+    }
 
-        optimizeBtn.addEventListener('click', async () => {
-            const selected = Array.from(document.querySelectorAll('.option-item.active'))
-                .map(el => el.dataset.id);
+    // ---------- Performance (/perf) ----------
+    async function pollPerfOnce() {
+      try {
+        const res = await fetch('/perf');
+        if (!res.ok) return;
+        livePerf = await res.json();
+        renderPerf();
+        if (currentScreen === 'aplicativos') renderApps();
+      } catch (e) { /* keep last known */ }
+    }
 
-            if (selected.length === 0) {
-                alert('Selecione pelo menos uma otimização!');
-                return;
-            }
+    function startPerfPolling() {
+      pollPerfOnce();
+      if (perfTimer) clearInterval(perfTimer);
+      perfTimer = setInterval(pollPerfOnce, 1500);
+    }
 
-            // Mostra, antes de aplicar, o que sera pulado dentre o que foi marcado.
-            const skipped = machineSkips.filter(s => selected.includes(s.module));
-            const skipText = skipped.length
-                ? '\n\nSerão pulados nesta máquina:\n' + skipped.map(s => '- ' + s.label + ': ' + s.reason).join('\n')
-                : '';
-            if (!confirm('Isso vai alterar configurações do Windows.\n\nCada mudança fica registrada num diário e pode ser desfeita depois; um ponto de restauração também será criado.' + skipText + '\n\nContinuar?')) {
-                return;
-            }
+    function stopPerfPolling() {
+      if (perfTimer) { clearInterval(perfTimer); perfTimer = null; }
+    }
 
-            // Show progress
-            progressContainer.classList.add('active');
-            results.classList.remove('active');
-            optimizeBtn.disabled = true;
-            progressBar.style.width = '0%';
-            showRun('');
+    function renderPerf() {
+      const p = livePerf;
+      const nm = t('noMeasure');
+      if (!p) return;
 
-            // Avisa quando houver modulo conhecido por ser lento, para nao
-            // parecer travado (diskcleanup com DISM pode levar varios minutos).
-            const slowModules = ['diskcleanup', 'ssdopt'];
-            document.getElementById('status-hint').style.display =
-                selected.some(id => slowModules.includes(id)) ? 'block' : 'none';
+      document.getElementById('perf-source-tag').textContent = p.demo ? 'Demo' : 'Ao vivo';
+      document.getElementById('perf-updated-at').textContent = new Date().toLocaleTimeString();
 
-            try {
-                const response = await fetch('/optimize', {
-                    method: 'POST',
-                    headers: FF_HEADERS,
-                    body: JSON.stringify({ options: selected })
-                });
-                if (!response.ok) {
-                    const problem = await response.json().catch(() => ({}));
-                    throw new Error(problem.error || ('servidor respondeu ' + response.status));
-                }
+      // CPU
+      const cpuBarWrap = document.getElementById('perf-cpu-bar-wrap');
+      if (typeof p.cpu === 'number') {
+        document.getElementById('perf-cpu-val').textContent = `${p.cpu} %`;
+        document.getElementById('perf-cpu-sub').textContent = 'Uso atual do processador';
+        cpuBarWrap.hidden = false;
+        document.getElementById('perf-cpu-bar').style.width = `${p.cpu}%`;
+      } else {
+        document.getElementById('perf-cpu-val').textContent = '--';
+        document.getElementById('perf-cpu-sub').textContent = nm;
+        cpuBarWrap.hidden = true;
+      }
 
-                const sse = createSseReader(data => {
-                            
-                            if (data.progress !== undefined) {
-                                progressBar.style.width = data.progress + '%';
-                            }
-                            
-                            if (data.status) {
-                                statusText.textContent = data.status;
-                            }
+      // RAM
+      const ramBarWrap = document.getElementById('perf-ram-bar-wrap');
+      if (p.ram && typeof p.ram.percent === 'number') {
+        document.getElementById('perf-ram-val').textContent = `${p.ram.percent} %`;
+        document.getElementById('perf-ram-sub').textContent = `${p.ram.usedGB} / ${p.ram.totalGB} GB`;
+        ramBarWrap.hidden = false;
+        document.getElementById('perf-ram-bar').style.width = `${p.ram.percent}%`;
+      } else {
+        document.getElementById('perf-ram-val').textContent = '--';
+        document.getElementById('perf-ram-sub').textContent = nm;
+        ramBarWrap.hidden = true;
+      }
 
-                            if (data.complete) {
-                                progressContainer.classList.remove('active');
-                                results.classList.add('active');
-                                document.getElementById('reboot-note').hidden = false;
-                                results.querySelector('.results-title').lastChild.textContent = ' Resultado da otimização';
-                                resultsList.innerHTML = (data.results || []).map(r => `<li>${esc(r)}</li>`).join('');
+      // GPU
+      const gpuBarWrap = document.getElementById('perf-gpu-bar-wrap');
+      if (p.gpu && typeof p.gpu.util === 'number') {
+        document.getElementById('perf-gpu-val').textContent = `${p.gpu.util} %`;
+        document.getElementById('perf-gpu-sub').textContent = `VRAM ${p.gpu.memUsedMB} / ${p.gpu.memTotalMB} MB | ${p.gpu.tempC} °C`;
+        gpuBarWrap.hidden = false;
+        document.getElementById('perf-gpu-bar').style.width = `${p.gpu.util}%`;
+      } else {
+        document.getElementById('perf-gpu-val').textContent = '--';
+        document.getElementById('perf-gpu-sub').textContent = nm;
+        gpuBarWrap.hidden = true;
+      }
 
-                                // Sem confirm() nativo aqui: um confirm() encadeado pode ser
-                                // auto-aceito por um override global de window.confirm (ex: em
-                                // teste automatizado ou extensao), disparando reboot sem intencao
-                                // real do usuario. Em vez disso, mostra um botao explicito que
-                                // exige um segundo clique humano deliberado.
-                                let rebootBtn = document.getElementById('reboot-now-btn');
-                                if (!rebootBtn) {
-                                    rebootBtn = document.createElement('button');
-                                    rebootBtn.id = 'reboot-now-btn';
-                                    rebootBtn.className = 'btn btn-primary';
-                                    rebootBtn.textContent = 'Reiniciar o PC agora';
-                                    results.appendChild(rebootBtn);
-                                }
-                                rebootBtn.style.display = 'inline-block';
-                                rebootBtn.onclick = () => {
-                                    rebootBtn.disabled = true;
-                                    rebootBtn.textContent = 'Reiniciando em 10s...';
-                                    fetch('/reboot', { method: 'POST', headers: FF_HEADERS });
-                                };
-                            }
-                });
-                const reader = response.body.getReader();
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    sse.push(value);
-                }
-                sse.end();
-            } catch (error) {
-                alert('Erro ao otimizar: ' + error.message);
-            } finally {
-                optimizeBtn.disabled = false;
-            }
-        });
-    </script>
+      // Top processes
+      const topEl = document.getElementById('perf-top-list');
+      if (Array.isArray(p.top) && p.top.length) {
+        topEl.innerHTML = p.top.map(proc => `
+          <div class="spec-row">
+            <span class="spec-k" style="color:var(--paper); font-weight:600;">${esc(proc.name)}</span>
+            <span class="spec-v num">${esc(proc.memoryMB)} MB</span>
+          </div>
+        `).join('');
+      } else {
+        topEl.innerHTML = `<div class="empty-box">${esc(nm)}</div>`;
+      }
+    }
+
+    // ---------- App Profiles ----------
+    function renderApps() {
+      const el = document.getElementById('apps-profile-list');
+      const plan = M.buildPlan(machineData, [...selectedIds]);
+      const profiles = M.buildAppProfiles(
+        machineData ? machineData.appProfiles : null,
+        livePerf ? livePerf.apps : null,
+        plan
+      );
+
+      el.innerHTML = profiles.map(app => {
+        let statusTag = `<span class="state-tag">${esc(t('appNotFound'))}</span>`;
+        if (app.running) statusTag = `<span class="state-tag ok">${esc(t('appOpen'))}${app.memoryMB ? ` (${app.memoryMB} MB)` : ''}</span>`;
+        else if (app.installed) statusTag = `<span class="state-tag info">${esc(t('appInstalled'))}</span>`;
+
+        const renderTags = (mods) => mods.map(m => {
+          const cls = m.state === 'skip' || m.state === 'unread' ? 'warn' : (m.selected ? 'ok' : '');
+          const st = m.state === 'skip' || m.state === 'unread' ? t('swSkipped') : (m.selected ? t('swOn') : t('swOff'));
+          return `<span class="state-tag ${cls}">${esc(m.title)}: ${esc(st)}</span>`;
+        }).join('');
+
+        return `
+          <div class="app-row">
+            <div>
+              <div style="font-weight:700; font-size:17px;">${esc(app.name)}</div>
+              <div style="margin-top:8px;">${statusTag}</div>
+            </div>
+            <div>
+              <div class="tech-label">${esc(t('dedicatedLabel'))}</div>
+              <div class="app-mods">${app.dedicated.length ? renderTags(app.dedicated) : `<span class="section-note">${esc(t('noDedicated'))}</span>`}</div>
+              <div class="tech-label" style="margin-top:12px;">${esc(t('generalLabel'))}</div>
+              <div class="app-mods">${renderTags(app.general)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ---------- Boot ----------
+    renderPresetControls();
+    renderModules();
+    showScreen(location.hash.slice(1) || 'inicio');
+    loadHardware(true);
+  </script>
 </body>
 </html>
