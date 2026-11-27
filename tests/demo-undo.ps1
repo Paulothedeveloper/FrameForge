@@ -19,6 +19,19 @@ function Send-Status {
 try {
     . (Join-Path $PSScriptRoot '..\lib\journal.ps1')
     Enable-JournalTestMode -JournalDir $JournalDir
+    # Na demonstracao o diario traz tambem servico, energia e tarefa (so gravados
+    # por tests\demo-seed.ps1, nunca aplicados). Estas funcoes tomam o lugar dos
+    # comandos de verdade DENTRO deste processo: desfazer esses itens e simulado e
+    # nada fora da chave de teste e tocado.
+    function Set-Service { }
+    function Start-Service { }
+    function Stop-Service { }
+    function Enable-ScheduledTask { }
+    function Disable-ScheduledTask { }
+    function Register-ScheduledTask { }
+    function Unregister-ScheduledTask { }
+    function powercfg { $global:LASTEXITCODE = 0 }
+    function sc.exe { $global:LASTEXITCODE = 0 }
     if ($Journal) {
         $r = Undo-Journal -Path $Journal -Index $Entry
         $r.runs = 1
