@@ -1,5 +1,5 @@
 const express = require('express');
-const { execFile, execFileSync } = require('child_process');
+const { execFile, execFileSync, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { checkRequest } = require('./lib/request-guard');
@@ -367,6 +367,59 @@ app.post('/undo', (req, res) => {
             release();
         });
     });
+});
+
+// Lista fechada de ferramentas oficiais de reparo do Windows: nenhum argumento
+// vem do cliente e nada passa por shell (execFile/spawn com lista fixa).
+const REPAIR_ACTIONS = Object.freeze({
+    dism_check: Object.freeze({ exe: 'dism.exe', args: ['/Online', '/Cleanup-Image', '/CheckHealth'], requiresAdmin: true, timeoutMs: 3 * 60 * 1000, detached: false }),
+    sfc_scan: Object.freeze({ exe: 'sfc.exe', args: ['/scannow'], requiresAdmin: true, timeoutMs: 10 * 60 * 1000, detached: false }),
+    flush_dns: Object.freeze({ exe: 'ipconfig.exe', args: ['/flushdns'], requiresAdmin: false, timeoutMs: 30 * 1000, detached: false }),
+    mdsched: Object.freeze({ exe: 'mdsched.exe', args: [], requiresAdmin: false, timeoutMs: 10 * 1000, detached: true })
+});
+
+app.post('/repair', (req, res) => {
+    const action = req.body && typeof req.body.action === 'string' ? req.body.action : '';
+    if (!Object.prototype.hasOwnProperty.call(REPAIR_ACTIONS, action)) {
+        return res.status(400).json({ ok: false, error: 'Ação de reparo desconhecida.' });
+    }
+    const spec = REPAIR_ACTIONS[action];
+    if (DEMO_DIR) {
+        return res.json({ ok: true, demo: true, action, exitCode: 0, output: 'Modo demonstração: comando oficial não executado.' });
+    }
+    if (spec.requiresAdmin && !ELEVATED) {
+        return res.status(403).json({ ok: false, error: 'Esta verificação exige abrir o FrameForge como Administrador.' });
+    }
+    if (spec.detached) {
+        try {
+            const child = spawn(spec.exe, spec.args, { detached: true, stdio: 'ignore', windowsHide: false });
+            child.unref();
+            return res.json({ ok: true, action, exitCode: 0, output: 'Diagnóstico de Memória do Windows aberto. Escolha se deseja reiniciar agora ou na próxima inicialização.' });
+        } catch (e) {
+            return res.status(500).json({ ok: false, error: 'Não foi possível abrir o Diagnóstico de Memória do Windows.' });
+        }
+    }
+    if (busy) {
+        return res.status(409).json({ ok: false, error: 'Já existe uma execução em andamento.' });
+    }
+    busy = true;
+    let timedOut = false;
+    const child = execFile(spec.exe, spec.args, { windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
+        clearTimeout(timer);
+        const clean = (s) => String(s || '').replace(/\u0000/g, '').trim();
+        const combined = [clean(stdout), clean(stderr)].filter(Boolean).join('\n');
+        const exitCode = err && typeof err.code === 'number' ? err.code : (err ? 1 : 0);
+        if (timedOut) {
+            res.json({ ok: false, action, exitCode: -1, output: 'Tempo esgotado ao executar a ferramenta oficial.' });
+        } else {
+            res.json({ ok: !err, action, exitCode, output: combined || (err ? 'Comando terminou com erro.' : 'Concluído.') });
+        }
+        release();
+    });
+    const timer = setTimeout(() => {
+        timedOut = true;
+        execFile('taskkill', ['/T', '/F', '/PID', String(child.pid)], () => {});
+    }, spec.timeoutMs);
 });
 
 // Reboot endpoint

@@ -155,7 +155,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 check('pagina envia X-FrameForge em todos os POST e usa URL relativa', () => {
     const posts = html.match(/fetch\([^)]*method: 'POST'[^)]*\)/gs) || [];
-    assert.strictEqual(posts.length, 3, 'esperava 3 POST, achei ' + posts.length);
+    assert.strictEqual(posts.length, 4, 'esperava 4 POST, achei ' + posts.length);
     posts.forEach(p => assert.ok(/'X-FrameForge': '1'/.test(p) || /FF_HEADERS/.test(p), p));
     assert.ok(!/fetch\('http/.test(html), 'fetch com URL absoluta');
 });
@@ -198,6 +198,18 @@ check('diagnostico: rota GET /diagnostics existe, fixture demo valida e diagnost
     assert.ok(demo.ramAudit && typeof demo.ramAudit.installedGB === 'number' && Array.isArray(demo.ramAudit.sticks) && typeof demo.ramAudit.mismatchedSticks === 'boolean');
     assert.ok(demo.windowsConfig && demo.windowsConfig.gpu && demo.windowsConfig.flags && Array.isArray(demo.windowsConfig.startupItems) && Array.isArray(demo.windowsConfig.services) && Array.isArray(demo.windowsConfig.topProcesses));
     assert.ok(/fetch\('\/diagnostics'\)/.test(html), 'pagina nao chama /diagnostics');
+});
+
+check('reparo oficial: POST /repair usa lista fechada sem shell e pagina envia FF_HEADERS', () => {
+    const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+    assert.ok(/const REPAIR_ACTIONS = Object\.freeze\(/.test(srv), 'REPAIR_ACTIONS ausente');
+    assert.ok(/app\.post\('\/repair'/.test(srv), 'rota POST /repair ausente');
+    assert.ok(/Object\.prototype\.hasOwnProperty\.call\(REPAIR_ACTIONS, action\)/.test(srv), 'validacao hasOwnProperty ausente');
+    assert.ok(/dism_check[\s\S]*sfc_scan[\s\S]*flush_dns[\s\S]*mdsched/.test(srv), '4 acoes oficiais ausentes');
+    assert.ok(!/require\('child_process'\)[^\n]*\bexec\b/.test(srv) && !/shell\s*:\s*true/.test(srv), 'server.js nao deve usar child_process.exec nem shell: true');
+    assert.ok(/fetch\('\/repair',\s*\{\s*method: 'POST',\s*headers: FF_HEADERS/.test(html), 'pagina nao envia FF_HEADERS em /repair');
+    // Request guard continua recusando POST /repair sem X-FrameForge
+    assert.strictEqual(checkRequest({ method: 'POST', host: 'localhost:3000', origin: local }, PORT).ok, false);
 });
 
 if (fails) { console.log(fails + ' FALHA(S)'); process.exit(1); }
