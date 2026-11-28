@@ -193,12 +193,16 @@
     }
 
     aside.rail {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: hidden;
       background: var(--panel);
       border-right: 1px solid var(--line);
       padding: var(--s-5) var(--s-4);
       display: flex;
       flex-direction: column;
-      gap: var(--s-5);
+      gap: var(--s-4);
       min-width: 0;
     }
 
@@ -223,7 +227,7 @@
       margin-top: 2px;
     }
 
-    nav.rail-nav { display: flex; flex-direction: column; gap: var(--s-1); }
+    nav.rail-nav { display: flex; flex-direction: column; gap: var(--s-1); flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 2px; }
     .nav-btn {
       width: 100%;
       min-height: 40px;
@@ -1174,7 +1178,7 @@
           </div>
         </div>
         <div class="rail-meta" data-i18n="descriptor">Otimizador de Windows para edição de vídeo e transmissão</div>
-        <div class="rail-foot">FrameForge · <span class="ver num">v2.7.0</span></div>
+        <div class="rail-foot">FrameForge · <span class="ver num">v2.8.0</span></div>
       </div>
     </aside>
 
@@ -1822,6 +1826,46 @@
             <div class="perf-sub num" id="perf-gpu-sub">sem medição</div>
           </div>
         </div>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title">Overlay Gamer (FPS + Métricas · Ctrl+Shift+F)</h2>
+            <span class="section-note">ETW DXGI sem injeção de DLL (seguro para anti-cheat). Personalize exatamente o que aparece na tela.</span>
+          </div>
+          <div class="plan-bar" style="margin-bottom:12px;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <button class="btn btn-primary btn-sm" id="ff-hud-toggle-btn" type="button">Ligar Overlay FPS</button>
+              <button class="btn btn-sm" id="ff-hud-layout-btn" type="button">Estilo: Gamer Pro</button>
+              <button class="btn btn-sm" id="ff-hud-scale-btn" type="button">Tamanho: Normal</button>
+              <button class="btn btn-sm" id="ff-hud-accent-btn" type="button">Cor: Latão</button>
+            </div>
+            <div class="rocker-wrap" id="ff-hud-ct-wrap">
+              <span class="section-note">Travar cliques (Click-Through)</span>
+              <button class="rocker" type="button" role="switch" id="ff-hud-ct-switch" aria-checked="false" aria-label="Click-Through">
+                <span class="rocker-paddle">
+                  <span class="rocker-half rocker-o">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </span>
+                  <span class="rocker-half rocker-i">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2V9.8" stroke="currentColor" stroke-width="1.8"/></svg>
+                    <span class="rocker-led" aria-hidden="true"></span>
+                  </span>
+                </span>
+              </button>
+            </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;" id="ff-hud-metrics-bar">
+            <button class="seg-btn" type="button" data-hud-metric="showFps" aria-pressed="true">FPS / 1% Low</button>
+            <button class="seg-btn" type="button" data-hud-metric="showGraph" aria-pressed="true">Gráfico Frametime</button>
+            <button class="seg-btn" type="button" data-hud-metric="showCpu" aria-pressed="true">CPU %</button>
+            <button class="seg-btn" type="button" data-hud-metric="showRam" aria-pressed="true">RAM GB/%</button>
+            <button class="seg-btn" type="button" data-hud-metric="showPing" aria-pressed="true">Ping (ms)</button>
+            <label class="section-note" style="margin-left:10px; display:inline-flex; align-items:center; gap:8px;">
+              Opacidade: <span class="num" id="ff-hud-op-val">92%</span>
+              <input type="range" id="ff-hud-op" min="45" max="100" step="5" value="92" style="width:110px; accent-color:var(--accent);" />
+            </label>
+          </div>
+        </section>
 
         <section class="section-block">
           <div class="section-head">
@@ -4751,6 +4795,81 @@
       });
     });
     document.getElementById('extras-refresh-btn').addEventListener('click', loadExtras);
+
+    // ---------- Native FrameForge Gaming FPS Overlay Bridge (WebView2 -> OverlayWindow) ----------
+    const ffHudState = {
+      visible: false,
+      layout: 'pro',
+      clickThrough: false,
+      opacity: 92,
+      showFps: true,
+      showGraph: true,
+      showCpu: true,
+      showRam: true,
+      showPing: true,
+      accent: 'E8B931',
+      scale: 'normal'
+    };
+    const FF_HUD_ACCENTS = [
+      { hex: 'E8B931', label: 'Latão' },
+      { hex: 'F2542D', label: 'Brasa' },
+      { hex: '4ADE80', label: 'Esmeralda' },
+      { hex: '38BDF8', label: 'Ciano' },
+      { hex: 'ECE6DA', label: 'Papel' }
+    ];
+    const FF_HUD_SCALES = [
+      { id: 'small', label: 'Pequeno' },
+      { id: 'normal', label: 'Normal' },
+      { id: 'large', label: 'Grande' }
+    ];
+    function pushFfHud(sendVisible) {
+      if (window.chrome && window.chrome.webview) {
+        const msg = { type: 'ff-hud', config: Object.assign({}, ffHudState) };
+        if (sendVisible) msg.visible = ffHudState.visible;
+        window.chrome.webview.postMessage(msg);
+      } else if (sendVisible) {
+        showToast('Abra pelo aplicativo desktop FrameForge.exe para usar o Overlay flutuante.', 'warn');
+      }
+      const tb = document.getElementById('ff-hud-toggle-btn');
+      if (tb) tb.textContent = ffHudState.visible ? 'Desligar Overlay FPS' : 'Ligar Overlay FPS';
+      const lb = document.getElementById('ff-hud-layout-btn');
+      if (lb) lb.textContent = ffHudState.layout === 'compact' ? 'Estilo: Barra compacta' : 'Estilo: Gamer Pro';
+      const sb = document.getElementById('ff-hud-scale-btn');
+      if (sb) sb.textContent = 'Tamanho: ' + (FF_HUD_SCALES.find(x => x.id === ffHudState.scale) || FF_HUD_SCALES[1]).label;
+      const ab = document.getElementById('ff-hud-accent-btn');
+      if (ab) ab.textContent = 'Cor: ' + (FF_HUD_ACCENTS.find(x => x.hex === ffHudState.accent) || FF_HUD_ACCENTS[0]).label;
+      const cts = document.getElementById('ff-hud-ct-switch');
+      if (cts) {
+        cts.setAttribute('aria-checked', ffHudState.clickThrough ? 'true' : 'false');
+        document.getElementById('ff-hud-ct-wrap').classList.toggle('is-on', ffHudState.clickThrough);
+      }
+    }
+    document.getElementById('ff-hud-toggle-btn').addEventListener('click', () => { ffHudState.visible = !ffHudState.visible; pushFfHud(true); });
+    document.getElementById('ff-hud-layout-btn').addEventListener('click', () => { ffHudState.layout = ffHudState.layout === 'pro' ? 'compact' : 'pro'; pushFfHud(false); });
+    document.getElementById('ff-hud-scale-btn').addEventListener('click', () => {
+      const i = (FF_HUD_SCALES.findIndex(x => x.id === ffHudState.scale) + 1) % FF_HUD_SCALES.length;
+      ffHudState.scale = FF_HUD_SCALES[i].id;
+      pushFfHud(false);
+    });
+    document.getElementById('ff-hud-accent-btn').addEventListener('click', () => {
+      const i = (FF_HUD_ACCENTS.findIndex(x => x.hex === ffHudState.accent) + 1) % FF_HUD_ACCENTS.length;
+      ffHudState.accent = FF_HUD_ACCENTS[i].hex;
+      pushFfHud(false);
+    });
+    document.getElementById('ff-hud-ct-switch').addEventListener('click', () => { ffHudState.clickThrough = !ffHudState.clickThrough; pushFfHud(false); });
+    document.getElementById('ff-hud-op').addEventListener('input', (ev) => {
+      ffHudState.opacity = Number(ev.target.value) || 92;
+      document.getElementById('ff-hud-op-val').textContent = ffHudState.opacity + '%';
+      pushFfHud(false);
+    });
+    document.querySelectorAll('#ff-hud-metrics-bar [data-hud-metric]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.hudMetric;
+        ffHudState[k] = !ffHudState[k];
+        btn.setAttribute('aria-pressed', ffHudState[k] ? 'true' : 'false');
+        pushFfHud(false);
+      });
+    });
 
     document.getElementById('diag-run-btn').addEventListener('click', runDiagnostics);
     document.getElementById('diag-export-btn').addEventListener('click', exportDiagnosticsTxt);
