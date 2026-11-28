@@ -55,6 +55,10 @@ $script:FFAllowedReg = @{
     'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'                      = @('SubscribedContent-338388Enabled', 'SubscribedContent-338389Enabled', 'SystemPaneSuggestionsEnabled', 'SilentInstalledAppsEnabled', 'SoftLandingEnabled')
     'HKCU:\System\GameConfigStore'                                                                = @('GameDVR_Enabled')
     'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR'                                     = @('AppCaptureEnabled')
+    'HKCU:\Software\Microsoft\GameBar'                                                            = @('AutoGameModeEnabled')
+    'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'     = @('GPU Priority', 'Priority', 'Scheduling Category', 'SFIO Priority')
+    'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'                                           = @('LongPathsEnabled')
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'                              = @('AllowDevelopmentWithoutDevLicense')
 }
 $script:FFRegKinds = @('String', 'ExpandString', 'DWord', 'QWord', 'Binary', 'MultiString')
 

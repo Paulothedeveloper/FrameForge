@@ -49,6 +49,10 @@
           what: 'NVIDIA: preferir desempenho. AMD: PowerPlay ligado. Intel não tem ajuste público e fica como está.' },
         { id: 'win11bloat', title: 'Lixos do Windows 11', undo: 'auto',
           what: 'Desliga Widgets, Copilot, sugestões e anúncios no Menu Iniciar/Tela de Bloqueio e gravação em segundo plano do Game Bar. Tudo volta ao desfazer.' },
+        { id: 'gaming', title: 'Otimização para jogos', undo: 'auto',
+          what: 'Ativa o Modo de Jogo do Windows e define prioridade alta de GPU, CPU, agendamento e E/S para o perfil multimídia de jogos. Tudo volta ao desfazer.' },
+        { id: 'dev', title: 'Ambiente de desenvolvimento', undo: 'auto',
+          what: 'Ativa caminhos longos (LongPaths) para evitar erro MAX_PATH em node_modules/Git/Rust/.NET e habilita o Modo Desenvolvedor para symlinks sem Admin.' },
         { id: 'hags', title: 'Agendamento de GPU por hardware', undo: 'auto', optIn: true,
           what: 'Opcional. Liga o HAGS, que muda o uso de VRAM e pode piorar alguns editores. Só vale depois de reiniciar.' }
     ];
@@ -61,6 +65,10 @@
           items: ['power', 'hibernation', 'registry', 'services', 'temp', 'diskcleanup', 'ssdopt', 'pagefile', 'defender', 'video', 'boot', 'gpu'] },
         { id: 'streaming', title: 'Transmissão ao vivo', desc: 'OBS Studio e transmissão em tempo real. Foco em rede, GPU e prioridade do processo.',
           items: ['power', 'registry', 'services', 'network', 'defender', 'video', 'background', 'priority', 'gpu', 'boot'] },
+        { id: 'gaming', title: 'Jogos', desc: 'Prioridade de GPU e CPU para jogos, Game Mode ativo, rede otimizada e menos interrupções em segundo plano.',
+          items: ['power', 'registry', 'services', 'network', 'ssdopt', 'background', 'gpu', 'win11bloat', 'gaming'] },
+        { id: 'dev', title: 'Desenvolvimento', desc: 'Caminhos longos (LongPaths), Modo Desenvolvedor para symlinks, disco e memória prontos para compilar sem mexer em busca ou virtualização.',
+          items: ['power', 'registry', 'temp', 'ssdopt', 'pagefile', 'background', 'win11bloat', 'dev'] },
         { id: 'privacy', title: 'Privacidade e limpeza', desc: 'Limpeza e privacidade, sem mexer em registro de desempenho nem em drivers.',
           items: ['telemetry', 'win11bloat', 'services', 'updates', 'background', 'temp', 'diskcleanup'] }
     ];

@@ -657,9 +657,12 @@
     }
     .seg-group {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--s-2);
       width: 100%;
+    }
+    @media (max-width: 900px) {
+      .seg-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .seg-btn {
       display: flex;
@@ -1164,7 +1167,7 @@
           </div>
         </div>
         <div class="rail-meta" data-i18n="descriptor">Otimizador de Windows para edição de vídeo e transmissão</div>
-        <div class="rail-foot">FrameForge · <span class="ver num">v2.4.0</span></div>
+        <div class="rail-foot">FrameForge · <span class="ver num">v2.5.0</span></div>
       </div>
     </aside>
 
@@ -2724,6 +2727,8 @@
         case 'ssdopt': return { from: hw.diskType === 'HDD' ? 'HDD fragmentado' : 'SSD (LastAccess ativo)', to: hw.diskType === 'HDD' ? 'Desfragmentado' : 'TRIM executado' };
         case 'telemetry': return { from: 'Coleta padrão Windows', to: 'AllowTelemetry 0' };
         case 'win11bloat': return { from: 'Widgets, Copilot, sugestões e Game DVR ativos', to: 'Desligados via políticas reversíveis' };
+        case 'gaming': return { from: 'Perfil Games padrão do Windows', to: 'Game Mode ON | GPU 8 | CPU 6 | High' };
+        case 'dev': return { from: 'MAX_PATH 260 chars | Modo Dev desligado', to: 'LongPaths 1 | Modo Desenvolvedor ON' };
         case 'startup': return { from: 'Apps pesados no boot', to: 'Removidos da inicialização' };
         case 'pagefile': return { from: hw.memoryPressure && hw.memoryPressure.pagefileSystemManaged ? 'Gerenciado pelo sistema' : 'Tamanho manual / atual', to: 'Gerenciado pelo sistema' };
         case 'defender': return { from: 'Varredura padrão', to: 'Exclusão CapCut e OBS' };
