@@ -34,3 +34,5 @@ app-profile-wv2/
 app-dist/
 app-shell/bin/
 app-shell/obj/
+
+CLAUDE.md

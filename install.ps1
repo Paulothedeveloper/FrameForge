@@ -41,7 +41,7 @@ Write-Info "  Vou instalar tudo automaticamente!"
 Write-Host ""
 
 # Configurações
-$RepoUrl = "https://github.com/Paulothedeveloper/WindowsVideoOptimizer"
+$RepoUrl = "https://github.com/Paulothedeveloper/FrameForge"
 $InstallPath = "$env:LOCALAPPDATA\WindowsVideoOptimizer"
 $DesktopShortcut = "$env:USERPROFILE\Desktop\Windows Video Optimizer.lnk"
 

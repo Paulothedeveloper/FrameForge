@@ -1,6 +1,6 @@
 {
   "name": "frameforge",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "description": "Professional Windows optimizer for video production - CapCut, OBS Studio, DaVinci Resolve",
   "main": "server.js",
   "scripts": {
@@ -17,7 +17,7 @@
     "streaming",
     "davinci-resolve"
   ],
-  "author": "Neko-chan",
+  "author": "Paulothedeveloper",
   "license": "MIT",
   "dependencies": {
     "express": "^4.18.2",
