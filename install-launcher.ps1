@@ -1,4 +1,4 @@
-# FrameForge - Launcher do Instalador (NUNCA FECHA)
+﻿# FrameForge - Launcher do Instalador (NUNCA FECHA)
 # Este script GARANTE que a janela nunca fecha, mesmo com erro
 
 # Forçar que a janela fique aberta SEMPRE
@@ -27,7 +27,7 @@ if (-not $isAdmin) {
     Write-Host "     3. Escolha 'Windows PowerShell (Admin)'" -ForegroundColor White
     Write-Host "     4. Cole este comando:" -ForegroundColor White
     Write-Host ""
-    Write-Host "        irm https://raw.githubusercontent.com/Paulothedeveloper/WindowsVideoOptimizer/main/install-launcher.ps1 | iex" -ForegroundColor Green
+    Write-Host "        irm https://raw.githubusercontent.com/Paulothedeveloper/FrameForge/main/install-launcher.ps1 | iex" -ForegroundColor Green
     Write-Host ""
     Write-Host "  Pressione Enter para sair..." -ForegroundColor Gray
     Read-Host
@@ -41,7 +41,7 @@ Write-Host ""
 try {
     Write-Host "  Baixando instalador..." -ForegroundColor Cyan
     
-    $installerUrl = "https://raw.githubusercontent.com/Paulothedeveloper/WindowsVideoOptimizer/main/quick-install.ps1"
+    $installerUrl = "https://raw.githubusercontent.com/Paulothedeveloper/FrameForge/main/quick-install.ps1"
     $installerScript = Invoke-RestMethod -Uri $installerUrl -UseBasicParsing
     
     Write-Host "  ✅ Instalador baixado!" -ForegroundColor Green
@@ -75,7 +75,7 @@ try {
     Write-Host "  SOLUÇÕES ALTERNATIVAS:" -ForegroundColor Cyan
     Write-Host ""
     Write-Host "     Opção 1 - Instalação Manual:" -ForegroundColor White
-    Write-Host "     1. Baixe: https://github.com/Paulothedeveloper/WindowsVideoOptimizer/archive/refs/heads/main.zip" -ForegroundColor Gray
+    Write-Host "     1. Baixe: https://github.com/Paulothedeveloper/FrameForge/archive/refs/heads/main.zip" -ForegroundColor Gray
     Write-Host "     2. Extraia para C:\FrameForge" -ForegroundColor Gray
     Write-Host "     3. Instale Node.js: https://nodejs.org" -ForegroundColor Gray
     Write-Host "     4. Abra PowerShell Admin na pasta e rode: npm install" -ForegroundColor Gray
@@ -84,7 +84,7 @@ try {
     Write-Host "     `$DebugPreference = 'Continue'; irm ...url... | iex" -ForegroundColor Gray
     Write-Host ""
     Write-Host "  Se o erro persistir, reporte em:" -ForegroundColor Yellow
-    Write-Host "     https://github.com/Paulothedeveloper/WindowsVideoOptimizer/issues" -ForegroundColor Cyan
+    Write-Host "     https://github.com/Paulothedeveloper/FrameForge/issues" -ForegroundColor Cyan
     Write-Host ""
 }
 

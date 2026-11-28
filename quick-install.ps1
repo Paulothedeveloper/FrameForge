@@ -1,6 +1,6 @@
-# FrameForge - Instalador Rápido
+﻿# FrameForge - Instalador Rápido
 # Execute este comando no PowerShell como Administrador:
-# irm https://raw.githubusercontent.com/Paulothedeveloper/WindowsVideoOptimizer/main/quick-install.ps1 | iex
+# irm https://raw.githubusercontent.com/Paulothedeveloper/FrameForge/main/quick-install.ps1 | iex
 
 $ErrorActionPreference = "Stop"
 
@@ -94,7 +94,7 @@ if (-not $isAdmin) {
     Write-Host ""
     Write-Host "  Depois, cole este comando novamente:" -ForegroundColor Cyan
     Write-Host ""
-    Write-Host "  irm https://raw.githubusercontent.com/Paulothedeveloper/WindowsVideoOptimizer/main/quick-install.ps1 | iex" -ForegroundColor Green
+    Write-Host "  irm https://raw.githubusercontent.com/Paulothedeveloper/FrameForge/main/quick-install.ps1 | iex" -ForegroundColor Green
     Write-Host ""
 
     Write-Host "  DICA: Quer que eu tente abrir o PowerShell Admin para você?" -ForegroundColor Yellow
@@ -107,9 +107,9 @@ if (-not $isAdmin) {
 
         # NAO so mostra o comando - EXECUTA de verdade na janela elevada.
         # (antes so exibia e esperava o usuario colar de novo manualmente -
-        # UX ruim reportada pelo Paulo: "preciso dar dois comandos?")
+        # Single-command bootstrap installer
         $tempScript = "$env:TEMP\frameforge-install-temp.ps1"
-        $installCommand = "irm https://raw.githubusercontent.com/Paulothedeveloper/WindowsVideoOptimizer/main/quick-install.ps1 | iex"
+        $installCommand = "irm https://raw.githubusercontent.com/Paulothedeveloper/FrameForge/main/quick-install.ps1 | iex"
 
         # Este arquivo e lido do disco como ARQUIVO (-File), entao Out-File
         # -Encoding UTF8 (que inclui BOM no PS 5.1) e o correto aqui -
@@ -140,7 +140,7 @@ Write-Host "  ✅ PowerShell rodando como Administrador!" -ForegroundColor Green
 Write-Host ""
 
 # Configuracoes
-$RepoUrl = "https://github.com/Paulothedeveloper/WindowsVideoOptimizer"
+$RepoUrl = "https://github.com/Paulothedeveloper/FrameForge"
 $InstallPath = "$env:LOCALAPPDATA\FrameForge"
 $DesktopShortcut = "$env:USERPROFILE\Desktop\FrameForge.lnk"
 

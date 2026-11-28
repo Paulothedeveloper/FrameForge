@@ -1,4 +1,4 @@
-# 🚀 Guia de Instalação FrameForge
+﻿# 🚀 Guia de Instalação FrameForge
 
 ## Método Recomendado (One-Liner)
 
@@ -26,7 +26,7 @@
 Cole este comando no PowerShell que abriu:
 
 ```powershell
-irm https://raw.githubusercontent.com/Paulothedeveloper/WindowsVideoOptimizer/main/quick-install.ps1 | iex
+irm https://raw.githubusercontent.com/Paulothedeveloper/FrameForge/main/quick-install.ps1 | iex
 ```
 
 Aperte **Enter** e aguarde!
@@ -145,7 +145,7 @@ node : O termo 'node' não é reconhecido...
 Cole o comando **em uma linha só**:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -NoExit -Command "irm https://raw.githubusercontent.com/Paulothedeveloper/WindowsVideoOptimizer/main/quick-install.ps1 | iex"
+powershell -NoProfile -ExecutionPolicy Bypass -NoExit -Command "irm https://raw.githubusercontent.com/Paulothedeveloper/FrameForge/main/quick-install.ps1 | iex"
 ```
 
 O `-NoExit` mantém a janela aberta mesmo com erro.
@@ -167,7 +167,7 @@ O novo instalador detecta isso e se re-executa automaticamente sem profile!
 
 **Solução Manual (se não funcionar):**
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Paulothedeveloper/WindowsVideoOptimizer/main/quick-install.ps1 | iex"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Paulothedeveloper/FrameForge/main/quick-install.ps1 | iex"
 ```
 
 ---
@@ -177,7 +177,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubus
 Se o one-liner não funcionar, use este método:
 
 ### 1. Baixar ZIP
-https://github.com/Paulothedeveloper/WindowsVideoOptimizer/archive/refs/heads/main.zip
+https://github.com/Paulothedeveloper/FrameForge/archive/refs/heads/main.zip
 
 ### 2. Extrair
 Extraia para qualquer pasta (ex: `C:\FrameForge`)
@@ -242,8 +242,8 @@ Remove-Item -Path "$env:USERPROFILE\Desktop\FrameForge.lnk" -Force
 
 ## Suporte
 
-- 🐛 **Issues:** https://github.com/Paulothedeveloper/WindowsVideoOptimizer/issues
-- 📖 **Docs:** https://github.com/Paulothedeveloper/WindowsVideoOptimizer/blob/main/README.md
+- 🐛 **Issues:** https://github.com/Paulothedeveloper/FrameForge/issues
+- 📖 **Docs:** https://github.com/Paulothedeveloper/FrameForge/blob/main/README.md
 - 📧 **Email:** (adicionar quando tiver)
 
 ---

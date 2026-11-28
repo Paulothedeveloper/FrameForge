@@ -170,6 +170,22 @@ public partial class OverlayWindow : Window
         SetWindowLong(hwnd, GwlExStyle, ex);
     }
 
+    public void SetCorner(string corner)
+    {
+        UpdateLayout();
+        var wa = SystemParameters.WorkArea;
+        double w = ActualWidth > 20 ? ActualWidth : 260;
+        double h = ActualHeight > 20 ? ActualHeight : 140;
+        const double pad = 18;
+        switch (corner)
+        {
+            case "tr": Left = wa.Right - w - pad; Top = wa.Top + pad; break;
+            case "bl": Left = wa.Left + pad; Top = wa.Bottom - h - pad; break;
+            case "br": Left = wa.Right - w - pad; Top = wa.Bottom - h - pad; break;
+            default:   Left = wa.Left + pad; Top = wa.Top + pad; break;
+        }
+    }
+
     private void Overlay_MouseDown(object sender, MouseButtonEventArgs e)
     {
         if (_clickThrough || e.ChangedButton != MouseButton.Left) return;

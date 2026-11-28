@@ -20,6 +20,10 @@ public partial class MainWindow : Window
 {
     private Process? _server;
     private int _port;
+    private string _appRoot = "";
+    private string _appUrl = "";
+    private bool _closing;
+    private int _recoveryAttempts;
     private readonly FpsTracker _fps = new();
     private OverlayWindow? _hud;
     private OverlayConfig _hudCfg = new();
@@ -255,28 +259,20 @@ public partial class MainWindow : Window
                 return;
             }
 
+            _appRoot = root;
             _stageText = "Abrindo porta local...";
             _port = FindFreePort();
-            var psi = new ProcessStartInfo
-            {
-                FileName = "node",
-                Arguments = $"\"{serverJs}\" --port {_port}",
-                WorkingDirectory = root,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden,
-            };
-            _server = Process.Start(psi);
+            StartNodeServer();
 
             _stageText = "Aguardando motor local...";
-            string url = $"http://127.0.0.1:{_port}/";
+            _appUrl = $"http://127.0.0.1:{_port}/";
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
             bool ready = false;
             for (int i = 0; i < 60 && !ready; i++)
             {
                 try
                 {
-                    using var r = await http.GetAsync(url);
+                    using var r = await http.GetAsync(_appUrl);
                     if (r.IsSuccessStatusCode) ready = true;
                 }
                 catch { }
@@ -293,14 +289,26 @@ public partial class MainWindow : Window
 
             _stageText = "Carregando interface...";
             string userData = IOPath.Combine(root, "app-profile-wv2");
-            var env = await CoreWebView2Environment.CreateAsync(null, userData);
+            // Prevent Windows 11 WebView2 occlusion / hybrid-GPU black screen stalls
+            var envOpts = new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion --disable-gpu-vsync");
+            var env = await CoreWebView2Environment.CreateAsync(null, userData, envOpts);
             await Web.EnsureCoreWebView2Async(env);
             Web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             Web.CoreWebView2.Settings.AreDevToolsEnabled = false;
             Web.CoreWebView2.Settings.IsStatusBarEnabled = false;
             Web.CoreWebView2.WebMessageReceived += OnWebMessage;
+            Web.CoreWebView2.ProcessFailed += OnWebProcessFailed;
+            StateChanged += (_, _) =>
+            {
+                if (WindowState != WindowState.Minimized)
+                {
+                    Web.Visibility = Visibility.Visible;
+                    Web.InvalidateVisual();
+                }
+            };
             Web.CoreWebView2.NavigationCompleted += (_, _) =>
             {
+                _recoveryAttempts = 0;
                 _stageText = "Pronto";
                 _webReady = true;
                 if (!SystemParameters.ClientAreaAnimation || _sw.Elapsed.TotalSeconds >= MinIntroSec)
@@ -308,7 +316,7 @@ public partial class MainWindow : Window
                     TriggerHandoff();
                 }
             };
-            Web.CoreWebView2.Navigate(url);
+            Web.CoreWebView2.Navigate(_appUrl);
         }
         catch (Exception ex)
         {
@@ -378,6 +386,12 @@ public partial class MainWindow : Window
                 try { Directory.CreateDirectory(FpsTracker.BenchmarksDir); Process.Start(new ProcessStartInfo("explorer.exe", FpsTracker.BenchmarksDir) { UseShellExecute = true }); } catch { }
                 return;
             }
+            if (kind == "ff-hud-pos" && root.TryGetProperty("corner", out var cp))
+            {
+                if (_hud == null || !_hud.IsVisible) SetHudVisible(true);
+                _hud?.SetCorner(cp.GetString() ?? "tl");
+                return;
+            }
             if (kind != "ff-hud") return;
             if (root.TryGetProperty("config", out var c))
             {
@@ -399,8 +413,67 @@ public partial class MainWindow : Window
         catch { }
     }
 
+    private void StartNodeServer()
+    {
+        StopServer();
+        string serverJs = IOPath.Combine(_appRoot, "server.js");
+        var psi = new ProcessStartInfo
+        {
+            FileName = "node",
+            Arguments = $"\"{serverJs}\" --port {_port}",
+            WorkingDirectory = _appRoot,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+        };
+        _server = Process.Start(psi);
+        if (_server != null)
+        {
+            _server.EnableRaisingEvents = true;
+            _server.Exited += (_, _) =>
+            {
+                if (_closing || _recoveryAttempts >= 3) return;
+                _recoveryAttempts++;
+                Dispatcher.BeginInvoke(async () =>
+                {
+                    if (_closing) return;
+                    StartNodeServer();
+                    await Task.Delay(700);
+                    try { Web.CoreWebView2?.Navigate(_appUrl); } catch { }
+                });
+            };
+        }
+    }
+
+    private void OnWebProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
+    {
+        App.LogError($"WebView2.ProcessFailed ({e.ProcessFailedKind})", new Exception(e.Reason.ToString()));
+        if (_closing || _recoveryAttempts >= 4) return;
+        _recoveryAttempts++;
+        Dispatcher.BeginInvoke(async () =>
+        {
+            if (_closing) return;
+            await Task.Delay(250);
+            try
+            {
+                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.GpuProcessExited ||
+                    e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited ||
+                    e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+                {
+                    Web.CoreWebView2?.Reload();
+                }
+                else
+                {
+                    Web.CoreWebView2?.Navigate(_appUrl);
+                }
+            }
+            catch { }
+        });
+    }
+
     private void OnClosed(object? sender, EventArgs e)
     {
+        _closing = true;
         if (_hwndSource != null)
         {
             try { UnregisterHotKey(_hwndSource.Handle, HotkeyHudId); } catch { }

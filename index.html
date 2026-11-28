@@ -1089,6 +1089,22 @@
     </div>
   </div>
 
+  <!-- Interactive First-Run Tutorial Modal -->
+  <div class="modal-backdrop" id="ff-tut-backdrop" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ff-tut-title" style="max-width:560px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;">
+        <span class="state-tag info num" id="ff-tut-step-tag">PASSO 1 DE 4</span>
+        <button class="btn btn-sm" id="ff-tut-skip" type="button">Pular</button>
+      </div>
+      <h2 class="section-title" id="ff-tut-title" style="font-size:20px; margin-bottom:8px;">Bem-vindo ao FrameForge</h2>
+      <div id="ff-tut-body" class="section-note" style="color: var(--paper); font-size:13.5px; line-height:1.55;"></div>
+      <div class="modal-actions" style="margin-top:18px;">
+        <button class="btn" id="ff-tut-prev" type="button">Anterior</button>
+        <button class="btn btn-primary" id="ff-tut-next" type="button">Próximo</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Custom modal dialog (replaces alert/confirm) -->
   <div class="modal-backdrop" id="modal-backdrop" hidden>
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -1177,8 +1193,9 @@
             <button class="dd-opt" role="option" data-lang="zh-Hans" aria-selected="false"><span>简体中文</span><span class="num">ZH</span></button>
           </div>
         </div>
+        <button class="btn btn-sm" id="ff-tut-open-btn" type="button" style="width:100%; justify-content:center; margin-top:6px;">Tutorial guiado</button>
         <div class="rail-meta" data-i18n="descriptor">Otimizador de Windows para edição de vídeo e transmissão</div>
-        <div class="rail-foot">FrameForge · <span class="ver num">v2.9.0</span></div>
+        <div class="rail-foot">FrameForge · <span class="ver num">v2.10.0</span></div>
       </div>
     </aside>
 
@@ -1884,6 +1901,14 @@
               Opacidade: <span class="num" id="ff-hud-op-val">92%</span>
               <input type="range" id="ff-hud-op" min="45" max="100" step="5" value="92" style="width:110px; accent-color:var(--accent);" />
             </label>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px;" id="ff-hud-pos-bar">
+            <span class="section-note" style="margin-right:4px;">Posição na tela:</span>
+            <button class="btn btn-sm" type="button" data-hud-corner="tl">Sup. Esq</button>
+            <button class="btn btn-sm" type="button" data-hud-corner="tr">Sup. Dir</button>
+            <button class="btn btn-sm" type="button" data-hud-corner="bl">Inf. Esq</button>
+            <button class="btn btn-sm" type="button" data-hud-corner="br">Inf. Dir</button>
+            <span class="section-note" style="margin-left:6px;">(ou arraste livremente com Click-Through desligado)</span>
           </div>
           <p class="section-note" id="ff-bench-result" hidden style="margin-top:10px; color:var(--accent);"></p>
         </section>
@@ -4970,11 +4995,70 @@
     document.getElementById('diag-run-btn').addEventListener('click', runDiagnostics);
     document.getElementById('diag-export-btn').addEventListener('click', exportDiagnosticsTxt);
 
+    document.querySelectorAll('#ff-hud-pos-bar [data-hud-corner]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (window.chrome && window.chrome.webview) {
+          ffHudState.visible = true;
+          window.chrome.webview.postMessage({ type: 'ff-hud-pos', corner: btn.dataset.hudCorner });
+          const tb = document.getElementById('ff-hud-toggle-btn');
+          if (tb) tb.textContent = 'Desligar Overlay FPS';
+        } else {
+          showToast('Abra pelo aplicativo desktop FrameForge.exe para reposicionar o Overlay.', 'warn');
+        }
+      });
+    });
+
+    // ---------- Interactive First-Run Tutorial ----------
+    const FF_TUT_STEPS = [
+      {
+        title: '1. Mede antes de mexer (Windows 7, 10 e 11)',
+        body: '<p>O FrameForge funciona em qualquer computador Windows. Primeiro ele lê CPU, GPU, discos e versão do Windows sem alterar nada.</p><p style="margin-top:8px;">Todo módulo de otimização grava backup automático no <strong>Histórico</strong> e pode ser revertido com 1 clique.</p>'
+      },
+      {
+        title: '2. Módulos, Perfis JSON e Simulação segura',
+        body: '<p>Em <strong>Módulos</strong> você escolhe entre 27 otimizações por categoria (Desempenho, Jogos, Privacidade, Explorer e Dev). Use <strong>Simular</strong> antes de aplicar para ver o plano exato sem tocar no sistema.</p><p style="margin-top:8px;">Você também pode exportar e importar seu perfil em JSON para usar em outros PCs.</p>'
+      },
+      {
+        title: '3. Overlay Gamer de FPS (Ctrl+Shift+F)',
+        body: '<p>Na aba <strong>Desempenho</strong> ou pelo botão no topo, ligue o Overlay nativo de FPS, 1% Low, Frametime, CPU, RAM e Ping (100% seguro para anti-cheat, sem injeção de DLL).</p><p style="margin-top:8px;">Use os botões <strong>Sup. Esq / Dir / Inf. Esq / Dir</strong> para posicionar, ou desative <strong>Click-Through</strong> para arrastar livremente.</p>'
+      },
+      {
+        title: '4. Rede, Início, Shaders e WinGet',
+        body: '<p>Em <strong>Rede e Início</strong> você troca DNS (Cloudflare/Google/Quad9), desativa programas da inicialização de forma reversível e limpa caches de shaders (DirectX, NVIDIA, AMD, Steam).</p><p style="margin-top:8px;">Você pode rever este tutorial a qualquer momento pelo botão <strong>Tutorial guiado</strong> no menu lateral.</p>'
+      }
+    ];
+    let ffTutIdx = 0;
+    function renderFfTutorial() {
+      const s = FF_TUT_STEPS[ffTutIdx];
+      document.getElementById('ff-tut-step-tag').textContent = `PASSO ${ffTutIdx + 1} DE ${FF_TUT_STEPS.length}`;
+      document.getElementById('ff-tut-title').textContent = s.title;
+      document.getElementById('ff-tut-body').innerHTML = s.body;
+      document.getElementById('ff-tut-prev').style.visibility = ffTutIdx === 0 ? 'hidden' : 'visible';
+      document.getElementById('ff-tut-next').textContent = ffTutIdx === FF_TUT_STEPS.length - 1 ? 'Concluir' : 'Próximo';
+    }
+    function openFfTutorial() {
+      ffTutIdx = 0;
+      renderFfTutorial();
+      document.getElementById('ff-tut-backdrop').hidden = false;
+    }
+    function closeFfTutorial() {
+      document.getElementById('ff-tut-backdrop').hidden = true;
+      try { localStorage.setItem('ff_tutorial_v1_done', '1'); } catch {}
+    }
+    document.getElementById('ff-tut-open-btn').addEventListener('click', openFfTutorial);
+    document.getElementById('ff-tut-skip').addEventListener('click', closeFfTutorial);
+    document.getElementById('ff-tut-prev').addEventListener('click', () => { if (ffTutIdx > 0) { ffTutIdx--; renderFfTutorial(); } });
+    document.getElementById('ff-tut-next').addEventListener('click', () => {
+      if (ffTutIdx < FF_TUT_STEPS.length - 1) { ffTutIdx++; renderFfTutorial(); }
+      else closeFfTutorial();
+    });
+
     // ---------- Boot ----------
     renderPresetControls();
     renderModules();
     showScreen(location.hash.slice(1) || 'inicio');
     loadHardware(true);
+    try { if (localStorage.getItem('ff_tutorial_v1_done') !== '1') setTimeout(openFfTutorial, 650); } catch {}
   </script>
 </body>
 </html>
