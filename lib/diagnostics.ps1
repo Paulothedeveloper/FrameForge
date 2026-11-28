@@ -868,8 +868,308 @@ if ($ramBsods.Count -gt 0) {
         -NextStep 'Desative XMP/DOCP na BIOS, rode mdsched.exe e teste os pentes separadamente para confirmar se ha incompatibilidade ou defeito fisico.'
 }
 
-# Ordena findings: critico -> atencao -> info
+# ------------------------------------------------------------------
+# 9. Verificacao de seguranca e persistencia suspeita (somente leitura)
+# ------------------------------------------------------------------
+$suspiciousProcesses = @()
+$sysNames = @('svchost.exe', 'csrss.exe', 'lsass.exe', 'winlogon.exe', 'services.exe', 'smss.exe', 'explorer.exe', 'taskhostw.exe')
+$highRiskPathRx = '(?i)(\\Temp\\|\\Downloads\\|\\Users\\Public\\|\\\$Recycle\.Bin\\)'
+$sigCache = @{}
+
+try {
+    $wmiProcs = @(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop)
+    foreach ($wp in $wmiProcs) {
+        $pPath = if ($wp.ExecutablePath) { [string]$wp.ExecutablePath } else { '' }
+        if (-not $pPath) { continue }
+        $pName = if ($wp.Name) { [string]$wp.Name } else { '' }
+        $pNameLower = $pName.ToLower()
+
+        if ($sysNames -contains $pNameLower -and $pPath -notmatch '(?i)^C:\\Windows\\') {
+            $suspiciousProcesses += [ordered]@{
+                name = $pName
+                pid = [int]$wp.ProcessId
+                path = $pPath
+                severity = 'critico'
+                reason = 'Nome de processo do sistema rodando fora de C:\Windows'
+            }
+            continue
+        }
+
+        if ($pPath -match $highRiskPathRx) {
+            if (-not $sigCache.ContainsKey($pPath)) {
+                try {
+                    $sig = Get-AuthenticodeSignature -FilePath $pPath -ErrorAction Stop
+                    $sigCache[$pPath] = [string]$sig.Status
+                } catch {
+                    $sigCache[$pPath] = 'Unreadable'
+                }
+            }
+            $st = $sigCache[$pPath]
+            if ($st -ne 'Valid') {
+                $suspiciousProcesses += [ordered]@{
+                    name = $pName
+                    pid = [int]$wp.ProcessId
+                    path = $pPath
+                    severity = 'critico'
+                    reason = "Executavel sem assinatura valida ($st) rodando em pasta temporaria ou publica"
+                }
+            }
+        }
+    }
+} catch { }
+
+$suspiciousPersistence = @()
+$suspCmdRx = '(?i)(-EncodedCommand|\s-enc\s|\bmshta(\.exe)?\b|\bwscript(\.exe)?\b|\bcscript(\.exe)?\b|powershell[^\r\n]*-w\w*\s+hidden|\\Temp\\|\\Downloads\\|\\Users\\Public\\)'
+foreach ($si in $startupItems) {
+    $cmd = [string]$si.command
+    if ($cmd -match $suspCmdRx) {
+        $suspiciousPersistence += [ordered]@{
+            name = $si.name
+            source = $si.source
+            command = $cmd
+            reason = 'Comando de inicializacao usa padrao de script oculto ou pasta temporaria/publica'
+        }
+    }
+}
+
+try {
+    $tasks = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskPath -notlike '\Microsoft\*' -and $_.State -ne 'Disabled' } | Select-Object -First 80)
+    foreach ($tk in $tasks) {
+        $actStr = ''
+        if ($tk.Actions) {
+            $actStr = ($tk.Actions | ForEach-Object { ("$($_.Execute) $($_.Arguments)").Trim() }) -join ' ; '
+        }
+        if ($actStr -match $suspCmdRx) {
+            if ($actStr.Length -gt 160) { $actStr = $actStr.Substring(0, 160) + '...' }
+            $suspiciousPersistence += [ordered]@{
+                name = [string]$tk.TaskName
+                source = 'Tarefa agendada (' + [string]$tk.TaskPath + ')'
+                command = $actStr
+                reason = 'Tarefa agendada nao-Microsoft usa script oculto ou aponta para pasta temporaria/publica'
+            }
+        }
+    }
+} catch { }
+
+$defenderAudit = [ordered]@{ exclusionsCount = $null; broadExclusions = @(); recentDetections = @() }
+try {
+    $mpPref = Get-MpPreference -ErrorAction Stop
+    $exPaths = @($mpPref.ExclusionPath | Where-Object { $_ })
+    $exProcs = @($mpPref.ExclusionProcess | Where-Object { $_ })
+    $defenderAudit.exclusionsCount = $exPaths.Count + $exProcs.Count
+    $broadRx = '(?i)(^[A-Za-z]:\\?$|^C:\\Users\\?$|\\Temp\\?$|\\AppData\\?$)'
+    $defenderAudit.broadExclusions = @($exPaths | Where-Object { $_ -match $broadRx } | Select-Object -First 10)
+} catch { }
+try {
+    $since30dSec = (Get-Date).AddDays(-30)
+    $dets = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object { $_.InitialDetectionTime -ge $since30dSec } | Select-Object -First 5)
+    $defenderAudit.recentDetections = @($dets | ForEach-Object {
+        [ordered]@{
+            threatId = [string]$_.ThreatID
+            process = if ($_.ProcessName) { [string]$_.ProcessName } else { '' }
+            time = To-IsoTime $_.InitialDetectionTime
+        }
+    })
+} catch { }
+
+$hostsCustomCount = 0
+$hostsSuspicious = @()
+try {
+    $hostsPath = 'C:\Windows\System32\drivers\etc\hosts'
+    if (Test-Path -LiteralPath $hostsPath) {
+        $hLines = @(Get-Content -LiteralPath $hostsPath -ErrorAction Stop)
+        foreach ($hl in $hLines) {
+            $tLine = $hl.Trim()
+            if (-not $tLine -or $tLine.StartsWith('#')) { continue }
+            if ($tLine -match '^(127\.0\.0\.1|::1)\s+localhost(\s|$)') { continue }
+            $hostsCustomCount++
+            if ($tLine -match '(?i)(microsoft|windowsupdate|defender|kaspersky|bitdefender|malwarebytes|virustotal|avast|norton|mcafee)') {
+                $hostsSuspicious += $tLine
+            }
+        }
+    }
+} catch { }
+
+if ($suspiciousProcesses.Count -gt 0) {
+    $spNames = ($suspiciousProcesses | Select-Object -First 3 | ForEach-Object { "$($_.name) ($($_.path))" }) -join '; '
+    Add-Finding -Severity 'critico' -Category 'Seguranca' `
+        -Title ("$($suspiciousProcesses.Count) processo(s) com indicador suspeito em execucao") `
+        -Evidence $spNames `
+        -NextStep 'Verifique a origem dos arquivos listados e rode uma verificacao completa do Windows Defender (ou verificacao offline).'
+}
+if ($suspiciousPersistence.Count -gt 0) {
+    $spList = ($suspiciousPersistence | Select-Object -First 3 | ForEach-Object { "$($_.name) [$($_.source)]" }) -join '; '
+    Add-Finding -Severity 'critico' -Category 'Seguranca' `
+        -Title ("$($suspiciousPersistence.Count) item(ns) de persistencia com padrao suspeito") `
+        -Evidence $spList `
+        -NextStep 'Inspecione o comando listado na secao de Seguranca e remova entradas desconhecidas no Agendador de Tarefas ou Inicializacao.'
+}
+if ($defenderAudit.broadExclusions.Count -gt 0) {
+    Add-Finding -Severity 'atencao' -Category 'Seguranca' `
+        -Title 'Exclusoes amplas encontradas no Windows Defender' `
+        -Evidence ("Caminhos excluidos: $($defenderAudit.broadExclusions -join ', ').") `
+        -NextStep 'Revise Seguranca do Windows -> Protecao contra virus -> Exclusoes e remova caminhos amplos que voce nao adicionou.'
+}
+if ($hostsSuspicious.Count -gt 0 -or $hostsCustomCount -gt 15) {
+    Add-Finding -Severity 'atencao' -Category 'Seguranca' `
+        -Title ("Arquivo hosts possui $hostsCustomCount entrada(s) personalizada(s)") `
+        -Evidence (if ($hostsSuspicious.Count -gt 0) { "Redirecionamento de dominio de seguranca/update: $($hostsSuspicious[0])." } else { "$hostsCustomCount entradas ativas em C:\Windows\System32\drivers\etc\hosts." }) `
+        -NextStep 'Revise C:\Windows\System32\drivers\etc\hosts e remova entradas que voce nao configurou.'
+}
+
+# ------------------------------------------------------------------
+# 10. Auditoria de gargalos ao vivo ("O que esta pesando no PC agora")
+# ------------------------------------------------------------------
+$topCpuProcesses = @()
+$logicalCores = [math]::Max(1, [int]$env:NUMBER_OF_PROCESSORS)
+try {
+    $snap1 = @{}
+    foreach ($p in @(Get-Process -ErrorAction Stop)) {
+        if ($p.Id -eq 0) { continue }
+        try { $snap1[$p.Id] = $p.TotalProcessorTime.TotalMilliseconds } catch { }
+    }
+    Start-Sleep -Milliseconds 750
+    $cpuAgg = @{}
+    foreach ($p in @(Get-Process -ErrorAction Stop)) {
+        if ($p.Id -eq 0) { continue }
+        $ms2 = $null
+        try { $ms2 = $p.TotalProcessorTime.TotalMilliseconds } catch { continue }
+        $delta = if ($snap1.ContainsKey($p.Id)) { [math]::Max(0.0, ($ms2 - $snap1[$p.Id])) } else { 0.0 }
+        $pct = ($delta / (750.0 * $logicalCores)) * 100.0
+        $n = [string]$p.ProcessName
+        if (-not $cpuAgg.ContainsKey($n)) {
+            $exeP = ''
+            try { if ($p.Path) { $exeP = [string]$p.Path } } catch { }
+            $cpuAgg[$n] = @{ cpu = 0.0; ramBytes = 0L; count = 0; path = $exeP }
+        }
+        $cpuAgg[$n].cpu += $pct
+        $cpuAgg[$n].ramBytes += [int64]$p.WorkingSet64
+        $cpuAgg[$n].count++
+    }
+    $topCpuProcesses = @($cpuAgg.GetEnumerator() | Sort-Object { $_.Value.cpu } -Descending | Select-Object -First 6 | ForEach-Object {
+        [ordered]@{
+            name = $_.Key
+            cpuPercent = [math]::Round($_.Value.cpu, 1)
+            ramMB = [math]::Round($_.Value.ramBytes / 1MB, 0)
+            count = $_.Value.count
+            path = $_.Value.path
+        }
+    })
+} catch { }
+
+# Suites pesadas / concorrentes em segundo plano (observacao neutra)
+$suitePatterns = @(
+    @{ suite = 'Avast / AVG'; rx = '^(AvastSvc|AvastUI|AVGSvc|AVGUI)$' },
+    @{ suite = 'McAfee'; rx = '^(mcshield|McUICnt|mcapexe|MfeAVSvc)$' },
+    @{ suite = 'Norton'; rx = '^(NortonSecurity|nsWscSvc)$' },
+    @{ suite = 'Kaspersky'; rx = '^(avp|avpui)$' },
+    @{ suite = 'Bitdefender'; rx = '^(vsserv|bdagent)$' },
+    @{ suite = 'IObit / Advanced SystemCare'; rx = '^(ASC|ASCTray|IObitUnlocker|IMF)$' },
+    @{ suite = 'CCleaner'; rx = '^(CCleaner|CCleaner64)$' },
+    @{ suite = 'Overwolf'; rx = '^(Overwolf|OverwolfBrowser|OverwolfHelper)$' },
+    @{ suite = 'Wallpaper Engine'; rx = '^(wallpaper32|wallpaper64)$' },
+    @{ suite = 'Armoury Crate'; rx = '^(ArmouryCrate|AsusOptimization|LightingService)$' },
+    @{ suite = 'Razer Synapse'; rx = '^(Razer Synapse|RazerCentralService)$' }
+)
+$backgroundSuites = @()
+try {
+    $runningNames = @(Get-Process -ErrorAction Stop | Select-Object -ExpandProperty ProcessName -Unique)
+    foreach ($sp in $suitePatterns) {
+        $hits = @($runningNames | Where-Object { $_ -match $sp.rx })
+        if ($hits.Count -gt 0) {
+            $backgroundSuites += [ordered]@{ suite = $sp.suite; processes = $hits }
+        }
+    }
+} catch { }
+
+# Verifica se C: roda em HDD mecanico
+$osOnHdd = $false
+try {
+    $cPart = Get-Partition -DriveLetter C -ErrorAction Stop | Select-Object -First 1
+    if ($cPart) {
+        $cDisk = Get-PhysicalDisk -ErrorAction Stop | Where-Object { $_.DeviceId -eq [string]$cPart.DiskNumber } | Select-Object -First 1
+        if ($cDisk -and $cDisk.MediaType -eq 'HDD') { $osOnHdd = $true }
+    }
+} catch { }
+
+# Sintese ranqueada: ate 6 gargalos principais medidos neste PC
+$bottlenecks = New-Object System.Collections.Generic.List[object]
+function Add-Bottleneck {
+    param([string]$Severity, [string]$Title, [string]$Evidence, [string]$Action)
+    $bottlenecks.Add([ordered]@{ severity = $Severity; title = $Title; evidence = $Evidence; action = $Action }) | Out-Null
+}
+
+if ($suspiciousProcesses.Count -gt 0 -or $suspiciousPersistence.Count -gt 0) {
+    Add-Bottleneck -Severity 'critico' `
+        -Title 'Processos ou persistencia suspeita detectados' `
+        -Evidence ("$($suspiciousProcesses.Count) processo(s) suspeito(s) e $($suspiciousPersistence.Count) item(ns) de persistencia.") `
+        -Action 'Revise a secao Seguranca abaixo e rode verificacao completa do Windows Defender.'
+}
+if ($osOnHdd) {
+    Add-Bottleneck -Severity 'critico' `
+        -Title 'Windows rodando em disco mecanico (HDD)' `
+        -Evidence 'A unidade C: esta instalada em um HDD.' `
+        -Action 'Migrar o sistema para SSD/NVMe e o ganho estrutural mais direto em tempo de boot e carregamento.'
+}
+if ($mismatchedSticks -or ($null -ne $hardwareReservedGB -and $hardwareReservedGB -ge 2.0) -or $ramBsods.Count -gt 0) {
+    Add-Bottleneck -Severity 'critico' `
+        -Title 'Instabilidade ou incompatibilidade de memoria RAM' `
+        -Evidence ("Pentes diferentes: $mismatchedSticks | Reservada HW: $hardwareReservedGB GB | BSOD RAM (30d): $($ramBsods.Count).") `
+        -Action 'Desative XMP/DOCP na BIOS, confira slots A2/B2 e teste os pentes com mdsched.exe.'
+}
+if ($diskIo.count -gt 0 -or $whea.count -gt 0 -or $kp41.count -ge 2) {
+    Add-Bottleneck -Severity 'critico' `
+        -Title 'Erros de hardware, disco ou reinicios inesperados' `
+        -Evidence ("Disk/NTFS: $($diskIo.count) | WHEA: $($whea.count) | Kernel-Power 41: $($kp41.count) nos ultimos 7 dias.") `
+        -Action 'Faca backup dos dados, confira cabos/slots, fonte e temperaturas antes de otimizar.'
+}
+if ($topCpuProcesses.Count -gt 0 -and $topCpuProcesses[0].cpuPercent -ge 20) {
+    $hog = $topCpuProcesses[0]
+    $sev = if ($hog.cpuPercent -ge 45) { 'critico' } else { 'atencao' }
+    Add-Bottleneck -Severity $sev `
+        -Title ("Alto uso de CPU agora por $($hog.name)") `
+        -Evidence ("$($hog.name) consumiu $($hog.cpuPercent)% da CPU ($($hog.ramMB) MB RAM) na janela medida.") `
+        -Action "Verifique se $($hog.name) precisa ficar aberto durante seu trabalho ou jogo."
+}
+if ($ramUsedPct -and $ramUsedPct -ge 85) {
+    $sev = if ($ramUsedPct -ge 92) { 'critico' } else { 'atencao' }
+    $topRamTxt = if ($topProcesses.Count -gt 0) { " Maior consumidor: $($topProcesses[0].name) ($($topProcesses[0].memoryMB) MB)." } else { '' }
+    Add-Bottleneck -Severity $sev `
+        -Title ("Memoria RAM saturada ($ramUsedPct% em uso)") `
+        -Evidence ("Livre: $ramFreeGB GB de $ramTotalGB GB.$topRamTxt") `
+        -Action 'Feche navegadores ou apps pesados em segundo plano durante edicao ou jogos.'
+}
+$cVol = $volumes | Where-Object { $_.drive -eq 'C:' } | Select-Object -First 1
+if ($cVol -and $cVol.usedPercent -ge 85) {
+    $sev = if ($cVol.usedPercent -ge 92) { 'critico' } else { 'atencao' }
+    Add-Bottleneck -Severity $sev `
+        -Title ("Disco C: com pouco espaco livre ($($cVol.usedPercent)% cheio)") `
+        -Evidence ("Livre: $($cVol.freeGB) GB de $($cVol.totalGB) GB. Caches recuperaveis medidos: $reclaimableGB GB.") `
+        -Action 'Libere espaco em C: removendo caches ou movendo pastas pesadas para outro disco.'
+}
+if ($brokenDevices.Count -gt 0) {
+    Add-Bottleneck -Severity 'atencao' `
+        -Title ("$($brokenDevices.Count) dispositivo(s) com erro de driver") `
+        -Evidence ("$($brokenDevices[0].name) (codigo $($brokenDevices[0].errorCode)).") `
+        -Action 'Reinstale ou atualize o driver no Gerenciador de Dispositivos.'
+}
+if ($powerPlanName -eq 'Economia de energia') {
+    Add-Bottleneck -Severity 'atencao' `
+        -Title 'Plano de energia em Economia de energia' `
+        -Evidence 'O Windows esta limitando o desempenho do processador.' `
+        -Action 'Troque para Equilibrado ou use o modulo Plano de energia do FrameForge.'
+}
+if ($startupItems.Count -ge 12) {
+    Add-Bottleneck -Severity 'atencao' `
+        -Title ("Inicializacao carregada ($($startupItems.Count) programas)") `
+        -Evidence ("$($startupItems.Count) entradas iniciam junto com o Windows.") `
+        -Action 'Desative programas desnecessarios no boot pelo modulo Inicializacao.'
+}
+
 $sevRank = @{ 'critico' = 0; 'atencao' = 1; 'info' = 2 }
+$topBottlenecks = @($bottlenecks | Sort-Object { $sevRank[$_.severity] } | Select-Object -First 6)
+
+# Ordena findings: critico -> atencao -> info
 $sortedFindings = @($findings | Sort-Object { $sevRank[$_.severity] })
 
 $result = [ordered]@{
@@ -906,6 +1206,19 @@ $result = [ordered]@{
         memoryDiagResults = $memDiagResults
         bsodCodes = $bsodCodes
         sticks = $sticks
+    }
+    bottleneckAudit = [ordered]@{
+        osOnHdd = $osOnHdd
+        topCpuProcesses = $topCpuProcesses
+        backgroundSuites = $backgroundSuites
+        topBottlenecks = $topBottlenecks
+    }
+    securityAudit = [ordered]@{
+        suspiciousProcesses = $suspiciousProcesses
+        suspiciousPersistence = $suspiciousPersistence
+        defender = $defenderAudit
+        hostsCustomEntries = $hostsCustomCount
+        hostsSuspicious = $hostsSuspicious
     }
     storageAudit = [ordered]@{
         reclaimableGB = $reclaimableGB
