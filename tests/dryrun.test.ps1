@@ -128,7 +128,7 @@ function Get-Sentinels {
     return ($s | ConvertTo-Json -Compress)
 }
 
-$all = 'power,hibernation,registry,services,network,temp,diskcleanup,ssdopt,telemetry,win11bloat,startup,pagefile,defender,updates,video,background,boot,priority,gpu,hags'
+$all = 'power,hibernation,registry,services,network,temp,diskcleanup,ssdopt,telemetry,win11bloat,gaming,dev,startup,pagefile,defender,updates,video,background,boot,priority,gpu,hags'
 $tmpFile = Join-Path $env:TEMP ("frameforge-dryrun-sentinela-" + [guid]::NewGuid().ToString('N') + '.txt')
 $log = Join-Path $root ('.logs\dryrun-test-' + [guid]::NewGuid().ToString('N') + '.log')
 New-Item -ItemType Directory -Path (Split-Path -Parent $log) -Force | Out-Null
@@ -143,7 +143,7 @@ try {
         Assert ((Get-Sentinels) -eq $before) "simulacao ($fixture): registro, plano de energia, tarefa e pasta do diario iguais antes e depois"
         Assert (Test-Path -LiteralPath $tmpFile) "simulacao ($fixture): arquivo em %TEMP% continua la (limpeza nao rodou)"
         Assert ($text -match '\[STATUS:Simulacao concluida' -and $text -notmatch 'Otimiza..o completa') "simulacao ($fixture): termina dizendo que foi simulacao, nunca 'otimizacao completa'"
-        Assert (([regex]::Matches($text, '\[MODULE:\w+:start\]')).Count -eq 20 -and $text -match '\[PROGRESS:100\]') "simulacao ($fixture): percorre os 20 modulos e chega a 100%"
+        Assert (([regex]::Matches($text, '\[MODULE:\w+:start\]')).Count -eq 22 -and $text -match '\[PROGRESS:100\]') "simulacao ($fixture): percorre os 22 modulos e chega a 100%"
         if ($fixture -eq 'notebook-instavel') {
             Assert ($text -match '\[MODULE:power:skipped\]' -and $text -match '\[MODULE:hibernation:skipped\]' -and $text -match '\[MODULE:priority:skipped\]' -and $text -match '\[MODULE:pagefile:skipped\]') 'simulacao (notebook instavel): energia, hibernacao, prioridade e pagefile pulados pelo perfil'
             Assert ($text -match 'Pulado: Servico de busca \(WSearch\)' -and $text -notmatch '"target":"WSearch"') 'simulacao (notebook instavel): WSearch fica de fora e nao aparece entre as mudancas'

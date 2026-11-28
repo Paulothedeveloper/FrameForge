@@ -17,7 +17,7 @@ const PORT = Number.isInteger(portArg) && portArg >= 1024 && portArg <= 65535 ? 
 // podia injetar comandos arbitrarios no PowerShell, que roda como Administrador.
 const VALID_OPTIONS = new Set([
     'power', 'hibernation', 'registry', 'services', 'network', 'temp',
-    'diskcleanup', 'ssdopt', 'telemetry', 'win11bloat', 'startup', 'pagefile', 'defender',
+    'diskcleanup', 'ssdopt', 'telemetry', 'win11bloat', 'gaming', 'dev', 'startup', 'pagefile', 'defender',
     'updates', 'video', 'background', 'boot', 'priority', 'gpu', 'hags'
 ]);
 

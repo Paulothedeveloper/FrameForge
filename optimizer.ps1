@@ -283,6 +283,22 @@ try {
                 Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR" -Name "AppCaptureEnabled" -Value 0 -Type DWord -CreateKey
             }
 
+            'gaming' {
+                Send-Status "[$current/$total] Aplicando otimizações reversíveis para jogos..."
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\GameBar" -Name "AutoGameModeEnabled" -Value 1 -Type DWord -CreateKey
+                $gamesKey = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games"
+                Set-RegTracked -Path $gamesKey -Name "GPU Priority" -Value 8 -Type DWord -CreateKey
+                Set-RegTracked -Path $gamesKey -Name "Priority" -Value 6 -Type DWord -CreateKey
+                Set-RegTracked -Path $gamesKey -Name "Scheduling Category" -Value "High" -Type String -CreateKey
+                Set-RegTracked -Path $gamesKey -Name "SFIO Priority" -Value "High" -Type String -CreateKey
+            }
+
+            'dev' {
+                Send-Status "[$current/$total] Configurando ambiente de desenvolvimento (LongPaths + Modo Dev)..."
+                Set-RegTracked -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name "LongPathsEnabled" -Value 1 -Type DWord -CreateKey
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" -Name "AllowDevelopmentWithoutDevLicense" -Value 1 -Type DWord -CreateKey
+            }
+
             'network' {
                 Send-Status "[$current/$total] Otimizando Rede..."
                 Add-JournalNote -Target 'netsh int tcp set global' -Manual 'Para voltar ao padrao do Windows: netsh int tcp set global autotuninglevel=normal congestionprovider=default ecncapability=default rss=enabled'
