@@ -25,8 +25,10 @@ public partial class MainWindow : Window
     private OverlayConfig _hudCfg = new();
     private HwndSource? _hwndSource;
     private const int HotkeyHudId = 0x4646; // 'FF'
+    private const int HotkeyBenchId = 0x4647; // 'FG'
     private const uint ModCtrlShift = 0x0002 | 0x0004;
     private const uint VkF = 0x46;
+    private const uint VkR = 0x52;
     private const int WmHotkey = 0x0312;
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
@@ -62,6 +64,7 @@ public partial class MainWindow : Window
             {
                 _hwndSource.AddHook(WndProc);
                 try { RegisterHotKey(_hwndSource.Handle, HotkeyHudId, ModCtrlShift, VkF); } catch { }
+                try { RegisterHotKey(_hwndSource.Handle, HotkeyBenchId, ModCtrlShift, VkR); } catch { }
             }
         };
         Closed += OnClosed;
@@ -318,12 +321,29 @@ public partial class MainWindow : Window
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WmHotkey && wParam.ToInt32() == HotkeyHudId)
+        if (msg == WmHotkey)
         {
-            SetHudVisible(_hud == null || !_hud.IsVisible);
-            handled = true;
+            int id = wParam.ToInt32();
+            if (id == HotkeyHudId) { SetHudVisible(_hud == null || !_hud.IsVisible); handled = true; }
+            else if (id == HotkeyBenchId) { ToggleBench(); handled = true; }
         }
         return IntPtr.Zero;
+    }
+
+    private void ToggleBench()
+    {
+        if (!_fps.IsRecording)
+        {
+            if (_hud == null || !_hud.IsVisible) SetHudVisible(true);
+            _fps.StartRecording();
+            Web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "ff-bench", recording = true }));
+        }
+        else
+        {
+            var r = _fps.StopRecording();
+            if (r is { } res)
+                Web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "ff-bench", recording = false, avgFps = res.AvgFps, low1 = res.OnePctLow, low01 = res.PointOnePctLow, p99 = res.P99Ms, frames = res.FrameCount, dur = res.DurationSec, file = IOPath.GetFileName(res.CsvPath) }));
+        }
     }
 
     private void ToggleHud_Click(object sender, RoutedEventArgs e) => SetHudVisible(_hud == null || !_hud.IsVisible);
@@ -350,7 +370,15 @@ public partial class MainWindow : Window
         {
             using var doc = JsonDocument.Parse(e.WebMessageAsJson);
             var root = doc.RootElement;
-            if (!root.TryGetProperty("type", out var tProp) || tProp.GetString() != "ff-hud") return;
+            if (!root.TryGetProperty("type", out var tProp)) return;
+            string kind = tProp.GetString() ?? "";
+            if (kind == "ff-bench-toggle") { ToggleBench(); return; }
+            if (kind == "ff-bench-open")
+            {
+                try { Directory.CreateDirectory(FpsTracker.BenchmarksDir); Process.Start(new ProcessStartInfo("explorer.exe", FpsTracker.BenchmarksDir) { UseShellExecute = true }); } catch { }
+                return;
+            }
+            if (kind != "ff-hud") return;
             if (root.TryGetProperty("config", out var c))
             {
                 _hudCfg = new OverlayConfig(
@@ -373,7 +401,12 @@ public partial class MainWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
-        if (_hwndSource != null) { try { UnregisterHotKey(_hwndSource.Handle, HotkeyHudId); } catch { } _hwndSource.RemoveHook(WndProc); }
+        if (_hwndSource != null)
+        {
+            try { UnregisterHotKey(_hwndSource.Handle, HotkeyHudId); } catch { }
+            try { UnregisterHotKey(_hwndSource.Handle, HotkeyBenchId); } catch { }
+            _hwndSource.RemoveHook(WndProc);
+        }
         try { _hud?.Close(); _hud = null; } catch { }
         try { _fps.Dispose(); } catch { }
         StopSplashAnimation();

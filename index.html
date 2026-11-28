@@ -1178,7 +1178,7 @@
           </div>
         </div>
         <div class="rail-meta" data-i18n="descriptor">Otimizador de Windows para edição de vídeo e transmissão</div>
-        <div class="rail-foot">FrameForge · <span class="ver num">v2.8.0</span></div>
+        <div class="rail-foot">FrameForge · <span class="ver num">v2.9.0</span></div>
       </div>
     </aside>
 
@@ -1709,6 +1709,24 @@
             <div class="empty-box">Clique em Atualizar leitura para listar os itens de inicialização do usuário.</div>
           </div>
         </section>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title">Limpador de Cache de Shaders (DirectX / NVIDIA / AMD / Steam)</h2>
+            <span class="section-note" id="shader-total-note">--</span>
+          </div>
+          <p class="section-note" style="margin-bottom:10px;">Remove caches de shaders corrompidos que causam engasgos em jogos. A primeira abertura de cada jogo após a limpeza recompila os shaders normalmente.</p>
+          <div class="mod-list" id="shader-list">
+            <div class="empty-box">Lendo caches de shaders...</div>
+          </div>
+          <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="shader-clean-btn" type="button">Limpar caches encontrados</button>
+          </div>
+          <div class="callout" id="shader-feedback" hidden style="margin-top:10px;">
+            <span class="callout-tag" id="shader-fb-tag">Shaders</span>
+            <div class="callout-body" id="shader-fb-msg"></div>
+          </div>
+        </section>
       </section>
 
       <!-- 3. EXECUCAO -->
@@ -1835,6 +1853,8 @@
           <div class="plan-bar" style="margin-bottom:12px;">
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
               <button class="btn btn-primary btn-sm" id="ff-hud-toggle-btn" type="button">Ligar Overlay FPS</button>
+              <button class="btn btn-sm" id="ff-bench-toggle-btn" type="button">Gravar Benchmark (Ctrl+Shift+R)</button>
+              <button class="btn btn-sm" id="ff-bench-open-btn" type="button">Abrir Benchmarks</button>
               <button class="btn btn-sm" id="ff-hud-layout-btn" type="button">Estilo: Gamer Pro</button>
               <button class="btn btn-sm" id="ff-hud-scale-btn" type="button">Tamanho: Normal</button>
               <button class="btn btn-sm" id="ff-hud-accent-btn" type="button">Cor: Latão</button>
@@ -1865,6 +1885,7 @@
               <input type="range" id="ff-hud-op" min="45" max="100" step="5" value="92" style="width:110px; accent-color:var(--accent);" />
             </label>
           </div>
+          <p class="section-note" id="ff-bench-result" hidden style="margin-top:10px; color:var(--accent);"></p>
         </section>
 
         <section class="section-block">
@@ -4691,7 +4712,7 @@
       extrasLoaded = true;
       updateExtrasDrySwitch();
       try {
-        const [dnsRes, stRes] = await Promise.all([fetch('/dns'), fetch('/startup-items')]);
+        const [dnsRes, stRes, shRes] = await Promise.all([fetch('/dns'), fetch('/startup-items'), fetch('/shaders')]);
         if (dnsRes.ok) {
           const dns = await dnsRes.json();
           const adapters = Array.isArray(dns.adapters) ? dns.adapters : [];
@@ -4703,8 +4724,12 @@
           const st = await stRes.json();
           renderStartupItems(Array.isArray(st.items) ? st.items : []);
         }
+        if (shRes.ok) {
+          const sh = await shRes.json();
+          renderShaderCaches(Array.isArray(sh.caches) ? sh.caches : []);
+        }
       } catch (err) {
-        showToast('Erro ao ler DNS/Inicialização: ' + err.message, 'danger');
+        showToast('Erro ao ler DNS/Inicialização/Shaders: ' + err.message, 'danger');
       }
     }
 
@@ -4870,6 +4895,77 @@
         pushFfHud(false);
       });
     });
+
+    // ---------- Shader Cache Cleaner (POST #9 /shaders) ----------
+    let shaderCaches = [];
+    function renderShaderCaches(caches) {
+      shaderCaches = caches;
+      const totalMB = Math.round(caches.reduce((a, c) => a + (c.sizeMB || 0), 0) * 10) / 10;
+      document.getElementById('shader-total-note').textContent = `${totalMB} MB medidos em ${caches.filter(c => c.exists).length} pasta(s)`;
+      const list = document.getElementById('shader-list');
+      list.innerHTML = caches.map(c => `
+        <div class="mod-row ${!c.exists ? 'is-skipped' : ''}">
+          <div>
+            <div class="mod-head">
+              <span class="mod-title">${esc(c.name)}</span>
+              <span class="state-tag ${c.exists ? 'info' : ''}">${c.exists ? esc(c.sizeMB + ' MB · ' + c.files + ' arq.') : 'Ausente'}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+    document.getElementById('shader-clean-btn').addEventListener('click', () => {
+      const targets = shaderCaches.filter(c => c.exists).map(c => c.id);
+      if (targets.length === 0) { showToast('Nenhum cache de shaders encontrado.', 'warn'); return; }
+      openConfirmModal(
+        extrasDryRun ? 'Simular limpeza de shaders' : 'Limpar cache de shaders',
+        `<p>${extrasDryRun ? 'Modo simulação: nenhum arquivo será apagado.' : 'Apagar caches de shaders encontrados? A primeira abertura de cada jogo recompilará os shaders.'}</p>`,
+        'Confirmar',
+        async () => {
+          const fb = document.getElementById('shader-feedback');
+          try {
+            const res = await fetch('/shaders', { method: 'POST', headers: FF_HEADERS, body: JSON.stringify({ targets, dryRun: extrasDryRun }) });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            fb.className = 'callout is-ok';
+            document.getElementById('shader-fb-msg').innerHTML = (data.results || []).map(r => `<p><strong>${esc(r.name)}</strong>: ${esc(r.message)}</p>`).join('');
+            fb.hidden = false;
+            if (!data.dryRun) await loadExtras();
+          } catch (err) {
+            fb.className = 'callout is-danger';
+            document.getElementById('shader-fb-msg').textContent = err.message;
+            fb.hidden = false;
+          }
+        }
+      );
+    });
+
+    document.getElementById('ff-bench-toggle-btn').addEventListener('click', () => {
+      if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage({ type: 'ff-bench-toggle' });
+      else showToast('Abra pelo aplicativo desktop FrameForge.exe para gravar benchmarks de FPS.', 'warn');
+    });
+    document.getElementById('ff-bench-open-btn').addEventListener('click', () => {
+      if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage({ type: 'ff-bench-open' });
+    });
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.addEventListener('message', (ev) => {
+        const d = ev.data || {};
+        if (d.type !== 'ff-bench') return;
+        const btn = document.getElementById('ff-bench-toggle-btn');
+        const out = document.getElementById('ff-bench-result');
+        if (d.recording) {
+          btn.textContent = 'Parar Benchmark (Ctrl+Shift+R)';
+          out.textContent = 'Gravando sessão de FPS... pressione Ctrl+Shift+R para finalizar e salvar o CSV.';
+          out.hidden = false;
+        } else {
+          btn.textContent = 'Gravar Benchmark (Ctrl+Shift+R)';
+          out.textContent = d.frames > 0
+            ? `Salvo (${d.dur}s · ${d.frames} quadros): Média ${d.avgFps} FPS · 1% Low ${d.low1} · 0.1% Low ${d.low01} · P99 ${d.p99} ms [${d.file}]`
+            : 'Sessão encerrada sem quadros DXGI capturados.';
+          out.hidden = false;
+        }
+      });
+    }
 
     document.getElementById('diag-run-btn').addEventListener('click', runDiagnostics);
     document.getElementById('diag-export-btn').addEventListener('click', exportDiagnosticsTxt);

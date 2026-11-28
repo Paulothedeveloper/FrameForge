@@ -14,7 +14,19 @@ public readonly record struct FrameMetrics(
     int CpuPct,
     double RamUsedGb,
     double RamTotalGb,
-    int RamPct);
+    int RamPct,
+    bool Recording = false,
+    double RecordingSec = 0);
+
+public readonly record struct BenchSummary(
+    string ProcessName,
+    double DurationSec,
+    int FrameCount,
+    int AvgFps,
+    int OnePctLow,
+    int PointOnePctLow,
+    double P99Ms,
+    string CsvPath);
 
 public sealed class FpsTracker : IDisposable
 {
@@ -27,6 +39,10 @@ public sealed class FpsTracker : IDisposable
 
     private readonly object _gate = new();
     private readonly double[] _ring = new double[120];
+    private readonly List<double> _rec = new();
+    private bool _recording;
+    private long _recStartTicks;
+    private string _recProc = "";
     private int _pos, _count;
     private long _lastTicks;
     private uint _trackedPid;
@@ -39,6 +55,55 @@ public sealed class FpsTracker : IDisposable
     private (ulong idle, ulong kern, ulong usr)? _prevCpu;
 
     public bool Running => _running;
+    public bool IsRecording { get { lock (_gate) return _recording; } }
+    public static string BenchmarksDir => System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "FrameForge", "Benchmarks");
+
+    public void StartRecording()
+    {
+        if (!_running) Start();
+        lock (_gate) { _rec.Clear(); _recording = true; _recStartTicks = Stopwatch.GetTimestamp(); _recProc = _trackedName; }
+    }
+
+    public BenchSummary? StopRecording()
+    {
+        double[] frames; double dur; string proc;
+        lock (_gate)
+        {
+            if (!_recording) return null;
+            _recording = false;
+            dur = Math.Max(0.1, (Stopwatch.GetTimestamp() - _recStartTicks) / (double)Stopwatch.Frequency);
+            frames = _rec.ToArray();
+            proc = string.IsNullOrWhiteSpace(_recProc) ? _trackedName : _recProc;
+            _rec.Clear();
+        }
+        var valid = frames.Where(v => v is > 0.2 and < 2000).OrderBy(v => v).ToList();
+        int avgFps = 0, low1 = 0, low01 = 0; double p99 = 0;
+        if (valid.Count > 0)
+        {
+            double avg = valid.Average();
+            avgFps = (int)Math.Clamp(Math.Round(1000.0 / avg), 0, 9999);
+            p99 = valid[Math.Clamp((int)Math.Ceiling(valid.Count * 0.99) - 1, 0, valid.Count - 1)];
+            double p999 = valid[Math.Clamp((int)Math.Ceiling(valid.Count * 0.999) - 1, 0, valid.Count - 1)];
+            low1 = (int)Math.Clamp(Math.Round(1000.0 / p99), 0, avgFps);
+            low01 = (int)Math.Clamp(Math.Round(1000.0 / p999), 0, low1);
+        }
+        string csv = "";
+        try
+        {
+            System.IO.Directory.CreateDirectory(BenchmarksDir);
+            string safe = string.IsNullOrWhiteSpace(proc) ? "sessao" : new string(proc.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_').ToArray());
+            if (safe.Length == 0) safe = "sessao";
+            csv = System.IO.Path.Combine(BenchmarksDir, $"benchmark-{safe}-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"# FrameForge FPS Benchmark;{proc};DurationSec={dur:0.1};Frames={frames.Length};AvgFPS={avgFps};1%Low={low1};0.1%Low={low01};P99Ms={p99:0.1}");
+            sb.AppendLine("Frame;FrametimeMs;InstantFPS");
+            for (int i = 0; i < frames.Length; i++) sb.AppendLine($"{i + 1};{frames[i]:0.3};{(1000.0 / Math.Max(0.1, frames[i])):0.1}");
+            System.IO.File.WriteAllText(csv, sb.ToString(), System.Text.Encoding.UTF8);
+        }
+        catch { }
+        return new BenchSummary(proc, Math.Round(dur, 1), frames.Length, avgFps, low1, low01, Math.Round(p99, 1), csv);
+    }
 
     public void Start()
     {
@@ -61,9 +126,10 @@ public sealed class FpsTracker : IDisposable
                 _trackedName = TryProcName(fg);
                 _pos = 0; _count = 0; _lastTicks = 0;
             }
+            double recSec = _recording ? (now - _recStartTicks) / (double)Stopwatch.Frequency : 0;
             double ageSec = _lastTicks == 0 ? 99 : (now - _lastTicks) / (double)Stopwatch.Frequency;
             if (ageSec > 1.5 || _count < 2)
-                return new FrameMetrics(0, 0, 0, Array.Empty<double>(), _trackedName, false, cpu, usedGb, totalGb, ramPct);
+                return new FrameMetrics(0, 0, 0, Array.Empty<double>(), _trackedName, false, cpu, usedGb, totalGb, ramPct, _recording, recSec);
 
             int n = Math.Min(_count, _ring.Length);
             var ordered = new double[n];
@@ -77,7 +143,7 @@ public sealed class FpsTracker : IDisposable
                 if (v is > 0.2 and < 2000) { sum += v; sorted.Add(v); }
             }
             if (sorted.Count == 0)
-                return new FrameMetrics(0, 0, 0, Array.Empty<double>(), _trackedName, false, cpu, usedGb, totalGb, ramPct);
+                return new FrameMetrics(0, 0, 0, Array.Empty<double>(), _trackedName, false, cpu, usedGb, totalGb, ramPct, _recording, recSec);
 
             double avg = sum / sorted.Count;
             int fps = (int)Math.Clamp(Math.Round(1000.0 / avg), 0, 9999);
@@ -87,7 +153,7 @@ public sealed class FpsTracker : IDisposable
             int hl = Math.Min(48, ordered.Length);
             var hist = new double[hl];
             Array.Copy(ordered, ordered.Length - hl, hist, 0, hl);
-            return new FrameMetrics(fps, low1, Math.Round(avg, 1), hist, _trackedName, fps > 0, cpu, usedGb, totalGb, ramPct);
+            return new FrameMetrics(fps, low1, Math.Round(avg, 1), hist, _trackedName, fps > 0, cpu, usedGb, totalGb, ramPct, _recording, recSec);
         }
     }
 
@@ -150,6 +216,11 @@ public sealed class FpsTracker : IDisposable
                     _ring[_pos] = dt;
                     _pos = (_pos + 1) % _ring.Length;
                     if (_count < _ring.Length) _count++;
+                    if (_recording && _rec.Count < 180000)
+                    {
+                        _rec.Add(dt);
+                        if (string.IsNullOrEmpty(_recProc)) _recProc = _trackedName;
+                    }
                 }
             }
             _lastTicks = now;

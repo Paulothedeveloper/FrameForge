@@ -86,6 +86,12 @@ public partial class OverlayWindow : Window
     private void Tick()
     {
         var m = _tracker.Read();
+        RecBadge.Visibility = m.Recording ? Visibility.Visible : Visibility.Collapsed;
+        if (m.Recording)
+        {
+            var ts = TimeSpan.FromSeconds(m.RecordingSec);
+            RecTxt.Text = $"REC {(int)ts.TotalMinutes:00}:{ts.Seconds:00}";
+        }
         CpuTxt.Text = $"{m.CpuPct}%";
         CompCpu.Text = $"CPU {m.CpuPct}%";
         RamTxt.Text = m.RamTotalGb > 0 ? $"{m.RamUsedGb:0.0} / {m.RamTotalGb:0.0} GB ({m.RamPct}%)" : "--";
