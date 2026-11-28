@@ -155,7 +155,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 check('pagina envia X-FrameForge em todos os POST e usa URL relativa', () => {
     const posts = html.match(/fetch\([^)]*method: 'POST'[^)]*\)/gs) || [];
-    assert.strictEqual(posts.length, 4, 'esperava 4 POST, achei ' + posts.length);
+    assert.strictEqual(posts.length, 5, 'esperava 5 POST, achei ' + posts.length);
     posts.forEach(p => assert.ok(/'X-FrameForge': '1'/.test(p) || /FF_HEADERS/.test(p), p));
     assert.ok(!/fetch\('http/.test(html), 'fetch com URL absoluta');
 });
@@ -212,6 +212,18 @@ check('reparo oficial: POST /repair usa lista fechada sem shell e pagina envia F
     assert.ok(/fetch\('\/repair',\s*\{\s*method: 'POST',\s*headers: FF_HEADERS/.test(html), 'pagina nao envia FF_HEADERS em /repair');
     // Request guard continua recusando POST /repair sem X-FrameForge
     assert.strictEqual(checkRequest({ method: 'POST', host: 'localhost:3000', origin: local }, PORT).ok, false);
+});
+
+check('debloat UWP e win11bloat: lista fechada de 14 apps, validacao estrita e FF_HEADERS em /debloat', () => {
+    const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+    assert.ok(/const BLOATWARE_CATALOG = Object\.freeze\(/.test(srv), 'BLOATWARE_CATALOG ausente');
+    assert.ok(/app\.get\('\/bloatware'/.test(srv), 'rota GET /bloatware ausente');
+    assert.ok(/app\.post\('\/debloat'/.test(srv), 'rota POST /debloat ausente');
+    assert.ok(/Object\.prototype\.hasOwnProperty\.call\(BLOATWARE_BY_ID, pkg\)/.test(srv), 'validacao hasOwnProperty em /debloat ausente');
+    assert.ok(!/Microsoft\.WindowsStore/.test(srv), 'Microsoft Store nunca pode entrar no BLOATWARE_CATALOG');
+    assert.ok(/'win11bloat'/.test(srv), 'modulo win11bloat ausente em VALID_OPTIONS');
+    assert.ok(/fetch\('\/bloatware'\)/.test(html), 'pagina nao chama /bloatware');
+    assert.ok(/fetch\('\/debloat',\s*\{\s*method: 'POST',\s*headers: FF_HEADERS/.test(html), 'pagina nao envia FF_HEADERS em /debloat');
 });
 
 if (fails) { console.log(fails + ' FALHA(S)'); process.exit(1); }

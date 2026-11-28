@@ -88,6 +88,7 @@
               </Canvas>
             </Viewbox>
             <TextBlock Text="FRAMEFORGE" FontFamily="Segoe UI Semibold" FontSize="12" Foreground="#ECE6DA" VerticalAlignment="Center"/>
+            <TextBlock Text="  v2.4.0" FontFamily="Segoe UI Semibold" FontSize="11" Foreground="#E8B931" VerticalAlignment="Center"/>
             <TextBlock x:Name="StatusHint" Text="  ·  Iniciando motor local..." FontFamily="Segoe UI" FontSize="11" Foreground="#9C9588" VerticalAlignment="Center"/>
           </StackPanel>
 
@@ -105,14 +106,48 @@
         </Grid>
       </Border>
 
-      <!-- Embedded WebView2 surface -->
+      <!-- Embedded WebView2 surface + 60fps Kinetic Opening Overlay -->
       <Grid Grid.Row="1" Background="#121110">
         <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="#121110"/>
+
         <Border x:Name="LoadingOverlay" Background="#121110" Visibility="Visible">
-          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock x:Name="LoadingText" Text="Carregando FrameForge..." FontSize="16" FontWeight="SemiBold" Foreground="#ECE6DA" HorizontalAlignment="Center"/>
-            <TextBlock x:Name="LoadingSub" Text="Lendo a máquina. Nada será alterado nesta etapa." FontSize="12" Foreground="#9C9588" Margin="0,8,0,0" HorizontalAlignment="Center"/>
-          </StackPanel>
+          <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="560" Height="360">
+            <!-- Expanding corner L-brackets -->
+            <Canvas x:Name="SplashCanvas" Width="560" Height="360" IsHitTestVisible="False">
+              <Path x:Name="BrTL" Data="M0,16 L0,0 L16,0" Stroke="#E8B931" StrokeThickness="1.5"/>
+              <Path x:Name="BrTR" Data="M0,0 L16,0 L16,16" Stroke="#E8B931" StrokeThickness="1.5"/>
+              <Path x:Name="BrBL" Data="M0,0 L0,16 L16,16" Stroke="#E8B931" StrokeThickness="1.5"/>
+              <Path x:Name="BrBR" Data="M16,0 L16,16 L0,16" Stroke="#E8B931" StrokeThickness="1.5"/>
+            </Canvas>
+
+            <!-- Center kinetic mark & segmented calibration ring -->
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+              <Grid Width="170" Height="170" HorizontalAlignment="Center">
+                <Canvas x:Name="RingCanvas" Width="170" Height="170"/>
+                <Viewbox x:Name="MarkBox" Width="76" Height="76" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                  <Viewbox.RenderTransform>
+                    <ScaleTransform x:Name="MarkScale" ScaleX="0.84" ScaleY="0.84"/>
+                  </Viewbox.RenderTransform>
+                  <Canvas Width="256" Height="256">
+                    <Path x:Name="MarkPath" Fill="#E8B931" Data="F0 M24 56H256V176L232 200H0V80ZM32 72 16 88V184H224L240 168V72Z M80 88H192V112H112V128H176L160 152H112V176H80Z"/>
+                  </Canvas>
+                </Viewbox>
+              </Grid>
+
+              <StackPanel x:Name="TitleGroup" HorizontalAlignment="Center" Margin="0,12,0,0" Opacity="0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                  <TextBlock Text="FRAMEFORGE" FontFamily="Segoe UI" FontSize="26" FontWeight="Bold" Foreground="#ECE6DA"/>
+                  <Border Background="#E8B931" Padding="7,2" Margin="10,4,0,4" VerticalAlignment="Center">
+                    <TextBlock Text="v2.4.0" FontFamily="Segoe UI" FontSize="12" FontWeight="Bold" Foreground="#121110"/>
+                  </Border>
+                </StackPanel>
+                <TextBlock Text="MEDE ANTES DE MEXER." FontFamily="Segoe UI" FontSize="12" FontWeight="SemiBold" Foreground="#9C9588" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+              </StackPanel>
+
+              <TextBlock x:Name="LoadingText" Text="0%  ·  Iniciando motor local..." FontFamily="Consolas" FontSize="12" Foreground="#E8B931" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+              <TextBlock x:Name="LoadingSub" Text="Lendo a máquina. Nada será alterado nesta etapa." FontFamily="Segoe UI" FontSize="12" Foreground="#9C9588" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Grid>
         </Border>
       </Grid>
     </Grid>
