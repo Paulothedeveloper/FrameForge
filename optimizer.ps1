@@ -503,6 +503,53 @@ if ($obs) { $obs.PriorityClass = "High" }
                     }
                 } catch {}
             }
+
+            'win11ai' {
+                Send-Status "[$current/$total] Desativando Windows Recall e drivers automáticos do Windows Update..."
+                if (-not (Test-Skip 'win11ai' '*')) {
+                    Set-RegTracked -Path "HKCU:\Software\Policies\Microsoft\Windows\WindowsAI" -Name "DisableAIDataAnalysis" -Value 1 -CreateKey
+                    Set-RegTracked -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" -Name "DisableAIDataAnalysis" -Value 1 -CreateKey
+                    Set-RegTracked -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate" -Name "ExcludeWUDriversInQualityUpdate" -Value 1 -CreateKey
+                }
+            }
+
+            'privacydeep' {
+                Send-Status "[$current/$total] Aplicando privacidade profunda (Win 7 / 10 / 11)..."
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System" -Name "EnableActivityFeed" -Value 0 -CreateKey
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System" -Name "PublishUserActivities" -Value 0 -CreateKey
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System" -Name "UploadUserActivities" -Value 0 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "Start_TrackProgs" -Value 0 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\InputPersonalization" -Name "RestrictImplicitInkCollection" -Value 1 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\InputPersonalization" -Name "RestrictImplicitTextCollection" -Value 1 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Siuf\Rules" -Name "NumberOfSIUFInPeriod" -Value 0 -CreateKey
+            }
+
+            'explorer' {
+                Send-Status "[$current/$total] Ajustando Explorer e interface produtiva..."
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "HideFileExt" -Value 0 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "Hidden" -Value 1 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "LaunchTo" -Value 1 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Policies\Microsoft\Windows\Explorer" -Name "DisableSearchBoxSuggestions" -Value 1 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "TaskbarDa" -Value 0 -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "ShowTaskViewButton" -Value 0 -CreateKey
+            }
+
+            'networkpro' {
+                Send-Status "[$current/$total] Otimizando QoS, Delivery Optimization e cache DNS..."
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Psched" -Name "NonBestEffortLimit" -Value 0 -CreateKey
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization" -Name "DODownloadMode" -Value 0 -CreateKey
+                Set-RegTracked -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters" -Name "MaxCacheTtl" -Value 86400 -CreateKey
+            }
+
+            'inputlag' {
+                Send-Status "[$current/$total] Configurando mouse 1:1 e desativando popups de acessibilidade..."
+                Set-RegTracked -Path "HKCU:\Control Panel\Mouse" -Name "MouseSpeed" -Value "0" -Type String
+                Set-RegTracked -Path "HKCU:\Control Panel\Mouse" -Name "MouseThreshold1" -Value "0" -Type String
+                Set-RegTracked -Path "HKCU:\Control Panel\Mouse" -Name "MouseThreshold2" -Value "0" -Type String
+                Set-RegTracked -Path "HKCU:\Control Panel\Accessibility\StickyKeys" -Name "Flags" -Value "506" -Type String -CreateKey
+                Set-RegTracked -Path "HKCU:\Control Panel\Accessibility\ToggleKeys" -Name "Flags" -Value "58" -Type String -CreateKey
+                Set-RegTracked -Path "HKCU:\Control Panel\Accessibility\Keyboard Response" -Name "Flags" -Value "122" -Type String -CreateKey
+            }
         }
 
         # O que este modulo mudou (ou mudaria), item a item, para a tela Execucao.

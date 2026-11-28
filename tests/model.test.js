@@ -27,7 +27,7 @@ check('todo modulo tem titulo, descricao e tipo de volta; sem travessao nem emoj
 check('pontos de partida so citam modulos reais e o opcional nunca entra', () => {
     for (const p of M.PRESETS) for (const id of p.items) assert.ok(M.BY_ID[id], p.id + ':' + id);
     assert.ok(!M.PRESETS[0].items.includes('hags'));
-    assert.strictEqual(M.PRESETS[0].items.length, 21);
+    assert.strictEqual(M.PRESETS[0].items.length, 26);
     assert.strictEqual(M.recommendPreset({ davinci: true, obs: true }), 'editing');
     assert.strictEqual(M.recommendPreset({ obs: true }), 'streaming');
     assert.strictEqual(M.recommendPreset({}), null);

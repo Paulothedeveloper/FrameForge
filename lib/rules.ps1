@@ -63,5 +63,10 @@ function Get-MachineRules {
         $notices += 'Rodando na bateria: os ajustes de energia so valem na tomada (AC); nada e alterado para o modo bateria.'
     }
 
+    if ($Machine.osFamily -eq 'win7') {
+        $skips += New-MachineRule 'win11bloat' '*' 'Lixos do Windows 11' 'Sistema detectado: Windows 7/8.1 (este modulo aplica-se ao Windows 10/11).'
+        $skips += New-MachineRule 'win11ai' '*' 'IA, Recall e Drivers do Update' 'Sistema detectado: Windows 7/8.1 (Recall e Windows Update moderno sao do Windows 10/11).'
+    }
+
     return @{ skips = $skips; notices = $notices }
 }

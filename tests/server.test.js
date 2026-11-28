@@ -155,7 +155,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 check('pagina envia X-FrameForge em todos os POST e usa URL relativa', () => {
     const posts = html.match(/fetch\([^)]*method: 'POST'[^)]*\)/gs) || [];
-    assert.strictEqual(posts.length, 5, 'esperava 5 POST, achei ' + posts.length);
+    assert.strictEqual(posts.length, 6, 'esperava 6 POST, achei ' + posts.length);
     posts.forEach(p => assert.ok(/'X-FrameForge': '1'/.test(p) || /FF_HEADERS/.test(p), p));
     assert.ok(!/fetch\('http/.test(html), 'fetch com URL absoluta');
 });
