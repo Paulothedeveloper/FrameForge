@@ -3,8 +3,11 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
@@ -17,6 +20,16 @@ public partial class MainWindow : Window
 {
     private Process? _server;
     private int _port;
+    private readonly FpsTracker _fps = new();
+    private OverlayWindow? _hud;
+    private OverlayConfig _hudCfg = new();
+    private HwndSource? _hwndSource;
+    private const int HotkeyHudId = 0x4646; // 'FF'
+    private const uint ModCtrlShift = 0x0002 | 0x0004;
+    private const uint VkF = 0x46;
+    private const int WmHotkey = 0x0312;
+    [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
     // 60fps kinetic opening state
     private const int SegCount = 24;
@@ -42,6 +55,15 @@ public partial class MainWindow : Window
         InitializeComponent();
         BuildSplashVisuals();
         Loaded += OnLoaded;
+        SourceInitialized += (_, _) =>
+        {
+            _hwndSource = HwndSource.FromVisual(this) as HwndSource;
+            if (_hwndSource != null)
+            {
+                _hwndSource.AddHook(WndProc);
+                try { RegisterHotKey(_hwndSource.Handle, HotkeyHudId, ModCtrlShift, VkF); } catch { }
+            }
+        };
         Closed += OnClosed;
         AppDomain.CurrentDomain.ProcessExit += (_, _) => StopServer();
     }
@@ -273,6 +295,7 @@ public partial class MainWindow : Window
             Web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             Web.CoreWebView2.Settings.AreDevToolsEnabled = false;
             Web.CoreWebView2.Settings.IsStatusBarEnabled = false;
+            Web.CoreWebView2.WebMessageReceived += OnWebMessage;
             Web.CoreWebView2.NavigationCompleted += (_, _) =>
             {
                 _stageText = "Pronto";
@@ -293,8 +316,66 @@ public partial class MainWindow : Window
         }
     }
 
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WmHotkey && wParam.ToInt32() == HotkeyHudId)
+        {
+            SetHudVisible(_hud == null || !_hud.IsVisible);
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    private void ToggleHud_Click(object sender, RoutedEventArgs e) => SetHudVisible(_hud == null || !_hud.IsVisible);
+
+    private void SetHudVisible(bool show)
+    {
+        if (show)
+        {
+            _hud ??= new OverlayWindow(_fps);
+            _hud.Configure(_hudCfg);
+            _hud.Show();
+        }
+        else
+        {
+            _hud?.Hide();
+        }
+        if (HudTopBtn != null)
+            HudTopBtn.Content = (_hud != null && _hud.IsVisible) ? "Overlay FPS: ON" : "Overlay FPS";
+    }
+
+    private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("type", out var tProp) || tProp.GetString() != "ff-hud") return;
+            if (root.TryGetProperty("config", out var c))
+            {
+                _hudCfg = new OverlayConfig(
+                    Layout: c.TryGetProperty("layout", out var v1) ? (v1.GetString() ?? "pro") : _hudCfg.Layout,
+                    ClickThrough: c.TryGetProperty("clickThrough", out var v2) ? v2.GetBoolean() : _hudCfg.ClickThrough,
+                    OpacityPct: c.TryGetProperty("opacity", out var v3) ? v3.GetInt32() : _hudCfg.OpacityPct,
+                    ShowFps: c.TryGetProperty("showFps", out var v4) ? v4.GetBoolean() : _hudCfg.ShowFps,
+                    ShowGraph: c.TryGetProperty("showGraph", out var v5) ? v5.GetBoolean() : _hudCfg.ShowGraph,
+                    ShowCpu: c.TryGetProperty("showCpu", out var v6) ? v6.GetBoolean() : _hudCfg.ShowCpu,
+                    ShowRam: c.TryGetProperty("showRam", out var v7) ? v7.GetBoolean() : _hudCfg.ShowRam,
+                    ShowPing: c.TryGetProperty("showPing", out var v8) ? v8.GetBoolean() : _hudCfg.ShowPing,
+                    AccentHex: c.TryGetProperty("accent", out var v9) ? (v9.GetString() ?? "E8B931") : _hudCfg.AccentHex,
+                    Scale: c.TryGetProperty("scale", out var v10) ? (v10.GetString() ?? "normal") : _hudCfg.Scale);
+                _hud?.Configure(_hudCfg);
+            }
+            if (root.TryGetProperty("visible", out var vis)) SetHudVisible(vis.GetBoolean());
+        }
+        catch { }
+    }
+
     private void OnClosed(object? sender, EventArgs e)
     {
+        if (_hwndSource != null) { try { UnregisterHotKey(_hwndSource.Handle, HotkeyHudId); } catch { } _hwndSource.RemoveHook(WndProc); }
+        try { _hud?.Close(); _hud = null; } catch { }
+        try { _fps.Dispose(); } catch { }
         StopSplashAnimation();
         StopServer();
     }

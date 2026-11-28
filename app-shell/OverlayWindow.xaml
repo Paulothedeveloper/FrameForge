@@ -1,0 +1,67 @@
+<Window x:Class="FrameForgeApp.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FrameForge FPS Overlay"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
+        FontFamily="Segoe UI"
+        MouseLeftButtonDown="Overlay_MouseDown">
+    <Border Background="#EB121110" BorderBrush="#332E29" BorderThickness="1" CornerRadius="6">
+        <Border.LayoutTransform>
+            <ScaleTransform x:Name="ScaleTx" ScaleX="1" ScaleY="1"/>
+        </Border.LayoutTransform>
+        <Grid>
+            <StackPanel x:Name="ProBox" Width="252" Margin="12,10">
+                <Grid Margin="0,0,0,6">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="ProDot" Width="7" Height="7" Fill="#E8B931" Margin="0,0,7,0"/>
+                        <TextBlock x:Name="ProcTxt" Text="FRAMEFORGE" Foreground="#9C9588" FontSize="11" FontWeight="SemiBold" MaxWidth="140" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <Border Background="#221F1B" BorderBrush="#332E29" BorderThickness="1" CornerRadius="3" Padding="6,1" HorizontalAlignment="Right">
+                        <TextBlock x:Name="BadgeTxt" Text="HUD" Foreground="#E8B931" FontSize="10" FontWeight="Bold"/>
+                    </Border>
+                </Grid>
+
+                <Grid x:Name="FpsRow" Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Bottom">
+                        <TextBlock x:Name="FpsTxt" Text="--" Foreground="#ECE6DA" FontSize="28" FontWeight="Bold" Margin="0,-3,5,-2"/>
+                        <TextBlock Text="FPS" Foreground="#9C9588" FontSize="11" FontWeight="Bold" VerticalAlignment="Bottom" Margin="0,0,0,3"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="LowTxt" Text="1% LOW --" Foreground="#ECE6DA" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                        <TextBlock x:Name="MsTxt" Text="-- ms" Foreground="#E8B931" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right"/>
+                    </StackPanel>
+                </Grid>
+
+                <Border x:Name="GraphBox" Background="#0C0B0A" BorderBrush="#24211D" BorderThickness="1" CornerRadius="3" Height="32" Margin="0,0,0,7" ClipToBounds="True">
+                    <Canvas Width="226" Height="30">
+                        <Line X1="0" Y1="15" X2="226" Y2="15" Stroke="#1E1B18" StrokeThickness="1" StrokeDashArray="2 2"/>
+                        <Polyline x:Name="FtLine" Stroke="#E8B931" StrokeThickness="1.5" StrokeLineJoin="Round"/>
+                    </Canvas>
+                </Border>
+
+                <Grid x:Name="CpuRow" Margin="0,2">
+                    <TextBlock Text="CPU" Foreground="#9C9588" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Left"/>
+                    <TextBlock x:Name="CpuTxt" Text="--%" Foreground="#ECE6DA" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right"/>
+                </Grid>
+                <Grid x:Name="RamRow" Margin="0,2">
+                    <TextBlock Text="RAM" Foreground="#9C9588" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Left"/>
+                    <TextBlock x:Name="RamTxt" Text="-- GB (--%)" Foreground="#ECE6DA" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                </Grid>
+                <Grid x:Name="PingRow" Margin="0,2,0,0">
+                    <TextBlock Text="PING" Foreground="#9C9588" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Left"/>
+                    <TextBlock x:Name="PingTxt" Text="-- ms" Foreground="#ECE6DA" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                </Grid>
+            </StackPanel>
+
+            <StackPanel x:Name="CompactBox" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,7" Visibility="Collapsed">
+                <Ellipse x:Name="CompDot" Width="7" Height="7" Fill="#E8B931" Margin="0,0,8,0"/>
+                <TextBlock x:Name="CompFps" Text="-- FPS" Foreground="#E8B931" FontSize="13" FontWeight="Bold" Margin="0,0,10,0"/>
+                <TextBlock x:Name="CompCpu" Text="CPU --%" Foreground="#ECE6DA" FontSize="12" FontWeight="SemiBold" Margin="0,0,10,0"/>
+                <TextBlock x:Name="CompRam" Text="RAM --%" Foreground="#ECE6DA" FontSize="12" FontWeight="SemiBold" Margin="0,0,10,0"/>
+                <TextBlock x:Name="CompPing" Text="PING --" Foreground="#ECE6DA" FontSize="12" FontWeight="SemiBold"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>
