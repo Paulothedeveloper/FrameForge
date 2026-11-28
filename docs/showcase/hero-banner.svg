@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="FrameForge Banner">
+  <rect width="1200" height="320" fill="#121110"/>
+  <!-- Subtle technical grid -->
+  <g stroke="#1E1C19" stroke-width="1">
+    <line x1="0" y1="64" x2="1200" y2="64"/>
+    <line x1="0" y1="128" x2="1200" y2="128"/>
+    <line x1="0" y1="192" x2="1200" y2="192"/>
+    <line x1="0" y1="256" x2="1200" y2="256"/>
+    <line x1="200" y1="0" x2="200" y2="320"/>
+    <line x1="400" y1="0" x2="400" y2="320"/>
+    <line x1="600" y1="0" x2="600" y2="320"/>
+    <line x1="800" y1="0" x2="800" y2="320"/>
+    <line x1="1000" y1="0" x2="1000" y2="320"/>
+  </g>
+  <!-- Outer frame & precision L-brackets -->
+  <rect x="14" y="14" width="1172" height="292" fill="none" stroke="#2E2A25" stroke-width="1.5"/>
+  <path d="M14 42 V14 H42 M1158 14 H1186 V42 M14 278 V306 H42 M1158 306 H1186 V278" fill="none" stroke="#E8B931" stroke-width="2.5"/>
+
+  <!-- Official FrameForge Emblem (Latão #E8B931) -->
+  <g transform="translate(68, 72) scale(0.68)">
+    <path fill="#1C1A17" stroke="#332E29" stroke-width="3" d="M22 0H246A10 10 0 0 1 256 10V234L234 256H10A10 10 0 0 1 0 246V22Z"/>
+    <path fill="#E8B931" fill-rule="evenodd" transform="translate(26 26) scale(.80)" d="M24 56H256V176L232 200H0V80ZM32 72 16 88V184H224L240 168V72Z M80 88H192V112H112V128H176L160 152H112V176H80Z"/>
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="278" y="138" fill="#ECE6DA" font-family="'Segoe UI', Arial, sans-serif" font-size="56" font-weight="800" letter-spacing="4">FRAME<tspan fill="#E8B931">FORGE</tspan></text>
+  <rect x="708" y="96" width="104" height="34" fill="#E8B931"/>
+  <text x="760" y="119" fill="#121110" font-family="'Segoe UI', Arial, sans-serif" font-size="16" font-weight="800" text-anchor="middle" letter-spacing="1">v2.10.0</text>
+
+  <text x="280" y="178" fill="#9C9588" font-family="'Segoe UI', Arial, sans-serif" font-size="17" font-weight="600" letter-spacing="1.6">MEDE ANTES DE MEXER · UNIVERSAL WINDOWS 7 / 10 / 11 OPTIMIZER · 1-CLICK ROLLBACK</text>
+
+  <!-- Feature Telemetry Chips -->
+  <g font-family="'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1">
+    <rect x="280" y="206" width="184" height="30" fill="#1C1A17" stroke="#332E29" stroke-width="1"/>
+    <circle cx="296" cy="221" r="4" fill="#E8B931"/>
+    <text x="308" y="225" fill="#ECE6DA">27 REVERSIBLE MODS</text>
+
+    <rect x="476" y="206" width="176" height="30" fill="#1C1A17" stroke="#332E29" stroke-width="1"/>
+    <circle cx="492" cy="221" r="4" fill="#6BD18F"/>
+    <text x="504" y="225" fill="#ECE6DA">JOURNALED UNDO</text>
+
+    <rect x="664" y="206" width="194" height="30" fill="#1C1A17" stroke="#332E29" stroke-width="1"/>
+    <circle cx="680" cy="221" r="4" fill="#38BDF8"/>
+    <text x="692" y="225" fill="#ECE6DA">ANTI-CHEAT SAFE HUD</text>
+
+    <rect x="870" y="206" width="160" height="30" fill="#1C1A17" stroke="#332E29" stroke-width="1"/>
+    <circle cx="886" cy="221" r="4" fill="#ECE6DA"/>
+    <text x="898" y="225" fill="#ECE6DA">WIN 7/10/11 · MIT</text>
+  </g>
+
+  <!-- Calibration Accent Bar -->
+  <g transform="translate(280, 260)">
+    <rect x="0" y="0" width="520" height="6" fill="#E8B931"/>
+    <rect x="528" y="0" width="214" height="6" fill="#2E2A25"/>
+  </g>
+</svg>
