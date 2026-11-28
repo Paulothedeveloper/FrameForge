@@ -5054,11 +5054,16 @@
     });
 
     // ---------- Boot ----------
+    const FF_SHOWCASE = location.search.includes('showcase=1');
+    if (FF_SHOWCASE) {
+      const ent = document.getElementById('entrada');
+      if (ent) ent.hidden = true;
+    }
     renderPresetControls();
     renderModules();
     showScreen(location.hash.slice(1) || 'inicio');
     loadHardware(true);
-    try { if (localStorage.getItem('ff_tutorial_v1_done') !== '1') setTimeout(openFfTutorial, 650); } catch {}
+    try { if (!FF_SHOWCASE && localStorage.getItem('ff_tutorial_v1_done') !== '1') setTimeout(openFfTutorial, 650); } catch {}
   </script>
 </body>
 </html>

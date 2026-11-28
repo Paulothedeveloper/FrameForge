@@ -4,54 +4,95 @@
 
 <br/><br/>
 
-[![Version](https://img.shields.io/badge/release-v2.10.0-E8B931?style=for-the-badge)](https://github.com/Paulothedeveloper/FrameForge/releases)
-[![OS](https://img.shields.io/badge/Windows-7%20%7C%2010%20%7C%2011-1C1A17?style=for-the-badge&logo=windows&logoColor=ECE6DA)](https://github.com/Paulothedeveloper/FrameForge)
-[![Stack](https://img.shields.io/badge/Node.js%20%2B%20PowerShell%20%2B%20WPF-6BD18F?style=for-the-badge)](https://github.com/Paulothedeveloper/FrameForge)
-[![License](https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge)](LICENSE)
+# FrameForge
 
-**Otimizador universal e 100% reversível para Windows 7, 10 e 11 — mede o hardware antes de mexer e desfaz qualquer mudança em 1 clique.**  
-Funciona em qualquer PC (desktop ou notebook, Intel/AMD/NVIDIA) com adaptação automática à versão do Windows.
+**Otimizador universal e 100% reversível para Windows 7, 10 e 11 — feito para criadores, streamers e gamers.**  
+*Mede o hardware antes de mexer, simula antes de aplicar e desfaz qualquer mudança em 1 clique pelo diário local.*
 
-[Interface](#-interface-forge-ui-v2) · [Recursos](#-recursos-principais) · [Atalhos](#-atalhos-globais) · [Instalação](#-execução-rápida) · [PredatorForge](https://github.com/Paulothedeveloper/PredatorForge)
+<p>
+  <a href="https://github.com/Paulothedeveloper/FrameForge/releases"><img src="https://img.shields.io/badge/release-v2.10.0-E8B931?style=for-the-badge" alt="Release v2.10.0"/></a>
+  <img src="https://img.shields.io/badge/Windows-7%20%7C%2010%20%7C%2011-1C1A17?style=for-the-badge&logo=windows&logoColor=ECE6DA" alt="Windows 7/10/11"/>
+  <img src="https://img.shields.io/badge/Node.js%20%2B%20PowerShell%20%2B%20WPF-6BD18F?style=for-the-badge" alt="Stack"/>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge" alt="MIT License"/></a>
+</p>
+
+<p>
+  <a href="#-interface-real-forge-ui-v2">Interface</a> ·
+  <a href="#-filosofia-mede-antes-de-mexer">Filosofia</a> ·
+  <a href="#-recursos-completos">Recursos</a> ·
+  <a href="#-execução-rápida">Instalação</a> ·
+  <a href="#-perguntas-frequentes-faq">FAQ</a> ·
+  <a href="https://github.com/Paulothedeveloper/PredatorForge">PredatorForge</a>
+</p>
 
 </div>
 
 ---
 
-## Interface Forge UI v2
+## Interface Real (Forge UI v2)
 
 <div align="center">
-  <img src="docs/showcase/hero.png" alt="Tela inicial do FrameForge" width="94%"/>
+  <img src="docs/showcase/screen-inicio.png" alt="FrameForge v2.10.0 — Perfil da Máquina" width="96%"/>
+  <p><sub><b>Perfil da Máquina (v2.10.0)</b> — Auditoria somente leitura de CPU, GPU, RAM, disco, PageFile, versão do Windows e estabilidade de 30 dias antes de propor qualquer ajuste.</sub></p>
 </div>
-
-<br/>
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/showcase/demo.gif" alt="Demonstração em ação do FrameForge" width="100%"/><br/>
-      <sub><b>Fluxo em Ação</b> — Diagnóstico, seleção por categorias e execução controlada</sub>
+      <img src="docs/showcase/screen-modulos.png" alt="27 Módulos Reversíveis com Filtros e Perfis JSON" width="100%"/><br/>
+      <sub><b>27 Módulos Reversíveis</b> — Pontos de partida, categorias, Modo Simulação e Exportar/Importar JSON</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/showcase/progress.png" alt="Progresso e Diário Reversível" width="100%"/><br/>
-      <sub><b>Simulação & Diário</b> — Veja exatamente o que será alterado antes de aplicar</sub>
+      <img src="docs/showcase/screen-desempenho.png" alt="Desempenho ao Vivo e Overlay Gamer de FPS" width="100%"/><br/>
+      <sub><b>Desempenho & Overlay FPS</b> — HUD nativo ETW DXGI personalizável com 4 cantos em 1 clique e Benchmark CSV</sub>
     </td>
   </tr>
 </table>
 
+<div align="center">
+  <img src="docs/showcase/screen-extras.png" alt="Rede, Inicialização Reversível e Limpador de Shaders" width="96%"/>
+  <p><sub><b>Rede, Início e Shaders</b> — Seletor rápido de DNS (Cloudflare/Google/Quad9), inicialização reversível e limpeza segura de cache de shaders.</sub></p>
+</div>
+
 ---
 
-## Recursos Principais
+## Filosofia: Mede Antes de Mexer
 
-| Módulo | O que entrega |
+A maioria dos scripts de "otimização de Windows" aplica centenas de chaves de registro às cegas, sem checar o hardware, sem simulação e sem garantia de volta. O **FrameForge** segue 3 regras rígidas:
+
+| Garantia | Como o FrameForge protege seu Windows |
 | :--- | :--- |
-| **Mede Antes de Mexer** | Audita CPU, GPU, RAM, discos, versão do Windows (`7/10/11`) e estabilidade (30 dias) em modo 100% somente leitura antes de propor qualquer ajuste. |
-| **27 Módulos Reversíveis** | Divididos por categoria (*Desempenho e Rede*, *Jogos e Latência*, *Privacidade e IA*, *Explorer/Win11*, *Dev e Limpeza*), com **Modo Simulação** e **Exportar/Importar Perfil JSON**. |
-| **Rollback em 1 Clique** | Toda alteração grava backup validado no **Histórico** local (com allowlist de segurança) para desfazer um item ou uma execução inteira com segurança. |
-| **Debloat v2 & WinGet Hub** | 24 apps UWP seguros + opção de remover *Provisioned Packages*, além de hub WinGet com 16 ferramentas oficiais e `winget upgrade --all`. |
-| **Rede, Início & Shaders** | Seletor rápido de **DNS** (DHCP / Cloudflare / Google / Quad9), gerenciador reversível de **Inicialização** e limpador seguro de **Cache de Shaders** (DirectX, NVIDIA, AMD, Steam). |
-| **Overlay Gamer de FPS** | Overlay nativo MIT sem injeção de DLL (ETW `Microsoft-Windows-DXGI`, seguro para anti-cheat), com **FPS, 1% Low, Frametime, CPU, RAM, Ping**, **Click-Through**, **4 cantos em 1 clique** e Benchmark CSV (`Ctrl+Shift+R`). |
-| **Tutorial & Idiomas** | Tutorial interativo de 4 passos na primeira abertura, host WebView2 blindado contra tela preta e **6 idiomas** (`pt-BR`, `en`, `es`, `fr`, `de`, `zh-Hans`). |
+| **1. Leitura primeiro** | Audita CPU, GPU, RAM, SSD/HDD, plano de energia, versão do Windows (`7/10/11`) e estabilidade (30 dias) em modo **100% somente leitura**. |
+| **2. Simulação (Dry-Run)** | Mostra o plano completo com o que seria alterado ou pulado por segurança antes de tocar em um único byte do sistema. |
+| **3. Diário com Allowlist** | Toda mudança reversível grava estado anterior validado em `Histórico`, com **desfazer em 1 clique** (por item ou execução inteira) e proteção contra adulteração. |
+
+---
+
+## Recursos Completos
+
+### 27 Módulos Reversíveis & Perfis JSON
+- **Adaptação Multi-Windows (Win 7 / 10 / 11):** detecta automaticamente a família do Windows e pula com segurança módulos exclusivos do Windows 11 em sistemas mais antigos.
+- **Categorias & Pontos de Partida:** *Máquina Dedicada*, *Edição de Vídeo*, *Transmissão ao Vivo*, *Jogos*, *Desenvolvimento* e *Privacidade e Limpeza*.
+- **Exportar / Importar Perfil JSON:** salve sua combinação exata de módulos e replique em outros computadores.
+- **Cobertura Profunda:** planos de energia, MMCSS, prioridade de GPU, `networkpro` (QoS/P2P/DNS), `inputlag` (precisão 1:1 de mouse), `privacydeep`, `win11ai` (Recall + bloqueio de driver de GPU via Windows Update) e `explorer`.
+
+### Debloat v2 & WinGet App Hub
+- **24 Apps UWP Seguros:** filtros por categoria + opção de remover *Provisioned Packages* para evitar que aplicativos removidos voltem em novas contas.
+- **Hub WinGet Curado:** instalação em 1 clique de 16 ferramentas oficiais para criadores, desenvolvedores e gamers + `winget upgrade --all` com modo simulação.
+
+### Rede, Inicialização & Cache de Shaders
+- **Seletor Rápido de DNS:** alterne entre **DHCP**, **Cloudflare (`1.1.1.1`)**, **Google (`8.8.8.8`)** e **Quad9 (`9.9.9.9`)** nos adaptadores ativos.
+- **Inicialização Reversível:** desative e reative programas do `HKCU\...\Run` sem perder as entradas originais (`HKCU\Software\FrameForge\DisabledRun`).
+- **Limpador Seguro de Cache de Shaders:** mede em MB e limpa apenas os 5 caches permitidos (**DirectX `D3DSCache`**, **NVIDIA `DXCache` e `GLCache`**, **AMD `DxCache`** e **Steam `shadercache`**) com simulação.
+
+### Overlay Gamer de FPS Nativo & Benchmark CSV
+- **Zero Injeção de DLL (MIT):** integrado ao shell nativo `.NET 8 WPF` via Windows Kernel ETW (`Microsoft-Windows-DXGI`), seguro para anti-cheats.
+- **Personalização Completa (`Ctrl+Shift+F`):** FPS, 1% Low, gráfico de Frametime, CPU %, RAM GB/%, Ping (`1.1.1.1`), **Gamer Pro** / **Barra Compacta**, 5 cores, 3 escalas, opacidade, **Click-Through** e **4 cantos em 1 clique** (ou arraste livre).
+- **Benchmark CSV (`Ctrl+Shift+R`):** salva relatórios em `Documentos\FrameForge\Benchmarks\` com FPS Médio, 1% Low, 0.1% Low e P99 ms.
+
+### Estabilidade & Experiência
+- **Host WebView2 Blindado:** proteção contra tela preta em Windows 11 / GPUs híbridas (`CalculateNativeWinOcclusion` desativado, recuperação automática em `ProcessFailed` e watchdog do servidor local).
+- **Tutorial Interativo & 6 Idiomas:** guia de 4 passos na primeira abertura + botão **Tutorial guiado** no menu lateral, com suporte a `pt-BR`, `en`, `es`, `fr`, `de` e `zh-Hans`.
 
 ---
 
@@ -66,8 +107,12 @@ Funciona em qualquer PC (desktop ou notebook, Intel/AMD/NVIDIA) com adaptação 
 
 ## Execução Rápida
 
-**Requisitos:** Windows 7, 10 ou 11 (x64) · [Node.js 18+](https://nodejs.org/) · [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0).
+### Requisitos
+- **Windows 7, 10 ou 11 (x64)** — compatível com qualquer desktop ou notebook (Intel, AMD, NVIDIA).
+- [Node.js 18+](https://nodejs.org/)
+- [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) e WebView2 Runtime (já incluso no Windows 11).
 
+### Instalar e Abrir
 ```powershell
 git clone https://github.com/Paulothedeveloper/FrameForge.git
 cd FrameForge
@@ -76,15 +121,43 @@ dotnet build app-shell\FrameForge.csproj -c Release -o app-dist
 .\app-dist\FrameForge.exe
 ```
 
-Ou dê duplo clique em **`EXECUTAR AQUI.bat`** para abrir o aplicativo desktop diretamente.
+Ou dê duplo clique em **`EXECUTAR AQUI.bat`** na pasta do projeto.
 
-### Suítes de Teste Automatizadas
+### Suítes de Teste Automatizadas (5 suítes)
 ```powershell
 node --test tests\model.test.js tests\server.test.js
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\dryrun.test.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\journal.test.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\journal-security.test.ps1
 ```
+
+---
+
+## Perguntas Frequentes (FAQ)
+
+<details>
+<summary><b>O FrameForge funciona em qualquer computador?</b></summary>
+<br/>
+Sim. Ele é 100% independente de marca de notebook ou GPU. Na abertura ele lê seu hardware e a versão do Windows (7, 10 ou 11) e ativa apenas o que faz sentido e é seguro para aquela máquina.
+</details>
+
+<details>
+<summary><b>Se eu não gostar de alguma otimização, consigo voltar atrás?</b></summary>
+<br/>
+Sim. Todos os módulos marcados com o selo <b>DESFAZ</b> gravam o estado anterior no <b>Histórico</b> local e podem ser revertidos individualmente ou por execução inteira com 1 clique.
+</details>
+
+<details>
+<summary><b>O FrameForge envia algum dado do meu PC para a internet?</b></summary>
+<br/>
+Não. O motor roda 100% localmente em <code>127.0.0.1</code> com proteção estrita de <code>Origin</code>, <code>Host</code> e cabeçalho <code>X-FrameForge</code>. Nenhuma telemetria ou dado pessoal sai da máquina.
+</details>
+
+<details>
+<summary><b>Como posiciono o Overlay de FPS em outro canto da tela?</b></summary>
+<br/>
+Na aba <b>Desempenho → Overlay Gamer</b>, clique em <code>Sup. Esq</code>, <code>Sup. Dir</code>, <code>Inf. Esq</code> ou <code>Inf. Dir</code> para mover instantaneamente, ou desligue o <b>Click-Through</b> para arrastar livremente com o mouse.
+</details>
 
 ---
 
