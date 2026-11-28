@@ -17,7 +17,7 @@ const PORT = Number.isInteger(portArg) && portArg >= 1024 && portArg <= 65535 ? 
 // podia injetar comandos arbitrarios no PowerShell, que roda como Administrador.
 const VALID_OPTIONS = new Set([
     'power', 'hibernation', 'registry', 'services', 'network', 'temp',
-    'diskcleanup', 'ssdopt', 'telemetry', 'startup', 'pagefile', 'defender',
+    'diskcleanup', 'ssdopt', 'telemetry', 'win11bloat', 'startup', 'pagefile', 'defender',
     'updates', 'video', 'background', 'boot', 'priority', 'gpu', 'hags'
 ]);
 
@@ -271,7 +271,7 @@ app.post('/optimize', (req, res) => {
                         const match = line.match(/\[PROGRESS:(\d+)\]/);
                         if (match) sendEvent({ progress: parseInt(match[1]) });
                     } else if (line.startsWith('[MODULE:')) {
-                        const match = line.match(/^\[MODULE:([a-z]+):(start|done|skipped)\]$/);
+                        const match = line.match(/^\[MODULE:([a-z0-9]+):(start|done|skipped)\]$/);
                         if (match && VALID_OPTIONS.has(match[1])) sendEvent({ module: match[1], state: match[2] });
                     } else if (line.startsWith('[ITEM:')) {
                         try { sendEvent({ item: viewEntry(JSON.parse(line.slice(6, -1)), itemCount++) }); } catch (e) { /* linha cortada: ignora */ }
@@ -420,6 +420,106 @@ app.post('/repair', (req, res) => {
         timedOut = true;
         execFile('taskkill', ['/T', '/F', '/PID', String(child.pid)], () => {});
     }, spec.timeoutMs);
+});
+
+// Lista fechada segura de apps UWP de consumo (nunca Store, Calculadora, Fotos,
+// Notepad, Terminal, WebView2 ou componentes do sistema).
+const BLOATWARE_CATALOG = Object.freeze([
+    Object.freeze({ id: 'Clipchamp.Clipchamp', name: 'Microsoft Clipchamp', category: 'Mídia' }),
+    Object.freeze({ id: 'Microsoft.BingNews', name: 'Microsoft News', category: 'Notícias' }),
+    Object.freeze({ id: 'Microsoft.BingWeather', name: 'Clima (Bing Weather)', category: 'Utilidades' }),
+    Object.freeze({ id: 'Microsoft.MicrosoftSolitaireCollection', name: 'Solitaire & Casual Games', category: 'Jogos' }),
+    Object.freeze({ id: 'Microsoft.549981C3F5F10', name: 'Cortana', category: 'Assistente' }),
+    Object.freeze({ id: 'Microsoft.WindowsFeedbackHub', name: 'Hub de Feedback', category: 'Telemetria' }),
+    Object.freeze({ id: 'Microsoft.GetHelp', name: 'Obter Ajuda', category: 'Suporte' }),
+    Object.freeze({ id: 'Microsoft.Getstarted', name: 'Dicas (Get Started)', category: 'Sugestões' }),
+    Object.freeze({ id: 'Microsoft.People', name: 'Pessoas (People)', category: 'Social' }),
+    Object.freeze({ id: 'MicrosoftTeams', name: 'Microsoft Teams (consumo)', category: 'Comunicação' }),
+    Object.freeze({ id: 'Microsoft.YourPhone', name: 'Vincular ao Celular (Phone Link)', category: 'Sincronização' }),
+    Object.freeze({ id: 'Microsoft.ZuneMusic', name: 'Reprodutor de Mídia (Zune Music)', category: 'Mídia' }),
+    Object.freeze({ id: 'Microsoft.ZuneVideo', name: 'Filmes e TV (Zune Video)', category: 'Mídia' }),
+    Object.freeze({ id: 'Microsoft.MicrosoftOfficeHub', name: 'Microsoft 365 (Office Hub)', category: 'Promoção' })
+]);
+const BLOATWARE_BY_ID = Object.freeze(Object.fromEntries(BLOATWARE_CATALOG.map(a => [a.id, a])));
+
+// Lista quais dos 14 apps da lista fechada estao instalados (somente leitura).
+app.get('/bloatware', (req, res) => {
+    if (DEMO_DIR) {
+        const demoInstalled = new Set(['Clipchamp.Clipchamp', 'Microsoft.BingNews', 'Microsoft.BingWeather', 'Microsoft.MicrosoftSolitaireCollection', 'Microsoft.WindowsFeedbackHub', 'Microsoft.Getstarted']);
+        return res.json({
+            demo: true,
+            apps: BLOATWARE_CATALOG.map(a => Object.assign({}, a, { installed: demoInstalled.has(a.id) }))
+        });
+    }
+    const psCmd = 'Get-AppxPackage | Select-Object -ExpandProperty Name | ConvertTo-Json -Compress';
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCmd],
+        { windowsHide: true, timeout: 25000, maxBuffer: 4 * 1024 * 1024 },
+        (err, stdout) => {
+            if (err) return res.status(500).json({ error: 'Falha ao ler pacotes UWP instalados.' });
+            let names = [];
+            try {
+                const parsed = JSON.parse(String(stdout || '[]').trim() || '[]');
+                names = Array.isArray(parsed) ? parsed : (parsed ? [parsed] : []);
+            } catch (e) { names = []; }
+            const installedSet = new Set(names.map(n => String(n)));
+            res.json({
+                demo: false,
+                apps: BLOATWARE_CATALOG.map(a => Object.assign({}, a, { installed: installedSet.has(a.id) }))
+            });
+        }
+    );
+});
+
+// Remove apenas pacotes explicitamente presentes em BLOATWARE_CATALOG.
+app.post('/debloat', (req, res) => {
+    const requested = req.body && Array.isArray(req.body.packages) ? req.body.packages : null;
+    if (!requested || requested.length === 0) {
+        return res.status(400).json({ ok: false, error: 'Selecione pelo menos um aplicativo da lista.' });
+    }
+    const unique = [];
+    for (const pkg of requested) {
+        if (typeof pkg !== 'string' || !Object.prototype.hasOwnProperty.call(BLOATWARE_BY_ID, pkg)) {
+            return res.status(400).json({ ok: false, error: 'Pacote fora da lista fechada segura: ' + String(pkg) });
+        }
+        if (!unique.includes(pkg)) unique.push(pkg);
+    }
+    const dryRun = DEMO_DIR ? true : (req.body.dryRun === true);
+    if (dryRun) {
+        return res.json({
+            ok: true,
+            dryRun: true,
+            results: unique.map(id => ({ id, name: BLOATWARE_BY_ID[id].name, status: 'simulated', message: 'Simulação: nenhum app foi removido.' }))
+        });
+    }
+    if (busy) {
+        return res.status(409).json({ ok: false, error: 'Já existe uma execução em andamento.' });
+    }
+    busy = true;
+    const results = [];
+    const runNext = (idx) => {
+        if (idx >= unique.length) {
+            release();
+            return res.json({ ok: true, dryRun: false, results });
+        }
+        const id = unique[idx];
+        // id ja validado contra BLOATWARE_BY_ID (somente [A-Za-z0-9.])
+        const cmd = `$p = @(Get-AppxPackage -Name '${id}'); if ($p.Count -eq 0) { 'NOT_FOUND' } else { $p | Remove-AppxPackage -ErrorAction Stop; 'REMOVED' }`;
+        execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd],
+            { windowsHide: true, timeout: 60000, maxBuffer: 2 * 1024 * 1024 },
+            (err, stdout, stderr) => {
+                const out = String(stdout || '').trim();
+                if (err) {
+                    results.push({ id, name: BLOATWARE_BY_ID[id].name, status: 'error', message: String(stderr || err.message || 'Erro ao remover').trim().slice(0, 180) });
+                } else if (out.includes('NOT_FOUND')) {
+                    results.push({ id, name: BLOATWARE_BY_ID[id].name, status: 'not_found', message: 'Não estava instalado.' });
+                } else {
+                    results.push({ id, name: BLOATWARE_BY_ID[id].name, status: 'removed', message: 'Removido (pode ser reinstalado pela Microsoft Store).' });
+                }
+                runNext(idx + 1);
+            }
+        );
+    };
+    runNext(0);
 });
 
 // Reboot endpoint

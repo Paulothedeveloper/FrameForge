@@ -50,6 +50,11 @@ $script:FFAllowedReg = @{
     'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications'                = @('GlobalUserDisabled')
     'HKCU:\Software\NVIDIA Corporation\Global\NVTweak\Devices\D3D'                                = @('PerfLevelSrc')
     'HKLM:\SOFTWARE\AMD\CN'                                                                       = @('PP_GPUPowerPlay')
+    'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'                                                       = @('AllowNewsAndInterests')
+    'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot'                                    = @('TurnOffWindowsCopilot')
+    'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'                      = @('SubscribedContent-338388Enabled', 'SubscribedContent-338389Enabled', 'SystemPaneSuggestionsEnabled', 'SilentInstalledAppsEnabled', 'SoftLandingEnabled')
+    'HKCU:\System\GameConfigStore'                                                                = @('GameDVR_Enabled')
+    'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR'                                     = @('AppCaptureEnabled')
 }
 $script:FFRegKinds = @('String', 'ExpandString', 'DWord', 'QWord', 'Binary', 'MultiString')
 

@@ -1127,6 +1127,10 @@
           <span data-i18n="navModulos">Módulos</span>
           <span class="nav-count num" id="nav-mod-count">0</span>
         </button>
+        <button class="nav-btn" data-screen="debloat">
+          <span data-i18n="navDebloat">Debloat</span>
+          <span class="nav-count num" id="nav-debloat-count">--</span>
+        </button>
         <button class="nav-btn" data-screen="execucao">
           <span data-i18n="navExecucao">Execução</span>
         </button>
@@ -1160,7 +1164,7 @@
           </div>
         </div>
         <div class="rail-meta" data-i18n="descriptor">Otimizador de Windows para edição de vídeo e transmissão</div>
-        <div class="rail-foot">FrameForge · <span class="ver num">v2.3.0</span></div>
+        <div class="rail-foot">FrameForge · <span class="ver num">v2.4.0</span></div>
       </div>
     </aside>
 
@@ -1507,6 +1511,56 @@
             <span class="section-note" data-i18n="revLegend">Desfaz = volta pelo diário | Sem volta = permanente</span>
           </div>
           <div class="mod-list" id="modules-list"></div>
+        </section>
+      </section>
+
+      <!-- 2B. DEBLOAT UWP (LISTA FECHADA SEGURA) -->
+      <section class="screen" id="screen-debloat" hidden>
+        <header class="screen-head">
+          <div>
+            <h1 class="screen-title" data-i18n="titleDebloat">Debloat de apps UWP</h1>
+            <p class="screen-sub" data-i18n="subDebloat">Lista fechada segura: nunca remove Microsoft Store, Calculadora, Fotos, Terminal ou sistema. Apps removidos podem ser reinstalados pela Loja.</p>
+          </div>
+          <button class="btn" id="debloat-scan-btn" type="button" data-i18n="btnScanBloat">Escanear apps instalados</button>
+        </header>
+
+        <div class="plan-bar">
+          <div>
+            <div id="debloat-summary" style="font-weight:700;">0 aplicativo(s) selecionado(s).</div>
+            <div class="section-note" data-i18n="debloatNote">Cada remoção aparece marcada como Sem volta (reinstalação apenas pela Microsoft Store).</div>
+          </div>
+          <div class="plan-bar-actions">
+            <div class="rocker-wrap" id="debloat-dry-wrap">
+              <span class="section-note" data-i18n="lblDebloatDry">Simular sem remover</span>
+              <button class="rocker" type="button" role="switch" id="debloat-dry-switch" aria-checked="false" aria-label="Simular sem remover">
+                <span class="rocker-paddle">
+                  <span class="rocker-half rocker-o">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </span>
+                  <span class="rocker-half rocker-i">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2V9.8" stroke="currentColor" stroke-width="1.8"/></svg>
+                    <span class="rocker-led" aria-hidden="true"></span>
+                  </span>
+                </span>
+              </button>
+            </div>
+            <button class="btn btn-primary" id="debloat-run-btn" type="button" data-i18n="btnRemoveSelected">Remover selecionados</button>
+          </div>
+        </div>
+
+        <div class="callout" id="debloat-feedback" hidden>
+          <span class="callout-tag" id="debloat-fb-tag">Resultado</span>
+          <div class="callout-body" id="debloat-fb-lines"></div>
+        </div>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secDebloatList">Apps de consumo na lista segura (14)</h2>
+            <span class="section-note" id="debloat-installed-note">--</span>
+          </div>
+          <div class="mod-list" id="debloat-list">
+            <div class="empty-box" data-i18n="debloatEmpty">Clique em Escanear apps instalados para conferir quais itens da lista segura estão neste PC.</div>
+          </div>
         </section>
       </section>
 
@@ -2463,6 +2517,15 @@
       'zh-Hans': { secDiagBottlenecks: '当前拖慢此电脑的主要瓶颈', lblTopCpu: '当前 CPU 占用最高的进程（750 毫秒采样）', secDiagSecurity: '安全与可疑进程检查', secDiagSecurityNote: '仅检查 Windows 风险指标，不能替代杀毒软件。', secClean: '未发现可疑指标。' }
     };
     Object.keys(DIAG_SEC_I18N).forEach(k => Object.assign(I18N[k], DIAG_SEC_I18N[k]));
+    const DEBLOAT_I18N = {
+      'pt-BR': { navDebloat: 'Debloat', titleDebloat: 'Debloat de apps UWP', subDebloat: 'Lista fechada segura: nunca remove Microsoft Store, Calculadora, Fotos, Terminal ou sistema. Apps removidos podem ser reinstalados pela Loja.', btnScanBloat: 'Escanear apps instalados', debloatNote: 'Cada remoção aparece marcada como Sem volta (reinstalação apenas pela Microsoft Store).', lblDebloatDry: 'Simular sem remover', btnRemoveSelected: 'Remover selecionados', btnSimRemove: 'Simular remoção', secDebloatList: 'Apps de consumo na lista segura (14)', debloatEmpty: 'Clique em Escanear apps instalados para conferir quais itens da lista segura estão neste PC.' },
+      'en': { navDebloat: 'Debloat', titleDebloat: 'UWP App Debloat', subDebloat: 'Safe closed allowlist: never removes Microsoft Store, Calculator, Photos, Terminal, or core OS. Removed apps can be reinstalled from Store.', btnScanBloat: 'Scan installed apps', debloatNote: 'Each removal is marked Permanent (reinstallable via Microsoft Store).', lblDebloatDry: 'Dry-run (do not remove)', btnRemoveSelected: 'Remove selected', btnSimRemove: 'Simulate removal', secDebloatList: 'Safe allowlisted consumer apps (14)', debloatEmpty: 'Click Scan installed apps to check which allowlisted items are present on this PC.' },
+      'es': { navDebloat: 'Debloat', titleDebloat: 'Debloat de apps UWP', subDebloat: 'Lista cerrada segura: nunca elimina Microsoft Store, Calculadora, Fotos, Terminal ni el sistema. Se pueden reinstalar desde la Tienda.', btnScanBloat: 'Escanear apps instaladas', debloatNote: 'Cada eliminación está marcada como Sin retorno (reinstalable vía Microsoft Store).', lblDebloatDry: 'Simular sin eliminar', btnRemoveSelected: 'Eliminar seleccionados', btnSimRemove: 'Simular eliminación', secDebloatList: 'Apps de consumo en lista segura (14)', debloatEmpty: 'Haga clic en Escanear apps instaladas para revisar este equipo.' },
+      'fr': { navDebloat: 'Debloat', titleDebloat: 'Debloat d applications UWP', subDebloat: 'Liste fermée sûre : ne supprime jamais le Store, Calculatrice, Photos, Terminal ou le système. Réinstallables via le Microsoft Store.', btnScanBloat: 'Analyser les apps installées', debloatNote: 'Chaque suppression est marquée Irréversible (réinstallation via le Store).', lblDebloatDry: 'Simuler sans supprimer', btnRemoveSelected: 'Supprimer la sélection', btnSimRemove: 'Simuler la suppression', secDebloatList: 'Applications grand public autorisées (14)', debloatEmpty: 'Cliquez sur Analyser les apps installées pour inspecter ce PC.' },
+      'de': { navDebloat: 'Debloat', titleDebloat: 'UWP-App-Debloat', subDebloat: 'Sichere geschlossene Liste: entfernt niemals Store, Rechner, Fotos, Terminal oder Systemteile. Über den Store erneut installierbar.', btnScanBloat: 'Installierte Apps prüfen', debloatNote: 'Jede Entfernung ist als Dauerhaft markiert (Neuinstallation über den Store).', lblDebloatDry: 'Nur simulieren', btnRemoveSelected: 'Ausgewählte entfernen', btnSimRemove: 'Entfernung simulieren', secDebloatList: 'Zugelassene Consumer-Apps (14)', debloatEmpty: 'Klicken Sie auf Installierte Apps prüfen, um dieses System zu scannen.' },
+      'zh-Hans': { navDebloat: '精简应用', titleDebloat: 'UWP 预装应用精简', subDebloat: '安全白名单：绝不移除应用商店、计算器、照片、终端或系统核心。移除后仍可在商店重新安装。', btnScanBloat: '扫描已安装应用', debloatNote: '每项卸载均标记为不可逆（需通过微软商店重新安装）。', lblDebloatDry: '模拟运行（不卸载）', btnRemoveSelected: '卸载所选应用', btnSimRemove: '模拟卸载', secDebloatList: '白名单消费级应用 (14)', debloatEmpty: '点击扫描已安装应用以检查本机状态。' }
+    };
+    Object.keys(DEBLOAT_I18N).forEach(k => Object.assign(I18N[k], DEBLOAT_I18N[k]));
 
     let currentLang = 'pt-BR';
     const t = (key) => (I18N[currentLang] && I18N[currentLang][key]) || I18N['pt-BR'][key] || key;
@@ -2569,6 +2632,7 @@
       });
       renderInicio();
       renderDiagnostics();
+      renderDebloat();
       renderPresetControls();
       renderModules();
       renderExecution();
@@ -2582,7 +2646,7 @@
     });
 
     // ---------- Navigation ----------
-    const SCREENS = ['inicio', 'diagnostico', 'modulos', 'execucao', 'historico', 'desempenho', 'aplicativos'];
+    const SCREENS = ['inicio', 'diagnostico', 'modulos', 'debloat', 'execucao', 'historico', 'desempenho', 'aplicativos'];
     function showScreen(id) {
       if (!SCREENS.includes(id)) id = 'inicio';
       currentScreen = id;
@@ -2594,6 +2658,7 @@
         else btn.removeAttribute('aria-current');
       });
       if (id === 'diagnostico' && !diagData && !diagLoading) runDiagnostics();
+      if (id === 'debloat' && !bloatData && !bloatLoading) loadBloatware();
       if (id === 'historico') loadJournal();
       if (id === 'desempenho' || id === 'aplicativos') startPerfPolling();
       else stopPerfPolling();
@@ -2658,6 +2723,7 @@
         case 'diskcleanup': return { from: 'Cache Update + WinSxS + Lixeira', to: 'Limpo via DISM (sem volta)' };
         case 'ssdopt': return { from: hw.diskType === 'HDD' ? 'HDD fragmentado' : 'SSD (LastAccess ativo)', to: hw.diskType === 'HDD' ? 'Desfragmentado' : 'TRIM executado' };
         case 'telemetry': return { from: 'Coleta padrão Windows', to: 'AllowTelemetry 0' };
+        case 'win11bloat': return { from: 'Widgets, Copilot, sugestões e Game DVR ativos', to: 'Desligados via políticas reversíveis' };
         case 'startup': return { from: 'Apps pesados no boot', to: 'Removidos da inicialização' };
         case 'pagefile': return { from: hw.memoryPressure && hw.memoryPressure.pagefileSystemManaged ? 'Gerenciado pelo sistema' : 'Tamanho manual / atual', to: 'Gerenciado pelo sistema' };
         case 'defender': return { from: 'Varredura padrão', to: 'Exclusão CapCut e OBS' };
@@ -4043,6 +4109,148 @@
           () => runRepairAction(action, btn)
         );
       });
+    });
+
+    // ---------- Debloat UWP (GET /bloatware + POST #5 /debloat) ----------
+    let bloatData = null;
+    let bloatLoading = false;
+    let bloatSelected = new Set();
+    let bloatDryRun = false;
+
+    function updateDebloatControls() {
+      const sw = document.getElementById('debloat-dry-switch');
+      const wrap = document.getElementById('debloat-dry-wrap');
+      const isDemo = !!(bloatData && bloatData.demo);
+      if (isDemo) bloatDryRun = true;
+      sw.setAttribute('aria-checked', bloatDryRun ? 'true' : 'false');
+      sw.disabled = isDemo;
+      wrap.classList.toggle('is-on', bloatDryRun);
+      document.getElementById('debloat-summary').textContent = `${bloatSelected.size} aplicativo(s) selecionado(s).`;
+      document.getElementById('debloat-run-btn').textContent = bloatDryRun ? t('btnSimRemove') : t('btnRemoveSelected');
+    }
+
+    document.getElementById('debloat-dry-switch').addEventListener('click', () => {
+      if (bloatData && bloatData.demo) return;
+      bloatDryRun = !bloatDryRun;
+      updateDebloatControls();
+    });
+
+    async function loadBloatware() {
+      if (bloatLoading) return;
+      bloatLoading = true;
+      const btn = document.getElementById('debloat-scan-btn');
+      btn.disabled = true;
+      document.getElementById('debloat-list').innerHTML = '<div class="empty-box">Lendo pacotes UWP instalados...</div>';
+      try {
+        const res = await fetch('/bloatware');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        bloatData = await res.json();
+        bloatSelected.clear();
+        renderDebloat();
+      } catch (err) {
+        showToast('Erro ao ler pacotes UWP: ' + err.message, 'danger');
+        document.getElementById('debloat-list').innerHTML = `<div class="empty-box">${esc(err.message)}</div>`;
+      } finally {
+        bloatLoading = false;
+        btn.disabled = false;
+      }
+    }
+
+    function renderDebloat() {
+      updateDebloatControls();
+      const list = document.getElementById('debloat-list');
+      if (!bloatData || !Array.isArray(bloatData.apps)) return;
+      const apps = bloatData.apps;
+      const installedCount = apps.filter(a => a.installed).length;
+      document.getElementById('nav-debloat-count').textContent = String(installedCount);
+      document.getElementById('debloat-installed-note').textContent = `${installedCount} instalado(s) de ${apps.length}`;
+
+      list.innerHTML = apps.map(app => {
+        const checked = app.installed && bloatSelected.has(app.id);
+        const stLbl = !app.installed ? t('appNotFound') : (checked ? t('swOn') : t('swOff'));
+        return `
+          <div class="mod-row ${!app.installed ? 'is-skipped' : ''}">
+            <div>
+              <div class="mod-head">
+                <span class="mod-title">${esc(app.name)}</span>
+                <span class="state-tag ${app.installed ? 'info' : ''}">${app.installed ? esc(t('appInstalled')) : esc(t('appNotFound'))}</span>
+                <span class="state-tag">${esc(app.category)}</span>
+                ${renderRevBadge('nenhum')}
+              </div>
+              <p class="mod-desc num">${esc(app.id)}</p>
+            </div>
+            <div class="mod-right">
+              <div class="rocker-wrap ${checked ? 'is-on' : ''}">
+                <span class="rocker-state-text">${esc(stLbl)}</span>
+                <button class="rocker" type="button" role="switch"
+                  aria-checked="${checked ? 'true' : 'false'}"
+                  aria-label="${esc(app.name)}"
+                  data-toggle-bloat="${esc(app.id)}"
+                  ${!app.installed ? 'disabled' : ''}>
+                  <span class="rocker-paddle">
+                    <span class="rocker-half rocker-o">
+                      <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                    </span>
+                    <span class="rocker-half rocker-i">
+                      <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2V9.8" stroke="currentColor" stroke-width="1.8"/></svg>
+                      <span class="rocker-led" aria-hidden="true"></span>
+                    </span>
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-toggle-bloat]').forEach(sw => {
+        sw.addEventListener('click', () => {
+          const id = sw.dataset.toggleBloat;
+          if (bloatSelected.has(id)) bloatSelected.delete(id);
+          else bloatSelected.add(id);
+          renderDebloat();
+        });
+      });
+    }
+
+    async function runDebloat(packages, dryRun) {
+      const btn = document.getElementById('debloat-run-btn');
+      const fb = document.getElementById('debloat-feedback');
+      const fbLines = document.getElementById('debloat-fb-lines');
+      btn.disabled = true;
+      try {
+        const body = JSON.stringify({ packages, dryRun });
+        const res = await fetch('/debloat', { method: 'POST', headers: FF_HEADERS, body });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        fb.className = 'callout is-ok';
+        document.getElementById('debloat-fb-tag').textContent = data.dryRun ? 'Simulação' : 'Concluído';
+        fbLines.innerHTML = (data.results || []).map(r => `<p><strong>${esc(r.name)}</strong>: ${esc(r.message)}</p>`).join('');
+        fb.hidden = false;
+        if (!data.dryRun) await loadBloatware();
+      } catch (err) {
+        fb.className = 'callout is-danger';
+        document.getElementById('debloat-fb-tag').textContent = 'Erro';
+        fbLines.innerHTML = `<p>${esc(err.message)}</p>`;
+        fb.hidden = false;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById('debloat-scan-btn').addEventListener('click', loadBloatware);
+    document.getElementById('debloat-run-btn').addEventListener('click', () => {
+      const pkgs = [...bloatSelected];
+      if (pkgs.length === 0) {
+        showToast('Selecione pelo menos um aplicativo instalado.', 'warn');
+        return;
+      }
+      openConfirmModal(
+        bloatDryRun ? 'Confirmar simulação de remoção' : 'Confirmar remoção de apps UWP',
+        `<p>${bloatDryRun ? 'Modo simulação: nenhum aplicativo será removido.' : 'Os aplicativos selecionados serão removidos do usuário atual (podem ser reinstalados pela Microsoft Store):'}</p><p style="margin-top:8px;"><strong>${pkgs.map(esc).join(', ')}</strong></p>`,
+        bloatDryRun ? t('btnSimRemove') : t('btnRemoveSelected'),
+        () => runDebloat(pkgs, bloatDryRun)
+      );
     });
 
     document.getElementById('diag-run-btn').addEventListener('click', runDiagnostics);

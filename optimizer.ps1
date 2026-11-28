@@ -269,6 +269,20 @@ try {
                 }
             }
 
+            'win11bloat' {
+                Send-Status "[$current/$total] Desligando Widgets, Copilot, sugestões e Game DVR..."
+                Set-RegTracked -Path "HKLM:\SOFTWARE\Policies\Microsoft\Dsh" -Name "AllowNewsAndInterests" -Value 0 -Type DWord -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot" -Name "TurnOffWindowsCopilot" -Value 1 -Type DWord -CreateKey
+                $cdm = "HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager"
+                Set-RegTracked -Path $cdm -Name "SubscribedContent-338388Enabled" -Value 0 -Type DWord -CreateKey
+                Set-RegTracked -Path $cdm -Name "SubscribedContent-338389Enabled" -Value 0 -Type DWord -CreateKey
+                Set-RegTracked -Path $cdm -Name "SystemPaneSuggestionsEnabled" -Value 0 -Type DWord -CreateKey
+                Set-RegTracked -Path $cdm -Name "SilentInstalledAppsEnabled" -Value 0 -Type DWord -CreateKey
+                Set-RegTracked -Path $cdm -Name "SoftLandingEnabled" -Value 0 -Type DWord -CreateKey
+                Set-RegTracked -Path "HKCU:\System\GameConfigStore" -Name "GameDVR_Enabled" -Value 0 -Type DWord -CreateKey
+                Set-RegTracked -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR" -Name "AppCaptureEnabled" -Value 0 -Type DWord -CreateKey
+            }
+
             'network' {
                 Send-Status "[$current/$total] Otimizando Rede..."
                 Add-JournalNote -Target 'netsh int tcp set global' -Manual 'Para voltar ao padrao do Windows: netsh int tcp set global autotuninglevel=normal congestionprovider=default ecncapability=default rss=enabled'

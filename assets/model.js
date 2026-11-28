@@ -47,6 +47,8 @@
           what: 'Cria uma tarefa que, a cada 5 minutos, põe o CapCut e o OBS em prioridade alta. A tarefa volta ao desfazer; o arquivo do script fica.' },
         { id: 'gpu', title: 'Ajustes por fabricante de GPU', undo: 'auto',
           what: 'NVIDIA: preferir desempenho. AMD: PowerPlay ligado. Intel não tem ajuste público e fica como está.' },
+        { id: 'win11bloat', title: 'Lixos do Windows 11', undo: 'auto',
+          what: 'Desliga Widgets, Copilot, sugestões e anúncios no Menu Iniciar/Tela de Bloqueio e gravação em segundo plano do Game Bar. Tudo volta ao desfazer.' },
         { id: 'hags', title: 'Agendamento de GPU por hardware', undo: 'auto', optIn: true,
           what: 'Opcional. Liga o HAGS, que muda o uso de VRAM e pode piorar alguns editores. Só vale depois de reiniciar.' }
     ];
@@ -60,7 +62,7 @@
         { id: 'streaming', title: 'Transmissão ao vivo', desc: 'OBS Studio e transmissão em tempo real. Foco em rede, GPU e prioridade do processo.',
           items: ['power', 'registry', 'services', 'network', 'defender', 'video', 'background', 'priority', 'gpu', 'boot'] },
         { id: 'privacy', title: 'Privacidade e limpeza', desc: 'Limpeza e privacidade, sem mexer em registro de desempenho nem em drivers.',
-          items: ['telemetry', 'services', 'updates', 'background', 'temp', 'diskcleanup'] }
+          items: ['telemetry', 'win11bloat', 'services', 'updates', 'background', 'temp', 'diskcleanup'] }
     ];
 
     // Qual ponto de partida combina com os programas instalados. null = nenhum.
