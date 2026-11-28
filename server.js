@@ -786,6 +786,91 @@ Remove-ItemProperty -LiteralPath $src -Name $name -Force;
     );
 });
 
+// ---------- Limpador seguro de Cache de Shaders (lista fechada: DirectX / NVIDIA / AMD / Steam) ----------
+const LOCAL_APP = process.env.LOCALAPPDATA || '';
+const SHADER_CACHES = Object.freeze([
+    Object.freeze({ id: 'd3ds', name: 'DirectX Shader Cache (Windows)', dir: path.join(LOCAL_APP, 'D3DSCache') }),
+    Object.freeze({ id: 'nvidia_dx', name: 'NVIDIA DXCache (PerDriverVersion)', dir: path.join(LOCAL_APP, '..', 'LocalLow', 'NVIDIA', 'PerDriverVersion', 'DXCache') }),
+    Object.freeze({ id: 'nvidia_gl', name: 'NVIDIA GLCache (OpenGL / Vulkan)', dir: path.join(LOCAL_APP, 'NVIDIA', 'GLCache') }),
+    Object.freeze({ id: 'amd_dx', name: 'AMD Shader Cache (DxCache)', dir: path.join(LOCAL_APP, 'AMD', 'DxCache') }),
+    Object.freeze({ id: 'steam_shader', name: 'Steam Shader Pre-Cache', dir: path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Steam', 'steamapps', 'shadercache') })
+]);
+const SHADER_BY_ID = Object.freeze(Object.fromEntries(SHADER_CACHES.map(c => [c.id, c])));
+
+function measureDirSafe(dir, limit = 8000) {
+    let bytes = 0, files = 0;
+    if (!dir || !fs.existsSync(dir)) return { exists: false, sizeMB: 0, files: 0 };
+    const stack = [dir];
+    while (stack.length > 0 && files < limit) {
+        const cur = stack.pop();
+        let entries;
+        try { entries = fs.readdirSync(cur, { withFileTypes: true }); } catch (e) { continue; }
+        for (const ent of entries) {
+            if (files >= limit) break;
+            const full = path.join(cur, ent.name);
+            try {
+                if (ent.isDirectory()) stack.push(full);
+                else if (ent.isFile()) { bytes += fs.statSync(full).size; files++; }
+            } catch (e) {}
+        }
+    }
+    return { exists: true, sizeMB: Math.round((bytes / (1024 * 1024)) * 10) / 10, files };
+}
+
+app.get('/shaders', (req, res) => {
+    if (DEMO_DIR) {
+        return res.json({
+            demo: true,
+            caches: SHADER_CACHES.map((c, i) => ({ id: c.id, name: c.name, exists: i < 3, sizeMB: i < 3 ? (145.5 - i * 40) : 0, files: i < 3 ? 210 : 0 }))
+        });
+    }
+    res.json({
+        demo: false,
+        caches: SHADER_CACHES.map(c => Object.assign({ id: c.id, name: c.name }, measureDirSafe(c.dir)))
+    });
+});
+
+app.post('/shaders', (req, res) => {
+    const requested = req.body && Array.isArray(req.body.targets) ? req.body.targets : null;
+    if (!requested || requested.length === 0) {
+        return res.status(400).json({ ok: false, error: 'Selecione pelo menos um cache de shaders.' });
+    }
+    const unique = [];
+    for (const id of requested) {
+        if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(SHADER_BY_ID, id)) {
+            return res.status(400).json({ ok: false, error: 'Alvo fora da lista fechada de shaders: ' + String(id) });
+        }
+        if (!unique.includes(id)) unique.push(id);
+    }
+    const dryRun = DEMO_DIR ? true : (req.body.dryRun === true);
+    if (dryRun) {
+        return res.json({
+            ok: true,
+            dryRun: true,
+            results: unique.map(id => ({ id, name: SHADER_BY_ID[id].name, removed: 0, skipped: 0, message: 'Simulação: nenhum arquivo de shader foi apagado.' }))
+        });
+    }
+    const results = unique.map(id => {
+        const spec = SHADER_BY_ID[id];
+        let removed = 0, skipped = 0;
+        if (!fs.existsSync(spec.dir)) return { id, name: spec.name, removed: 0, skipped: 0, message: 'Pasta ausente.' };
+        const cleanDir = (d, isRoot) => {
+            let entries;
+            try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { skipped++; return; }
+            for (const ent of entries) {
+                const full = path.join(d, ent.name);
+                try {
+                    if (ent.isDirectory()) { cleanDir(full, false); try { fs.rmdirSync(full); } catch (e) {} }
+                    else { fs.unlinkSync(full); removed++; }
+                } catch (e) { skipped++; }
+            }
+        };
+        cleanDir(spec.dir, true);
+        return { id, name: spec.name, removed, skipped, message: `${removed} arquivo(s) removido(s)${skipped ? `, ${skipped} em uso (mantidos)` : ''}.` };
+    });
+    res.json({ ok: true, dryRun: false, results });
+});
+
 // Reboot endpoint
 app.post('/reboot', (req, res) => {
     if (DEMO_DIR) return res.json({ success: false, demo: true });

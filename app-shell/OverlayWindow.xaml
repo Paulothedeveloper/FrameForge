@@ -17,9 +17,14 @@
                         <Ellipse x:Name="ProDot" Width="7" Height="7" Fill="#E8B931" Margin="0,0,7,0"/>
                         <TextBlock x:Name="ProcTxt" Text="FRAMEFORGE" Foreground="#9C9588" FontSize="11" FontWeight="SemiBold" MaxWidth="140" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
-                    <Border Background="#221F1B" BorderBrush="#332E29" BorderThickness="1" CornerRadius="3" Padding="6,1" HorizontalAlignment="Right">
-                        <TextBlock x:Name="BadgeTxt" Text="HUD" Foreground="#E8B931" FontSize="10" FontWeight="Bold"/>
-                    </Border>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Border x:Name="RecBadge" Background="#D6403A" CornerRadius="3" Padding="5,1" Margin="0,0,5,0" Visibility="Collapsed">
+                            <TextBlock x:Name="RecTxt" Text="REC" Foreground="#ECE6DA" FontSize="10" FontWeight="Bold"/>
+                        </Border>
+                        <Border Background="#221F1B" BorderBrush="#332E29" BorderThickness="1" CornerRadius="3" Padding="6,1">
+                            <TextBlock x:Name="BadgeTxt" Text="HUD" Foreground="#E8B931" FontSize="10" FontWeight="Bold"/>
+                        </Border>
+                    </StackPanel>
                 </Grid>
 
                 <Grid x:Name="FpsRow" Margin="0,0,0,6">
