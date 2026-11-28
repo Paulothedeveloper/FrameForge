@@ -1138,6 +1138,9 @@
           <span>Apps (WinGet)</span>
           <span class="nav-count num" id="nav-winget-count">16</span>
         </button>
+        <button class="nav-btn" data-screen="extras">
+          <span>Rede e Início</span>
+        </button>
         <button class="nav-btn" data-screen="execucao">
           <span data-i18n="navExecucao">Execução</span>
         </button>
@@ -1171,7 +1174,7 @@
           </div>
         </div>
         <div class="rail-meta" data-i18n="descriptor">Otimizador de Windows para edição de vídeo e transmissão</div>
-        <div class="rail-foot">FrameForge · <span class="ver num">v2.6.0</span></div>
+        <div class="rail-foot">FrameForge · <span class="ver num">v2.7.0</span></div>
       </div>
     </aside>
 
@@ -1508,6 +1511,9 @@
             </div>
             <button class="btn btn-sm" id="select-default-btn" type="button" data-i18n="btnSelectDefault">Selecionar padrão</button>
             <button class="btn btn-sm" id="clear-all-btn" type="button" data-i18n="btnClearAll">Desligar tudo</button>
+            <button class="btn btn-sm" id="export-profile-btn" type="button">Exportar JSON</button>
+            <button class="btn btn-sm" id="import-profile-btn" type="button">Importar JSON</button>
+            <input type="file" id="import-profile-file" accept=".json,application/json" hidden />
             <button class="btn btn-primary" id="apply-plan-btn" type="button" data-i18n="btnApplyPlan">Aplicar o plano</button>
           </div>
         </div>
@@ -1643,6 +1649,60 @@
           </div>
           <div class="mod-list" id="winget-list">
             <div class="empty-box">Clique em Verificar instalados para consultar o catálogo WinGet neste PC.</div>
+          </div>
+        </section>
+      </section>
+
+      <!-- 2D. REDE (DNS RAPIDO) E INICIALIZACAO REVERSIVEL -->
+      <section class="screen" id="screen-extras" hidden>
+        <header class="screen-head">
+          <div>
+            <h1 class="screen-title">Rede (DNS) e Inicialização</h1>
+            <p class="screen-sub">Troque o DNS dos adaptadores ativos em um clique (Cloudflare, Google, Quad9 ou DHCP) e controle programas que abrem com o Windows de forma 100 % reversível.</p>
+          </div>
+          <button class="btn" id="extras-refresh-btn" type="button">Atualizar leitura</button>
+        </header>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title">Seletor rápido de DNS</h2>
+            <span class="section-note" id="dns-current-note">Lendo adaptadores...</span>
+          </div>
+          <div class="plan-bar" style="margin-bottom:12px;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button class="btn btn-sm" type="button" data-dns-preset="dhcp">Automático (DHCP)</button>
+              <button class="btn btn-sm" type="button" data-dns-preset="cloudflare">Cloudflare (1.1.1.1)</button>
+              <button class="btn btn-sm" type="button" data-dns-preset="google">Google (8.8.8.8)</button>
+              <button class="btn btn-sm" type="button" data-dns-preset="quad9">Quad9 (9.9.9.9)</button>
+            </div>
+            <div class="rocker-wrap" id="extras-dry-wrap">
+              <span class="section-note">Simular sem alterar</span>
+              <button class="rocker" type="button" role="switch" id="extras-dry-switch" aria-checked="false" aria-label="Simular DNS e Inicialização">
+                <span class="rocker-paddle">
+                  <span class="rocker-half rocker-o">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </span>
+                  <span class="rocker-half rocker-i">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2V9.8" stroke="currentColor" stroke-width="1.8"/></svg>
+                    <span class="rocker-led" aria-hidden="true"></span>
+                  </span>
+                </span>
+              </button>
+            </div>
+          </div>
+          <div class="callout" id="dns-feedback" hidden>
+            <span class="callout-tag" id="dns-fb-tag">DNS</span>
+            <div class="callout-body" id="dns-fb-msg"></div>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title">Programas na inicialização do usuário</h2>
+            <span class="section-note" id="startup-count-note">--</span>
+          </div>
+          <div class="mod-list" id="startup-list">
+            <div class="empty-box">Clique em Atualizar leitura para listar os itens de inicialização do usuário.</div>
           </div>
         </section>
       </section>
@@ -2729,7 +2789,7 @@
     });
 
     // ---------- Navigation ----------
-    const SCREENS = ['inicio', 'diagnostico', 'modulos', 'debloat', 'winget', 'execucao', 'historico', 'desempenho', 'aplicativos'];
+    const SCREENS = ['inicio', 'diagnostico', 'modulos', 'debloat', 'winget', 'extras', 'execucao', 'historico', 'desempenho', 'aplicativos'];
     function showScreen(id) {
       if (!SCREENS.includes(id)) id = 'inicio';
       currentScreen = id;
@@ -2743,6 +2803,7 @@
       if (id === 'diagnostico' && !diagData && !diagLoading) runDiagnostics();
       if (id === 'debloat' && !bloatData && !bloatLoading) loadBloatware();
       if (id === 'winget' && !wingetData && !wingetLoading) loadWinget();
+      if (id === 'extras' && !extrasLoaded) loadExtras();
       if (id === 'historico') loadJournal();
       if (id === 'desempenho' || id === 'aplicativos') startPerfPolling();
       else stopPerfPolling();
@@ -4529,6 +4590,167 @@
         () => runWinget({ action: 'upgrade_all', dryRun: wingetDryRun })
       );
     });
+
+    // ---------- Export / Import Profile JSON ----------
+    document.getElementById('export-profile-btn').addEventListener('click', () => {
+      const payload = { app: 'FrameForge', version: '2.7.0', exportedAt: new Date().toISOString(), selected: [...selectedIds] };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'frameforge-perfil.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Perfil exportado com ${selectedIds.size} módulo(s).`, 'ok');
+    });
+    document.getElementById('import-profile-btn').addEventListener('click', () => {
+      document.getElementById('import-profile-file').click();
+    });
+    document.getElementById('import-profile-file').addEventListener('change', (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          const valid = (Array.isArray(parsed.selected) ? parsed.selected : []).filter(id => !!M.BY_ID[id]);
+          if (valid.length === 0) throw new Error('Nenhum módulo válido encontrado no arquivo JSON.');
+          selectedIds = new Set(valid);
+          renderModules();
+          showToast(`Perfil importado: ${valid.length} módulo(s) selecionados.`, 'ok');
+        } catch (err) {
+          showToast('Falha ao importar JSON: ' + err.message, 'danger');
+        }
+        ev.target.value = '';
+      };
+      reader.readAsText(f);
+    });
+
+    // ---------- Rede (DNS) e Inicializacao (POST #7 /dns + POST #8 /startup-toggle) ----------
+    let extrasLoaded = false;
+    let extrasDryRun = false;
+
+    function updateExtrasDrySwitch() {
+      const sw = document.getElementById('extras-dry-switch');
+      const wrap = document.getElementById('extras-dry-wrap');
+      sw.setAttribute('aria-checked', extrasDryRun ? 'true' : 'false');
+      wrap.classList.toggle('is-on', extrasDryRun);
+    }
+    document.getElementById('extras-dry-switch').addEventListener('click', () => {
+      extrasDryRun = !extrasDryRun;
+      updateExtrasDrySwitch();
+    });
+
+    async function loadExtras() {
+      extrasLoaded = true;
+      updateExtrasDrySwitch();
+      try {
+        const [dnsRes, stRes] = await Promise.all([fetch('/dns'), fetch('/startup-items')]);
+        if (dnsRes.ok) {
+          const dns = await dnsRes.json();
+          const adapters = Array.isArray(dns.adapters) ? dns.adapters : [];
+          document.getElementById('dns-current-note').textContent = adapters.length
+            ? adapters.map(a => `${a.name}: ${(a.servers && a.servers.length) ? a.servers.join(', ') : 'DHCP'}`).join(' | ')
+            : 'Nenhum adaptador ativo detectado.';
+        }
+        if (stRes.ok) {
+          const st = await stRes.json();
+          renderStartupItems(Array.isArray(st.items) ? st.items : []);
+        }
+      } catch (err) {
+        showToast('Erro ao ler DNS/Inicialização: ' + err.message, 'danger');
+      }
+    }
+
+    function renderStartupItems(items) {
+      document.getElementById('startup-count-note').textContent = `${items.length} item(ns) no usuário atual`;
+      const list = document.getElementById('startup-list');
+      if (items.length === 0) {
+        list.innerHTML = '<div class="empty-box">Nenhum aplicativo listado em HKCU\\...\\Run ou DisabledRun.</div>';
+        return;
+      }
+      list.innerHTML = items.map(it => `
+        <div class="mod-row">
+          <div>
+            <div class="mod-head">
+              <span class="mod-title">${esc(it.name)}</span>
+              <span class="state-tag ${it.enabled ? 'ok' : 'warn'}">${it.enabled ? 'Ativo' : 'Desativado'}</span>
+              ${renderRevBadge('auto')}
+            </div>
+            <p class="mod-desc num" style="word-break:break-all;">${esc(it.command)}</p>
+          </div>
+          <div class="mod-right">
+            <div class="rocker-wrap ${it.enabled ? 'is-on' : ''}">
+              <span class="rocker-state-text">${it.enabled ? esc(t('swOn')) : esc(t('swOff'))}</span>
+              <button class="rocker" type="button" role="switch"
+                aria-checked="${it.enabled ? 'true' : 'false'}"
+                aria-label="${esc(it.name)}"
+                data-toggle-startup="${esc(it.name)}"
+                data-next-enable="${it.enabled ? '0' : '1'}">
+                <span class="rocker-paddle">
+                  <span class="rocker-half rocker-o">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </span>
+                  <span class="rocker-half rocker-i">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2V9.8" stroke="currentColor" stroke-width="1.8"/></svg>
+                    <span class="rocker-led" aria-hidden="true"></span>
+                  </span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-toggle-startup]').forEach(sw => {
+        sw.addEventListener('click', async () => {
+          const name = sw.dataset.toggleStartup;
+          const enable = sw.dataset.nextEnable === '1';
+          sw.disabled = true;
+          try {
+            const res = await fetch('/startup-toggle', { method: 'POST', headers: FF_HEADERS, body: JSON.stringify({ name, enable, dryRun: extrasDryRun }) });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            showToast(data.message || 'Atualizado.', 'ok');
+            if (!data.dryRun) await loadExtras();
+          } catch (err) {
+            showToast('Erro: ' + err.message, 'danger');
+          } finally {
+            sw.disabled = false;
+          }
+        });
+      });
+    }
+
+    document.querySelectorAll('[data-dns-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const preset = btn.dataset.dnsPreset;
+        openConfirmModal(
+          'Alterar DNS',
+          `<p>${extrasDryRun ? 'Modo simulação: nenhum adaptador será alterado.' : 'Aplicar preset de DNS "' + esc(preset) + '" nos adaptadores de rede ativos?'}</p>`,
+          'Confirmar',
+          async () => {
+            const fb = document.getElementById('dns-feedback');
+            try {
+              const res = await fetch('/dns', { method: 'POST', headers: FF_HEADERS, body: JSON.stringify({ preset, dryRun: extrasDryRun }) });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+              fb.className = 'callout is-ok';
+              document.getElementById('dns-fb-msg').textContent = data.message || 'DNS aplicado.';
+              fb.hidden = false;
+              if (!data.dryRun) await loadExtras();
+            } catch (err) {
+              fb.className = 'callout is-danger';
+              document.getElementById('dns-fb-msg').textContent = err.message;
+              fb.hidden = false;
+            }
+          }
+        );
+      });
+    });
+    document.getElementById('extras-refresh-btn').addEventListener('click', loadExtras);
 
     document.getElementById('diag-run-btn').addEventListener('click', runDiagnostics);
     document.getElementById('diag-export-btn').addEventListener('click', exportDiagnosticsTxt);

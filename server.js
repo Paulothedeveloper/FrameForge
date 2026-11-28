@@ -662,6 +662,130 @@ app.post('/winget', (req, res) => {
     runNext(0);
 });
 
+// ---------- Seletor rapido de DNS (lista fechada segura) ----------
+const DNS_PRESETS = Object.freeze({
+    dhcp: Object.freeze({ id: 'dhcp', name: 'Automático (DHCP)', servers: Object.freeze([]) }),
+    cloudflare: Object.freeze({ id: 'cloudflare', name: 'Cloudflare (1.1.1.1 / 1.0.0.1)', servers: Object.freeze(['1.1.1.1', '1.0.0.1']) }),
+    google: Object.freeze({ id: 'google', name: 'Google (8.8.8.8 / 8.8.4.4)', servers: Object.freeze(['8.8.8.8', '8.8.4.4']) }),
+    quad9: Object.freeze({ id: 'quad9', name: 'Quad9 (9.9.9.9 / 149.112.112.112)', servers: Object.freeze(['9.9.9.9', '149.112.112.112']) })
+});
+
+app.get('/dns', (req, res) => {
+    if (DEMO_DIR) {
+        return res.json({
+            demo: true,
+            adapters: [{ name: 'Ethernet', servers: ['1.1.1.1', '1.0.0.1'] }]
+        });
+    }
+    const cmd = `$a = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $s = (Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue).ServerAddresses; [ordered]@{ name = $_.Name; servers = @($s) } }); $a | ConvertTo-Json -Compress -Depth 4`;
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd],
+        { windowsHide: true, timeout: 15000, maxBuffer: 2 * 1024 * 1024 },
+        (err, stdout) => {
+            if (err) return res.status(500).json({ error: 'Falha ao ler adaptadores de rede.' });
+            let adapters = [];
+            try {
+                const parsed = JSON.parse(String(stdout || '[]').trim() || '[]');
+                adapters = Array.isArray(parsed) ? parsed : (parsed ? [parsed] : []);
+            } catch (e) { adapters = []; }
+            res.json({ demo: false, adapters });
+        }
+    );
+});
+
+app.post('/dns', (req, res) => {
+    const presetId = req.body && typeof req.body.preset === 'string' ? req.body.preset : '';
+    if (!Object.prototype.hasOwnProperty.call(DNS_PRESETS, presetId)) {
+        return res.status(400).json({ ok: false, error: 'Preset de DNS desconhecido.' });
+    }
+    const spec = DNS_PRESETS[presetId];
+    const dryRun = DEMO_DIR ? true : (req.body.dryRun === true);
+    if (dryRun) {
+        return res.json({ ok: true, dryRun: true, preset: spec.id, message: `Simulação: DNS seria definido para ${spec.name}.` });
+    }
+    if (!ELEVATED) {
+        return res.status(403).json({ ok: false, error: 'Alterar DNS exige abrir o FrameForge como Administrador.' });
+    }
+    if (busy) return res.status(409).json({ ok: false, error: 'Já existe uma execução em andamento.' });
+    busy = true;
+    const cmd = spec.servers.length === 0
+        ? `Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses -ErrorAction Stop }; 'OK'`
+        : `Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses @('${spec.servers.join("','")}') -ErrorAction Stop }; 'OK'`;
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd],
+        { windowsHide: true, timeout: 25000, maxBuffer: 2 * 1024 * 1024 },
+        (err, stdout, stderr) => {
+            release();
+            if (err) return res.status(500).json({ ok: false, error: String(stderr || err.message || 'Falha ao aplicar DNS').trim().slice(0, 180) });
+            res.json({ ok: true, dryRun: false, preset: spec.id, message: `DNS aplicado: ${spec.name}.` });
+        }
+    );
+});
+
+// ---------- Gerenciador reversivel de Inicializacao do Usuario (HKCU Run <-> DisabledRun) ----------
+app.get('/startup-items', (req, res) => {
+    if (DEMO_DIR) {
+        return res.json({
+            demo: true,
+            items: [
+                { name: 'Discord', command: 'C:\\Users\\Demo\\AppData\\Local\\Discord\\Update.exe', enabled: true },
+                { name: 'Spotify', command: 'C:\\Users\\Demo\\AppData\\Roaming\\Spotify\\Spotify.exe', enabled: false }
+            ]
+        });
+    }
+    const cmd = `$out = @();
+$run = Get-Item -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -ErrorAction SilentlyContinue;
+if ($run) { foreach ($n in $run.GetValueNames()) { if ($n) { $out += [ordered]@{ name = $n; command = "$($run.GetValue($n))"; enabled = $true } } } }
+$dis = Get-Item -LiteralPath 'HKCU:\\Software\\FrameForge\\DisabledRun' -ErrorAction SilentlyContinue;
+if ($dis) { foreach ($n in $dis.GetValueNames()) { if ($n) { $out += [ordered]@{ name = $n; command = "$($dis.GetValue($n))"; enabled = $false } } } }
+$out | ConvertTo-Json -Compress -Depth 3`;
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd],
+        { windowsHide: true, timeout: 15000, maxBuffer: 2 * 1024 * 1024 },
+        (err, stdout) => {
+            if (err) return res.status(500).json({ error: 'Falha ao ler itens de inicialização.' });
+            let items = [];
+            try {
+                const parsed = JSON.parse(String(stdout || '[]').trim() || '[]');
+                items = Array.isArray(parsed) ? parsed : (parsed ? [parsed] : []);
+            } catch (e) { items = []; }
+            res.json({ demo: false, items });
+        }
+    );
+});
+
+app.post('/startup-toggle', (req, res) => {
+    const name = req.body && typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    const enable = req.body && req.body.enable === true;
+    if (!name || name.length > 120 || /[\r\n\0]/.test(name)) {
+        return res.status(400).json({ ok: false, error: 'Nome de item de inicialização inválido.' });
+    }
+    const dryRun = DEMO_DIR ? true : (req.body.dryRun === true);
+    if (dryRun) {
+        return res.json({ ok: true, dryRun: true, name, enabled: enable, message: `Simulação: '${name}' seria ${enable ? 'ativado' : 'desativado'} na inicialização.` });
+    }
+    if (busy) return res.status(409).json({ ok: false, error: 'Já existe uma execução em andamento.' });
+    busy = true;
+    const b64Name = Buffer.from(name, 'utf8').toString('base64');
+    const cmd = `$name = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${b64Name}'));
+$runPath = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+$disPath = 'HKCU:\\Software\\FrameForge\\DisabledRun';
+$src = if (${enable ? '$true' : '$false'}) { $disPath } else { $runPath };
+$dst = if (${enable ? '$true' : '$false'}) { $runPath } else { $disPath };
+$item = Get-Item -LiteralPath $src -ErrorAction SilentlyContinue;
+if (-not $item -or ($item.GetValueNames() -notcontains $name)) { throw 'Item nao encontrado na chave esperada.' }
+$val = $item.GetValue($name);
+if (-not (Test-Path -LiteralPath $dst)) { New-Item -Path $dst -Force | Out-Null }
+Set-ItemProperty -LiteralPath $dst -Name $name -Value $val -Force;
+Remove-ItemProperty -LiteralPath $src -Name $name -Force;
+'OK'`;
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd],
+        { windowsHide: true, timeout: 15000, maxBuffer: 2 * 1024 * 1024 },
+        (err, stdout, stderr) => {
+            release();
+            if (err) return res.status(500).json({ ok: false, error: String(stderr || err.message || 'Falha ao alternar item').trim().slice(0, 180) });
+            res.json({ ok: true, dryRun: false, name, enabled: enable, message: `'${name}' ${enable ? 'reativado' : 'desativado'} na inicialização (reversível).` });
+        }
+    );
+});
+
 // Reboot endpoint
 app.post('/reboot', (req, res) => {
     if (DEMO_DIR) return res.json({ success: false, demo: true });
