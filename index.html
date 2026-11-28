@@ -1270,6 +1270,35 @@
 
         <section class="section-block">
           <div class="section-head">
+            <h2 class="section-title" data-i18n="secDiagBottlenecks">O que está pesando neste PC agora</h2>
+            <span class="section-note" id="diag-bottleneck-note">--</span>
+          </div>
+          <div id="diag-bottlenecks-list">
+            <div class="empty-box" data-i18n="diagEmpty">Clique em Executar leitura completa para inspecionar discos, logs de erro e drivers deste PC.</div>
+          </div>
+          <div id="diag-cpu-hogs-wrap" hidden style="margin-top:16px; overflow-x:auto;">
+            <div class="tech-label" style="margin-bottom:8px;" data-i18n="lblTopCpu">Processos com mais CPU agora (janela de 750 ms)</div>
+            <table class="ba-table">
+              <thead><tr><th>Processo</th><th>CPU</th><th>RAM</th><th>Instâncias</th></tr></thead>
+              <tbody id="diag-cpu-hogs-body"></tbody>
+            </table>
+          </div>
+          <div id="diag-bg-suites" style="margin-top:12px;" hidden></div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="secDiagSecurity">Verificação de segurança e processos suspeitos</h2>
+            <span class="state-tag info" id="diag-sec-badge">--</span>
+          </div>
+          <p class="section-note" style="margin-bottom:12px;" data-i18n="secDiagSecurityNote">Verificação de indicadores no Windows; não substitui antivírus.</p>
+          <div id="diag-security-body">
+            <div class="empty-box" data-i18n="diagEmpty">Clique em Executar leitura completa para inspecionar discos, logs de erro e drivers deste PC.</div>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
             <h2 class="section-title" data-i18n="secDiagFindings">Problemas encontrados no Windows</h2>
             <span class="section-note" id="diag-findings-note">--</span>
           </div>
@@ -2422,6 +2451,15 @@
       'zh-Hans': { secDiagRam: '内存条检测（按插槽）', secDiagStorage: '可回收空间与文件占用分布', secDiagWinConfig: 'Windows 深度配置审计（显卡、系统开关、启动项与服务）', secDiagRepair: 'Windows 官方修复工具', subDiagRepair: '微软原生工具。固定白名单，仅在您确认后运行。', tagReqAdmin: '需要管理员', btnRunRepair: '运行', btnOpenTool: '打开工具' }
     };
     Object.keys(DIAG_DEEP_I18N).forEach(k => Object.assign(I18N[k], DIAG_DEEP_I18N[k]));
+    const DIAG_SEC_I18N = {
+      'pt-BR': { secDiagBottlenecks: 'O que está pesando neste PC agora', lblTopCpu: 'Processos com mais CPU agora (janela de 750 ms)', secDiagSecurity: 'Verificação de segurança e processos suspeitos', secDiagSecurityNote: 'Verificação de indicadores no Windows; não substitui antivírus.', secClean: 'Nenhum indicador suspeito encontrado.' },
+      'en': { secDiagBottlenecks: 'What is slowing this PC down right now', lblTopCpu: 'Top CPU processes right now (750 ms window)', secDiagSecurity: 'Security and suspicious process check', secDiagSecurityNote: 'Windows indicator check only; does not replace antivirus.', secClean: 'No suspicious indicators found.' },
+      'es': { secDiagBottlenecks: 'Qué está frenando este PC ahora', lblTopCpu: 'Procesos con más CPU ahora (ventana de 750 ms)', secDiagSecurity: 'Verificación de seguridad y procesos sospechosos', secDiagSecurityNote: 'Verificación de indicadores de Windows; no reemplaza un antivirus.', secClean: 'No se encontraron indicadores sospechosos.' },
+      'fr': { secDiagBottlenecks: 'Ce qui ralentit ce PC en ce moment', lblTopCpu: 'Processus les plus gourmands en CPU (fenêtre 750 ms)', secDiagSecurity: 'Vérification de sécurité et processus suspects', secDiagSecurityNote: 'Contrôle d indicateurs Windows uniquement; ne remplace pas un antivirus.', secClean: 'Aucun indicateur suspect détecté.' },
+      'de': { secDiagBottlenecks: 'Was diesen PC gerade ausbremst', lblTopCpu: 'Prozesse mit der höchsten CPU-Last (750-ms-Fenster)', secDiagSecurity: 'Sicherheitsprüfung und verdächtige Prozesse', secDiagSecurityNote: 'Reine Indikatorprüfung unter Windows; ersetzt keinen Virenschutz.', secClean: 'Keine verdächtigen Indikatoren gefunden.' },
+      'zh-Hans': { secDiagBottlenecks: '当前拖慢此电脑的主要瓶颈', lblTopCpu: '当前 CPU 占用最高的进程（750 毫秒采样）', secDiagSecurity: '安全与可疑进程检查', secDiagSecurityNote: '仅检查 Windows 风险指标，不能替代杀毒软件。', secClean: '未发现可疑指标。' }
+    };
+    Object.keys(DIAG_SEC_I18N).forEach(k => Object.assign(I18N[k], DIAG_SEC_I18N[k]));
 
     let currentLang = 'pt-BR';
     const t = (key) => (I18N[currentLang] && I18N[currentLang][key]) || I18N['pt-BR'][key] || key;
@@ -3413,6 +3451,95 @@
       document.getElementById('diag-uptime-val').textContent = typeof sys.uptimeDays === 'number' ? `${sys.uptimeDays} d` : '--';
       document.getElementById('diag-reboot-sub').textContent = sys.pendingReboot ? 'Reinício pendente' : 'Sem reinício pendente';
 
+      // Bottleneck Audit ("O que esta pesando neste PC agora")
+      const ba = d.bottleneckAudit || {};
+      const topBottlenecks = asArr(ba.topBottlenecks);
+      const topCpu = asArr(ba.topCpuProcesses);
+      const bgSuites = asArr(ba.backgroundSuites);
+      document.getElementById('diag-bottleneck-note').textContent = `${topBottlenecks.length} ponto(s) principal(is)`;
+      const bList = document.getElementById('diag-bottlenecks-list');
+      if (topBottlenecks.length === 0) {
+        bList.innerHTML = `<div class="empty-box">${esc(t('diagNoFindings'))}</div>`;
+      } else {
+        bList.innerHTML = topBottlenecks.map(b => {
+          const sCls = b.severity === 'critico' ? 'danger' : b.severity === 'atencao' ? 'warn' : 'info';
+          const sLbl = b.severity === 'critico' ? t('sevCritico') : b.severity === 'atencao' ? t('sevAtencao') : t('sevInfo');
+          return `
+            <div class="diag-finding">
+              <div class="diag-finding-head">
+                <span class="state-tag ${sCls}">${esc(sLbl)}</span>
+                <strong>${esc(b.title)}</strong>
+              </div>
+              <div class="diag-evidence">${esc(b.evidence)}</div>
+              <div class="diag-next">Ação sugerida: ${esc(b.action)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+      const cpuWrap = document.getElementById('diag-cpu-hogs-wrap');
+      const cpuBody = document.getElementById('diag-cpu-hogs-body');
+      if (topCpu.length > 0) {
+        cpuWrap.hidden = false;
+        cpuBody.innerHTML = topCpu.map(p => `
+          <tr>
+            <td><strong>${esc(p.name)}</strong></td>
+            <td class="num" style="font-weight:700;">${esc(p.cpuPercent)} %</td>
+            <td class="num">${esc(p.ramMB)} MB</td>
+            <td class="num">${esc(p.count)}</td>
+          </tr>
+        `).join('');
+      } else {
+        cpuWrap.hidden = true;
+      }
+      const suitesEl = document.getElementById('diag-bg-suites');
+      if (bgSuites.length > 0) {
+        suitesEl.hidden = false;
+        suitesEl.innerHTML = `<div class="callout"><span class="callout-tag">Segundo plano</span><div class="callout-body">Em execução em segundo plano: ${bgSuites.map(s => esc(s.suite)).join(', ')}.</div></div>`;
+      } else {
+        suitesEl.hidden = true;
+      }
+
+      // Security Audit (read-only indicators)
+      const sec = d.securityAudit || {};
+      const suspProcs = asArr(sec.suspiciousProcesses);
+      const suspPers = asArr(sec.suspiciousPersistence);
+      const def = sec.defender || {};
+      const broadEx = asArr(def.broadExclusions);
+      const recentDet = asArr(def.recentDetections);
+      const hostsSusp = asArr(sec.hostsSuspicious);
+      const totalSecFlags = suspProcs.length + suspPers.length + broadEx.length + hostsSusp.length + recentDet.length;
+      const secBadge = document.getElementById('diag-sec-badge');
+      if (totalSecFlags === 0) {
+        secBadge.className = 'state-tag ok';
+        secBadge.textContent = 'Sem alertas';
+      } else {
+        secBadge.className = 'state-tag danger';
+        secBadge.textContent = `${totalSecFlags} indicador(es)`;
+      }
+      const secBody = document.getElementById('diag-security-body');
+      const secParts = [];
+      if (suspProcs.length > 0) {
+        secParts.push(`<div class="diag-finding"><div class="diag-finding-head"><span class="state-tag danger">Processo suspeito</span><strong>${suspProcs.length} processo(s) em execução</strong></div>${suspProcs.map(p => `<div class="diag-evidence num">${esc(p.name)} (PID ${esc(p.pid)}): ${esc(p.path)}</div><div class="diag-next">${esc(p.reason)}</div>`).join('')}</div>`);
+      }
+      if (suspPers.length > 0) {
+        secParts.push(`<div class="diag-finding"><div class="diag-finding-head"><span class="state-tag danger">Persistência</span><strong>${suspPers.length} entrada(s) com padrão suspeito</strong></div>${suspPers.map(p => `<div class="diag-evidence">${esc(p.name)} [${esc(p.source)}]: ${esc(p.command)}</div><div class="diag-next">${esc(p.reason)}</div>`).join('')}</div>`);
+      }
+      if (broadEx.length > 0) {
+        secParts.push(`<div class="diag-finding"><div class="diag-finding-head"><span class="state-tag warn">Defender</span><strong>Exclusões amplas no Windows Defender</strong></div><div class="diag-evidence">${broadEx.map(esc).join(', ')}</div></div>`);
+      }
+      if (recentDet.length > 0) {
+        secParts.push(`<div class="diag-finding"><div class="diag-finding-head"><span class="state-tag warn">Defender (30d)</span><strong>${recentDet.length} detecção(ões) recente(s)</strong></div>${recentDet.map(r => `<div class="diag-evidence num">ThreatID ${esc(r.threatId)} (${esc(r.time || '--')}) ${esc(r.process)}</div>`).join('')}</div>`);
+      }
+      if (hostsSusp.length > 0 || (sec.hostsCustomEntries || 0) > 15) {
+        secParts.push(`<div class="diag-finding"><div class="diag-finding-head"><span class="state-tag warn">Hosts</span><strong>${esc(sec.hostsCustomEntries || 0)} entrada(s) personalizada(s)</strong></div><div class="diag-evidence">${hostsSusp.length ? esc(hostsSusp[0]) : 'Verifique C:\\Windows\\System32\\drivers\\etc\\hosts.'}</div></div>`);
+      }
+      if (secParts.length === 0) {
+        const exTxt = typeof def.exclusionsCount === 'number' ? ` Exclusões no Defender: ${def.exclusionsCount}.` : '';
+        secBody.innerHTML = `<div class="empty-box">${esc(t('secClean'))} Entradas personalizadas no hosts: ${esc(sec.hostsCustomEntries ?? 0)}.${esc(exTxt)}</div>`;
+      } else {
+        secBody.innerHTML = secParts.join('');
+      }
+
       // Findings
       document.getElementById('diag-findings-note').textContent = `${findings.length} registro(s)`;
       const fList = document.getElementById('diag-findings-list');
@@ -3761,6 +3888,38 @@
         lines.push('', '=== DISPOSITIVOS COM ERRO DE DRIVER ===');
         broken.forEach(b => lines.push(`${b.name} (Codigo ${b.errorCode}, Status: ${b.status || '--'})`));
       }
+
+      const ba = d.bottleneckAudit || {};
+      const topBottlenecks = asArr(ba.topBottlenecks);
+      const topCpu = asArr(ba.topCpuProcesses);
+      const bgSuites = asArr(ba.backgroundSuites);
+      lines.push('', '=== O QUE ESTA PESANDO NESTE PC AGORA ===');
+      if (topBottlenecks.length === 0) lines.push('Nenhum gargalo principal identificado na leitura atual.');
+      topBottlenecks.forEach((b, i) => {
+        lines.push(`${i + 1}. [${String(b.severity || '').toUpperCase()}] ${b.title}`);
+        lines.push(`   Evidencia: ${b.evidence}`);
+        lines.push(`   Acao: ${b.action}`);
+      });
+      if (topCpu.length) {
+        lines.push('Top processos por CPU (janela 750ms):');
+        topCpu.forEach(p => lines.push(`  - ${p.name} (${p.count}x): ${p.cpuPercent}% CPU | ${p.ramMB} MB RAM`));
+      }
+      if (bgSuites.length) {
+        lines.push('Suites em segundo plano: ' + bgSuites.map(s => s.suite).join(', '));
+      }
+
+      const sec = d.securityAudit || {};
+      const suspProcs = asArr(sec.suspiciousProcesses);
+      const suspPers = asArr(sec.suspiciousPersistence);
+      const def = sec.defender || {};
+      const broadEx = asArr(def.broadExclusions);
+      const hostsSusp = asArr(sec.hostsSuspicious);
+      lines.push('', '=== VERIFICACAO DE SEGURANCA (INDICADORES; NAO SUBSTITUI ANTIVIRUS) ===');
+      lines.push(`Processos suspeitos: ${suspProcs.length} | Persistencia suspeita: ${suspPers.length} | Hosts custom: ${sec.hostsCustomEntries ?? 0} | Exclusoes Defender: ${def.exclusionsCount ?? 'sem medicao'}`);
+      suspProcs.forEach(p => lines.push(`  - [PROC] ${p.name} (PID ${p.pid}): ${p.path} (${p.reason})`));
+      suspPers.forEach(p => lines.push(`  - [PERS] ${p.name} [${p.source}]: ${p.command} (${p.reason})`));
+      if (broadEx.length) lines.push('  - Exclusoes amplas Defender: ' + broadEx.join(', '));
+      if (hostsSusp.length) lines.push('  - Hosts suspeito: ' + hostsSusp.join('; '));
 
       const ra = d.ramAudit || {};
       const sticks = asArr(ra.sticks);

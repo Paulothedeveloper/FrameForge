@@ -78,6 +78,27 @@
       { "slot": "DIMM_B2", "bank": "BANK 1", "manufacturer": "Corsair", "partNumber": "CMK16GX4M1E3200", "capacityGB": 16.0, "speedMHz": 2666, "configuredMHz": 3200, "voltageMv": 1350, "minVoltageMv": 1200, "maxVoltageMv": 1350, "memoryType": "DDR4", "formFactor": "DIMM" }
     ]
   },
+  "bottleneckAudit": {
+    "osOnHdd": false,
+    "topCpuProcesses": [
+      { "name": "Resolve", "cpuPercent": 28.4, "ramMB": 5120, "count": 1, "path": "C:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe" },
+      { "name": "chrome", "cpuPercent": 9.2, "ramMB": 2480, "count": 18, "path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" }
+    ],
+    "backgroundSuites": [
+      { "suite": "Overwolf", "processes": ["Overwolf", "OverwolfBrowser"] }
+    ],
+    "topBottlenecks": [
+      { "severity": "critico", "title": "Instabilidade ou incompatibilidade de memoria RAM", "evidence": "Pentes diferentes: True | Reservada HW: 0.2 GB | BSOD RAM (30d): 1.", "action": "Desative XMP/DOCP na BIOS, confira slots A2/B2 e teste os pentes com mdsched.exe." },
+      { "severity": "critico", "title": "Disco C: com pouco espaco livre (92.8% cheio)", "evidence": "Livre: 34.2 GB de 476.3 GB. Caches recuperaveis medidos: 4.82 GB.", "action": "Libere espaco em C: removendo caches ou movendo pastas pesadas para outro disco." }
+    ]
+  },
+  "securityAudit": {
+    "suspiciousProcesses": [],
+    "suspiciousPersistence": [],
+    "defender": { "exclusionsCount": 2, "broadExclusions": [], "recentDetections": [] },
+    "hostsCustomEntries": 0,
+    "hostsSuspicious": []
+  },
   "storageAudit": {
     "reclaimableGB": 4.82,
     "caches": [
