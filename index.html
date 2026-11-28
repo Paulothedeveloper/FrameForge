@@ -1134,6 +1134,10 @@
           <span data-i18n="navDebloat">Debloat</span>
           <span class="nav-count num" id="nav-debloat-count">--</span>
         </button>
+        <button class="nav-btn" data-screen="winget">
+          <span>Apps (WinGet)</span>
+          <span class="nav-count num" id="nav-winget-count">16</span>
+        </button>
         <button class="nav-btn" data-screen="execucao">
           <span data-i18n="navExecucao">Execução</span>
         </button>
@@ -1167,7 +1171,7 @@
           </div>
         </div>
         <div class="rail-meta" data-i18n="descriptor">Otimizador de Windows para edição de vídeo e transmissão</div>
-        <div class="rail-foot">FrameForge · <span class="ver num">v2.5.0</span></div>
+        <div class="rail-foot">FrameForge · <span class="ver num">v2.6.0</span></div>
       </div>
     </aside>
 
@@ -1513,6 +1517,14 @@
             <h2 class="section-title" data-i18n="secModulesList">Ajustes disponíveis</h2>
             <span class="section-note" data-i18n="revLegend">Desfaz = volta pelo diário | Sem volta = permanente</span>
           </div>
+          <div class="seg-group" id="mod-cat-bar" style="margin-bottom:14px; display:flex; flex-wrap:wrap; gap:6px;">
+            <button class="seg-btn" type="button" data-mod-cat="all" aria-pressed="true">Todos (27)</button>
+            <button class="seg-btn" type="button" data-mod-cat="performance" aria-pressed="false">Desempenho e Rede</button>
+            <button class="seg-btn" type="button" data-mod-cat="gaming" aria-pressed="false">Jogos e Latência</button>
+            <button class="seg-btn" type="button" data-mod-cat="privacy" aria-pressed="false">Privacidade e IA</button>
+            <button class="seg-btn" type="button" data-mod-cat="interface" aria-pressed="false">Explorer e Windows 11</button>
+            <button class="seg-btn" type="button" data-mod-cat="dev" aria-pressed="false">Dev e Limpeza</button>
+          </div>
           <div class="mod-list" id="modules-list"></div>
         </section>
       </section>
@@ -1522,7 +1534,7 @@
         <header class="screen-head">
           <div>
             <h1 class="screen-title" data-i18n="titleDebloat">Debloat de apps UWP</h1>
-            <p class="screen-sub" data-i18n="subDebloat">Lista fechada segura: nunca remove Microsoft Store, Calculadora, Fotos, Terminal ou sistema. Apps removidos podem ser reinstalados pela Loja.</p>
+            <p class="screen-sub" data-i18n="subDebloat">Lista fechada segura (24 apps): nunca remove Microsoft Store, Calculadora, Fotos, Terminal ou sistema. Apps removidos podem ser reinstalados pela Loja.</p>
           </div>
           <button class="btn" id="debloat-scan-btn" type="button" data-i18n="btnScanBloat">Escanear apps instalados</button>
         </header>
@@ -1533,6 +1545,20 @@
             <div class="section-note" data-i18n="debloatNote">Cada remoção aparece marcada como Sem volta (reinstalação apenas pela Microsoft Store).</div>
           </div>
           <div class="plan-bar-actions">
+            <div class="rocker-wrap" id="debloat-prov-wrap">
+              <span class="section-note">Remover Provisioned (evita reinstalação)</span>
+              <button class="rocker" type="button" role="switch" id="debloat-prov-switch" aria-checked="false" aria-label="Remover Provisioned">
+                <span class="rocker-paddle">
+                  <span class="rocker-half rocker-o">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </span>
+                  <span class="rocker-half rocker-i">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2V9.8" stroke="currentColor" stroke-width="1.8"/></svg>
+                    <span class="rocker-led" aria-hidden="true"></span>
+                  </span>
+                </span>
+              </button>
+            </div>
             <div class="rocker-wrap" id="debloat-dry-wrap">
               <span class="section-note" data-i18n="lblDebloatDry">Simular sem remover</span>
               <button class="rocker" type="button" role="switch" id="debloat-dry-switch" aria-checked="false" aria-label="Simular sem remover">
@@ -1558,11 +1584,65 @@
 
         <section class="section-block">
           <div class="section-head">
-            <h2 class="section-title" data-i18n="secDebloatList">Apps de consumo na lista segura (14)</h2>
+            <h2 class="section-title">Apps de consumo na lista segura (24)</h2>
             <span class="section-note" id="debloat-installed-note">--</span>
           </div>
+          <div class="seg-group" id="debloat-cat-bar" style="margin-bottom:14px; display:flex; flex-wrap:wrap; gap:6px;"></div>
           <div class="mod-list" id="debloat-list">
             <div class="empty-box" data-i18n="debloatEmpty">Clique em Escanear apps instalados para conferir quais itens da lista segura estão neste PC.</div>
+          </div>
+        </section>
+      </section>
+
+      <!-- 2C. WINGET APP HUB (LISTA FECHADA SEGURA) -->
+      <section class="screen" id="screen-winget" hidden>
+        <header class="screen-head">
+          <div>
+            <h1 class="screen-title">Apps essenciais (WinGet Hub)</h1>
+            <p class="screen-sub">Instale utilitários oficiais de criação, desenvolvimento, jogos e diagnóstico via winget.exe com lista fechada segura, ou atualize todos os pacotes em um clique.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn" id="winget-scan-btn" type="button">Verificar instalados</button>
+            <button class="btn" id="winget-upgrade-btn" type="button">Atualizar tudo (WinGet)</button>
+          </div>
+        </header>
+
+        <div class="plan-bar">
+          <div>
+            <div id="winget-summary" style="font-weight:700;">0 aplicativo(s) selecionado(s) para instalar.</div>
+            <div class="section-note" id="winget-status-note">Verificando disponibilidade do winget.exe...</div>
+          </div>
+          <div class="plan-bar-actions">
+            <div class="rocker-wrap" id="winget-dry-wrap">
+              <span class="section-note">Simular sem instalar</span>
+              <button class="rocker" type="button" role="switch" id="winget-dry-switch" aria-checked="false" aria-label="Simular sem instalar">
+                <span class="rocker-paddle">
+                  <span class="rocker-half rocker-o">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </span>
+                  <span class="rocker-half rocker-i">
+                    <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2V9.8" stroke="currentColor" stroke-width="1.8"/></svg>
+                    <span class="rocker-led" aria-hidden="true"></span>
+                  </span>
+                </span>
+              </button>
+            </div>
+            <button class="btn btn-primary" id="winget-install-btn" type="button">Instalar selecionados</button>
+          </div>
+        </div>
+
+        <div id="winget-output-wrap" hidden style="margin-bottom:14px;">
+          <div class="tech-label" id="winget-output-label" style="margin-bottom:6px;">Saída do WinGet</div>
+          <pre id="winget-output" class="num" style="margin:0; padding:12px 14px; background:var(--pit); border:1px solid var(--stroke); border-radius:var(--r-control); color:var(--paper); font:var(--t-small); white-space:pre-wrap; overflow-wrap:anywhere; max-height:240px; overflow-y:auto;"></pre>
+        </div>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title">Catálogo oficial verificado (16)</h2>
+            <span class="section-note" id="winget-installed-note">--</span>
+          </div>
+          <div class="mod-list" id="winget-list">
+            <div class="empty-box">Clique em Verificar instalados para consultar o catálogo WinGet neste PC.</div>
           </div>
         </section>
       </section>
@@ -2649,7 +2729,7 @@
     });
 
     // ---------- Navigation ----------
-    const SCREENS = ['inicio', 'diagnostico', 'modulos', 'debloat', 'execucao', 'historico', 'desempenho', 'aplicativos'];
+    const SCREENS = ['inicio', 'diagnostico', 'modulos', 'debloat', 'winget', 'execucao', 'historico', 'desempenho', 'aplicativos'];
     function showScreen(id) {
       if (!SCREENS.includes(id)) id = 'inicio';
       currentScreen = id;
@@ -2662,6 +2742,7 @@
       });
       if (id === 'diagnostico' && !diagData && !diagLoading) runDiagnostics();
       if (id === 'debloat' && !bloatData && !bloatLoading) loadBloatware();
+      if (id === 'winget' && !wingetData && !wingetLoading) loadWinget();
       if (id === 'historico') loadJournal();
       if (id === 'desempenho' || id === 'aplicativos') startPerfPolling();
       else stopPerfPolling();
@@ -2945,6 +3026,24 @@
       renderModules();
     });
 
+    let modCatFilter = 'all';
+    const MOD_CAT_MAP = {
+      power: 'performance', hibernation: 'performance', registry: 'performance', services: 'performance',
+      network: 'performance', networkpro: 'performance', ssdopt: 'performance', pagefile: 'performance',
+      video: 'performance', boot: 'performance', priority: 'performance', gpu: 'performance', hags: 'performance',
+      gaming: 'gaming', inputlag: 'gaming',
+      telemetry: 'privacy', win11ai: 'privacy', privacydeep: 'privacy', updates: 'privacy', background: 'privacy',
+      win11bloat: 'interface', explorer: 'interface',
+      dev: 'dev', temp: 'dev', diskcleanup: 'dev', startup: 'dev', pagefile: 'dev', defender: 'dev'
+    };
+    document.querySelectorAll('#mod-cat-bar [data-mod-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        modCatFilter = btn.dataset.modCat;
+        document.querySelectorAll('#mod-cat-bar [data-mod-cat]').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        renderModules();
+      });
+    });
+
     function renderModules() {
       const plan = M.buildPlan(machineData, [...selectedIds]);
       const list = document.getElementById('modules-list');
@@ -2956,7 +3055,8 @@
       document.getElementById('plan-irrev-note').textContent = I18N[currentLang].planIrrev(irrevCount);
       updateDryRunSwitch();
 
-      list.innerHTML = plan.map(mod => {
+      const visiblePlan = modCatFilter === 'all' ? plan : plan.filter(m => (MOD_CAT_MAP[m.id] || 'performance') === modCatFilter);
+      list.innerHTML = visiblePlan.map(mod => {
         const isSkipped = mod.state === 'skip' || mod.state === 'unread';
         const isChecked = mod.selected && !isSkipped;
         const showPrevia = expandedPreview.has(mod.id);
@@ -4121,15 +4221,21 @@
     let bloatLoading = false;
     let bloatSelected = new Set();
     let bloatDryRun = false;
+    let bloatProvisioned = false;
+    let bloatCatFilter = 'all';
 
     function updateDebloatControls() {
       const sw = document.getElementById('debloat-dry-switch');
       const wrap = document.getElementById('debloat-dry-wrap');
+      const pSw = document.getElementById('debloat-prov-switch');
+      const pWrap = document.getElementById('debloat-prov-wrap');
       const isDemo = !!(bloatData && bloatData.demo);
       if (isDemo) bloatDryRun = true;
       sw.setAttribute('aria-checked', bloatDryRun ? 'true' : 'false');
       sw.disabled = isDemo;
       wrap.classList.toggle('is-on', bloatDryRun);
+      pSw.setAttribute('aria-checked', bloatProvisioned ? 'true' : 'false');
+      pWrap.classList.toggle('is-on', bloatProvisioned);
       document.getElementById('debloat-summary').textContent = `${bloatSelected.size} aplicativo(s) selecionado(s).`;
       document.getElementById('debloat-run-btn').textContent = bloatDryRun ? t('btnSimRemove') : t('btnRemoveSelected');
     }
@@ -4137,6 +4243,10 @@
     document.getElementById('debloat-dry-switch').addEventListener('click', () => {
       if (bloatData && bloatData.demo) return;
       bloatDryRun = !bloatDryRun;
+      updateDebloatControls();
+    });
+    document.getElementById('debloat-prov-switch').addEventListener('click', () => {
+      bloatProvisioned = !bloatProvisioned;
       updateDebloatControls();
     });
 
@@ -4170,7 +4280,15 @@
       document.getElementById('nav-debloat-count').textContent = String(installedCount);
       document.getElementById('debloat-installed-note').textContent = `${installedCount} instalado(s) de ${apps.length}`;
 
-      list.innerHTML = apps.map(app => {
+      const cats = ['all', ...new Set(apps.map(a => a.category))];
+      const catBar = document.getElementById('debloat-cat-bar');
+      catBar.innerHTML = cats.map(c => `<button class="seg-btn" type="button" data-bloat-cat="${esc(c)}" aria-pressed="${c === bloatCatFilter ? 'true' : 'false'}">${c === 'all' ? 'Todos' : esc(c)}</button>`).join('');
+      catBar.querySelectorAll('[data-bloat-cat]').forEach(b => {
+        b.addEventListener('click', () => { bloatCatFilter = b.dataset.bloatCat; renderDebloat(); });
+      });
+
+      const visibleApps = bloatCatFilter === 'all' ? apps : apps.filter(a => a.category === bloatCatFilter);
+      list.innerHTML = visibleApps.map(app => {
         const checked = app.installed && bloatSelected.has(app.id);
         const stLbl = !app.installed ? t('appNotFound') : (checked ? t('swOn') : t('swOff'));
         return `
@@ -4224,7 +4342,7 @@
       const fbLines = document.getElementById('debloat-fb-lines');
       btn.disabled = true;
       try {
-        const body = JSON.stringify({ packages, dryRun });
+        const body = JSON.stringify({ packages, dryRun, removeProvisioned: bloatProvisioned });
         const res = await fetch('/debloat', { method: 'POST', headers: FF_HEADERS, body });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
@@ -4255,6 +4373,160 @@
         `<p>${bloatDryRun ? 'Modo simulação: nenhum aplicativo será removido.' : 'Os aplicativos selecionados serão removidos do usuário atual (podem ser reinstalados pela Microsoft Store):'}</p><p style="margin-top:8px;"><strong>${pkgs.map(esc).join(', ')}</strong></p>`,
         bloatDryRun ? t('btnSimRemove') : t('btnRemoveSelected'),
         () => runDebloat(pkgs, bloatDryRun)
+      );
+    });
+
+    // ---------- WinGet App Hub (GET /winget + POST #6 /winget) ----------
+    let wingetData = null;
+    let wingetLoading = false;
+    let wingetSelected = new Set();
+    let wingetDryRun = false;
+
+    function updateWingetControls() {
+      const sw = document.getElementById('winget-dry-switch');
+      const wrap = document.getElementById('winget-dry-wrap');
+      const isDemo = !!(wingetData && wingetData.demo);
+      if (isDemo) wingetDryRun = true;
+      sw.setAttribute('aria-checked', wingetDryRun ? 'true' : 'false');
+      sw.disabled = isDemo;
+      wrap.classList.toggle('is-on', wingetDryRun);
+      document.getElementById('winget-summary').textContent = `${wingetSelected.size} aplicativo(s) selecionado(s) para instalar.`;
+      document.getElementById('winget-install-btn').textContent = wingetDryRun ? 'Simular instalação' : 'Instalar selecionados';
+    }
+
+    document.getElementById('winget-dry-switch').addEventListener('click', () => {
+      if (wingetData && wingetData.demo) return;
+      wingetDryRun = !wingetDryRun;
+      updateWingetControls();
+    });
+
+    async function loadWinget() {
+      if (wingetLoading) return;
+      wingetLoading = true;
+      const btn = document.getElementById('winget-scan-btn');
+      btn.disabled = true;
+      document.getElementById('winget-list').innerHTML = '<div class="empty-box">Consultando winget.exe...</div>';
+      try {
+        const res = await fetch('/winget');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        wingetData = await res.json();
+        wingetSelected.clear();
+        renderWinget();
+      } catch (err) {
+        showToast('Erro ao consultar WinGet: ' + err.message, 'danger');
+        document.getElementById('winget-list').innerHTML = `<div class="empty-box">${esc(err.message)}</div>`;
+      } finally {
+        wingetLoading = false;
+        btn.disabled = false;
+      }
+    }
+
+    function renderWinget() {
+      updateWingetControls();
+      if (!wingetData || !Array.isArray(wingetData.apps)) return;
+      const apps = wingetData.apps;
+      const instCount = apps.filter(a => a.installed).length;
+      document.getElementById('nav-winget-count').textContent = String(apps.length);
+      document.getElementById('winget-installed-note').textContent = `${instCount} instalado(s) de ${apps.length}`;
+      document.getElementById('winget-status-note').textContent = wingetData.available
+        ? `WinGet disponível (${wingetData.version || 'ativo'}). Selecione pacotes para instalar ou clique em Atualizar tudo.`
+        : 'winget.exe não encontrado neste Windows (comum no Windows 7/8.1 ou sem Instalador de Aplicativo da Microsoft).';
+      document.getElementById('winget-install-btn').disabled = !wingetData.available && !wingetData.demo;
+      document.getElementById('winget-upgrade-btn').disabled = !wingetData.available && !wingetData.demo;
+
+      const list = document.getElementById('winget-list');
+      list.innerHTML = apps.map(app => {
+        const checked = wingetSelected.has(app.id);
+        return `
+          <div class="mod-row">
+            <div>
+              <div class="mod-head">
+                <span class="mod-title">${esc(app.name)}</span>
+                <span class="state-tag ${app.installed ? 'ok' : ''}">${app.installed ? 'Instalado' : 'Disponível'}</span>
+                <span class="state-tag">${esc(app.category)}</span>
+              </div>
+              <p class="mod-desc num">${esc(app.id)}</p>
+            </div>
+            <div class="mod-right">
+              <div class="rocker-wrap ${checked ? 'is-on' : ''}">
+                <span class="rocker-state-text">${checked ? esc(t('swOn')) : esc(t('swOff'))}</span>
+                <button class="rocker" type="button" role="switch"
+                  aria-checked="${checked ? 'true' : 'false'}"
+                  aria-label="${esc(app.name)}"
+                  data-toggle-winget="${esc(app.id)}">
+                  <span class="rocker-paddle">
+                    <span class="rocker-half rocker-o">
+                      <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                    </span>
+                    <span class="rocker-half rocker-i">
+                      <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2V9.8" stroke="currentColor" stroke-width="1.8"/></svg>
+                      <span class="rocker-led" aria-hidden="true"></span>
+                    </span>
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-toggle-winget]').forEach(sw => {
+        sw.addEventListener('click', () => {
+          const id = sw.dataset.toggleWinget;
+          if (wingetSelected.has(id)) wingetSelected.delete(id);
+          else wingetSelected.add(id);
+          renderWinget();
+        });
+      });
+    }
+
+    async function runWinget(payload) {
+      const wrap = document.getElementById('winget-output-wrap');
+      const lbl = document.getElementById('winget-output-label');
+      const pre = document.getElementById('winget-output');
+      const btnInst = document.getElementById('winget-install-btn');
+      const btnUpg = document.getElementById('winget-upgrade-btn');
+      wrap.hidden = false;
+      lbl.textContent = payload.action === 'upgrade_all' ? 'Executando winget upgrade --all...' : 'Instalando pacotes via WinGet...';
+      pre.textContent = 'Aguardando resposta do winget.exe...';
+      btnInst.disabled = true;
+      btnUpg.disabled = true;
+      try {
+        const res = await fetch('/winget', { method: 'POST', headers: FF_HEADERS, body: JSON.stringify(payload) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        lbl.textContent = data.dryRun ? 'Simulação WinGet' : 'Concluído (WinGet)';
+        pre.textContent = data.results
+          ? data.results.map(r => `${r.name} (${r.id}): ${r.message}`).join('\n')
+          : (data.output || 'Concluído.');
+        if (!data.dryRun) await loadWinget();
+      } catch (err) {
+        lbl.textContent = 'Erro WinGet';
+        pre.textContent = err.message;
+        showToast('Erro WinGet: ' + err.message, 'danger');
+      } finally {
+        btnInst.disabled = false;
+        btnUpg.disabled = false;
+      }
+    }
+
+    document.getElementById('winget-scan-btn').addEventListener('click', loadWinget);
+    document.getElementById('winget-install-btn').addEventListener('click', () => {
+      const pkgs = [...wingetSelected];
+      if (pkgs.length === 0) { showToast('Selecione pelo menos um aplicativo para instalar.', 'warn'); return; }
+      openConfirmModal(
+        wingetDryRun ? 'Confirmar simulação WinGet' : 'Confirmar instalação via WinGet',
+        `<p>${wingetDryRun ? 'Modo simulação: nenhum pacote será instalado.' : 'Os pacotes selecionados serão instalados via winget.exe:'}</p><p style="margin-top:8px;"><strong>${pkgs.map(esc).join(', ')}</strong></p>`,
+        wingetDryRun ? 'Simular instalação' : 'Instalar selecionados',
+        () => runWinget({ action: 'install', packages: pkgs, dryRun: wingetDryRun })
+      );
+    });
+    document.getElementById('winget-upgrade-btn').addEventListener('click', () => {
+      openConfirmModal(
+        'Atualizar todos os pacotes (WinGet)',
+        `<p>${wingetDryRun ? 'Modo simulação: winget upgrade --all não será executado.' : 'Executa winget upgrade --all para atualizar aplicativos compatíveis instalados neste PC.'}</p>`,
+        'Confirmar',
+        () => runWinget({ action: 'upgrade_all', dryRun: wingetDryRun })
       );
     });
 

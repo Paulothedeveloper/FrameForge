@@ -24,6 +24,9 @@ $result = [ordered]@{
     diskType  = "unknown"
     ramGB     = 0
     cpuName   = "Desconhecido"
+    osFamily  = "win11"
+    osCaption = "Windows"
+    osBuild   = 0
     gpu       = [ordered]@{ vendor = "unknown"; name = "Desconhecido" }
     apps      = [ordered]@{ capcut = $false; obs = $false; davinci = $false; premiere = $false }
     isAdmin   = $false
@@ -59,11 +62,18 @@ try {
     $result.memoryPressure.pagefileSystemManaged = [bool]$cs.AutomaticManagedPagefile
 } catch {}
 
-# --- Commit atual/limite (Win32_OperatingSystem informa em KB) ---
+# --- Commit atual/limite + versao do Windows (7 / 10 / 11) ---
 try {
     $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
     $result.memoryPressure.commitLimitGB = [math]::Round($os.TotalVirtualMemorySize / 1MB, 1)
     $result.memoryPressure.commitGB = [math]::Round(($os.TotalVirtualMemorySize - $os.FreeVirtualMemory) / 1MB, 1)
+    if ($os.Caption) { $result.osCaption = "$($os.Caption)".Trim() }
+    $build = 0
+    if ($os.BuildNumber -and [int]::TryParse("$($os.BuildNumber)", [ref]$build)) { $result.osBuild = $build }
+    if ($build -ge 22000) { $result.osFamily = 'win11' }
+    elseif ($build -ge 10240) { $result.osFamily = 'win10' }
+    elseif ($build -gt 0 -and $build -lt 10000) { $result.osFamily = 'win7' }
+    else { $result.osFamily = 'other' }
 } catch {}
 
 # --- CPU ---

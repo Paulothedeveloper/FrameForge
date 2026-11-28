@@ -16,8 +16,9 @@ const PORT = Number.isInteger(portArg) && portArg >= 1024 && portArg <= 65535 ? 
 // diretamente numa string de shell. Sem isso, um POST malicioso em /optimize
 // podia injetar comandos arbitrarios no PowerShell, que roda como Administrador.
 const VALID_OPTIONS = new Set([
-    'power', 'hibernation', 'registry', 'services', 'network', 'temp',
-    'diskcleanup', 'ssdopt', 'telemetry', 'win11bloat', 'gaming', 'dev', 'startup', 'pagefile', 'defender',
+    'power', 'hibernation', 'registry', 'services', 'network', 'networkpro', 'temp',
+    'diskcleanup', 'ssdopt', 'telemetry', 'win11bloat', 'win11ai', 'privacydeep', 'explorer',
+    'inputlag', 'gaming', 'dev', 'startup', 'pagefile', 'defender',
     'updates', 'video', 'background', 'boot', 'priority', 'gpu', 'hags'
 ]);
 
@@ -422,23 +423,33 @@ app.post('/repair', (req, res) => {
     }, spec.timeoutMs);
 });
 
-// Lista fechada segura de apps UWP de consumo (nunca Store, Calculadora, Fotos,
+// Lista fechada segura de 24 apps UWP de consumo (nunca Store, Calculadora, Fotos,
 // Notepad, Terminal, WebView2 ou componentes do sistema).
 const BLOATWARE_CATALOG = Object.freeze([
     Object.freeze({ id: 'Clipchamp.Clipchamp', name: 'Microsoft Clipchamp', category: 'Mídia' }),
+    Object.freeze({ id: 'Microsoft.ZuneMusic', name: 'Reprodutor de Mídia (Zune Music)', category: 'Mídia' }),
+    Object.freeze({ id: 'Microsoft.ZuneVideo', name: 'Filmes e TV (Zune Video)', category: 'Mídia' }),
     Object.freeze({ id: 'Microsoft.BingNews', name: 'Microsoft News', category: 'Notícias' }),
-    Object.freeze({ id: 'Microsoft.BingWeather', name: 'Clima (Bing Weather)', category: 'Utilidades' }),
+    Object.freeze({ id: 'Microsoft.BingWeather', name: 'Clima (Bing Weather)', category: 'Notícias' }),
+    Object.freeze({ id: 'Microsoft.BingFinance', name: 'Finanças (Bing Finance)', category: 'Notícias' }),
+    Object.freeze({ id: 'Microsoft.BingSports', name: 'Esportes (Bing Sports)', category: 'Notícias' }),
+    Object.freeze({ id: 'Microsoft.BingSearch', name: 'Bing Search App', category: 'Notícias' }),
     Object.freeze({ id: 'Microsoft.MicrosoftSolitaireCollection', name: 'Solitaire & Casual Games', category: 'Jogos' }),
+    Object.freeze({ id: 'Microsoft.GamingApp', name: 'App Xbox (GamingApp)', category: 'Jogos' }),
+    Object.freeze({ id: 'Microsoft.XboxGamingOverlay', name: 'Xbox Game Bar Overlay', category: 'Jogos' }),
     Object.freeze({ id: 'Microsoft.549981C3F5F10', name: 'Cortana', category: 'Assistente' }),
     Object.freeze({ id: 'Microsoft.WindowsFeedbackHub', name: 'Hub de Feedback', category: 'Telemetria' }),
     Object.freeze({ id: 'Microsoft.GetHelp', name: 'Obter Ajuda', category: 'Suporte' }),
     Object.freeze({ id: 'Microsoft.Getstarted', name: 'Dicas (Get Started)', category: 'Sugestões' }),
-    Object.freeze({ id: 'Microsoft.People', name: 'Pessoas (People)', category: 'Social' }),
+    Object.freeze({ id: 'Microsoft.People', name: 'Pessoas (People)', category: 'Comunicação' }),
     Object.freeze({ id: 'MicrosoftTeams', name: 'Microsoft Teams (consumo)', category: 'Comunicação' }),
+    Object.freeze({ id: 'Microsoft.SkypeApp', name: 'Skype (UWP)', category: 'Comunicação' }),
     Object.freeze({ id: 'Microsoft.YourPhone', name: 'Vincular ao Celular (Phone Link)', category: 'Sincronização' }),
-    Object.freeze({ id: 'Microsoft.ZuneMusic', name: 'Reprodutor de Mídia (Zune Music)', category: 'Mídia' }),
-    Object.freeze({ id: 'Microsoft.ZuneVideo', name: 'Filmes e TV (Zune Video)', category: 'Mídia' }),
-    Object.freeze({ id: 'Microsoft.MicrosoftOfficeHub', name: 'Microsoft 365 (Office Hub)', category: 'Promoção' })
+    Object.freeze({ id: 'Microsoft.MicrosoftOfficeHub', name: 'Microsoft 365 (Office Hub)', category: 'Promoção' }),
+    Object.freeze({ id: 'Microsoft.Todos', name: 'Microsoft To Do', category: 'Produtividade' }),
+    Object.freeze({ id: 'Microsoft.PowerAutomateDesktop', name: 'Power Automate Desktop', category: 'Produtividade' }),
+    Object.freeze({ id: 'Microsoft.Microsoft3DViewer', name: 'Visualizador 3D', category: '3D / VR' }),
+    Object.freeze({ id: 'Microsoft.MixedReality.Portal', name: 'Portal de Realidade Mista', category: '3D / VR' })
 ]);
 const BLOATWARE_BY_ID = Object.freeze(Object.fromEntries(BLOATWARE_CATALOG.map(a => [a.id, a])));
 
@@ -484,11 +495,19 @@ app.post('/debloat', (req, res) => {
         if (!unique.includes(pkg)) unique.push(pkg);
     }
     const dryRun = DEMO_DIR ? true : (req.body.dryRun === true);
+    const removeProvisioned = req.body.removeProvisioned === true;
     if (dryRun) {
         return res.json({
             ok: true,
             dryRun: true,
-            results: unique.map(id => ({ id, name: BLOATWARE_BY_ID[id].name, status: 'simulated', message: 'Simulação: nenhum app foi removido.' }))
+            results: unique.map(id => ({
+                id,
+                name: BLOATWARE_BY_ID[id].name,
+                status: 'simulated',
+                message: removeProvisioned
+                    ? 'Simulação: remoção + Provisioned Package simulada (nada foi alterado).'
+                    : 'Simulação: nenhum app foi removido.'
+            }))
         });
     }
     if (busy) {
@@ -503,7 +522,10 @@ app.post('/debloat', (req, res) => {
         }
         const id = unique[idx];
         // id ja validado contra BLOATWARE_BY_ID (somente [A-Za-z0-9.])
-        const cmd = `$p = @(Get-AppxPackage -Name '${id}'); if ($p.Count -eq 0) { 'NOT_FOUND' } else { $p | Remove-AppxPackage -ErrorAction Stop; 'REMOVED' }`;
+        const provCmd = (removeProvisioned && ELEVATED)
+            ? `; try { Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -eq '${id}' } | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null } catch {}`
+            : '';
+        const cmd = `$p = @(Get-AppxPackage -Name '${id}'); if ($p.Count -eq 0) { 'NOT_FOUND' } else { $p | Remove-AppxPackage -ErrorAction Stop${provCmd}; 'REMOVED' }`;
         execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd],
             { windowsHide: true, timeout: 60000, maxBuffer: 2 * 1024 * 1024 },
             (err, stdout, stderr) => {
@@ -515,6 +537,124 @@ app.post('/debloat', (req, res) => {
                 } else {
                     results.push({ id, name: BLOATWARE_BY_ID[id].name, status: 'removed', message: 'Removido (pode ser reinstalado pela Microsoft Store).' });
                 }
+                runNext(idx + 1);
+            }
+        );
+    };
+    runNext(0);
+});
+
+// Lista fechada segura do WinGet App Hub: 16 utilitarios oficiais (Criador, Dev, Gamer, Diagnostico).
+const WINGET_CATALOG = Object.freeze([
+    Object.freeze({ id: 'OBSProject.OBSStudio', name: 'OBS Studio', category: 'Criador' }),
+    Object.freeze({ id: 'VideoLAN.VLC', name: 'VLC Media Player', category: 'Criador' }),
+    Object.freeze({ id: 'HandBrake.HandBrake', name: 'HandBrake', category: 'Criador' }),
+    Object.freeze({ id: 'ShareX.ShareX', name: 'ShareX', category: 'Criador' }),
+    Object.freeze({ id: 'Git.Git', name: 'Git for Windows', category: 'Dev' }),
+    Object.freeze({ id: 'Microsoft.VisualStudioCode', name: 'Visual Studio Code', category: 'Dev' }),
+    Object.freeze({ id: 'OpenJS.NodeJS.LTS', name: 'Node.js LTS', category: 'Dev' }),
+    Object.freeze({ id: 'Python.Python.3.12', name: 'Python 3.12', category: 'Dev' }),
+    Object.freeze({ id: 'Microsoft.WindowsTerminal', name: 'Windows Terminal', category: 'Dev' }),
+    Object.freeze({ id: 'Docker.DockerDesktop', name: 'Docker Desktop', category: 'Dev' }),
+    Object.freeze({ id: 'Valve.Steam', name: 'Steam', category: 'Jogos' }),
+    Object.freeze({ id: 'Discord.Discord', name: 'Discord', category: 'Jogos' }),
+    Object.freeze({ id: '7zip.7zip', name: '7-Zip', category: 'Utilidades' }),
+    Object.freeze({ id: 'REALiX.HWiNFO', name: 'HWiNFO64', category: 'Diagnóstico' }),
+    Object.freeze({ id: 'CrystalDewWorld.CrystalDiskInfo', name: 'CrystalDiskInfo', category: 'Diagnóstico' }),
+    Object.freeze({ id: 'Mozilla.Firefox', name: 'Mozilla Firefox', category: 'Utilidades' })
+]);
+const WINGET_BY_ID = Object.freeze(Object.fromEntries(WINGET_CATALOG.map(a => [a.id, a])));
+
+// Somente leitura: verifica se winget.exe esta disponivel e quais apps da lista fechada estao instalados.
+app.get('/winget', (req, res) => {
+    if (DEMO_DIR) {
+        const demoInst = new Set(['OBSProject.OBSStudio', 'Git.Git', 'Microsoft.VisualStudioCode', 'OpenJS.NodeJS.LTS', '7zip.7zip']);
+        return res.json({
+            demo: true,
+            available: true,
+            version: 'v1.9-demo',
+            apps: WINGET_CATALOG.map(a => Object.assign({}, a, { installed: demoInst.has(a.id) }))
+        });
+    }
+    execFile('winget.exe', ['--version'], { windowsHide: true, timeout: 10000 }, (vErr, vOut) => {
+        if (vErr) {
+            return res.json({
+                demo: false,
+                available: false,
+                version: '',
+                apps: WINGET_CATALOG.map(a => Object.assign({}, a, { installed: false }))
+            });
+        }
+        const version = String(vOut || '').trim().split(/\r?\n/)[0] || 'winget';
+        execFile('winget.exe', ['list', '--disable-interactivity'], { windowsHide: true, timeout: 25000, maxBuffer: 6 * 1024 * 1024 }, (lErr, lOut) => {
+            const text = String(lOut || '');
+            res.json({
+                demo: false,
+                available: true,
+                version,
+                apps: WINGET_CATALOG.map(a => Object.assign({}, a, { installed: !lErr && text.includes(a.id) }))
+            });
+        });
+    });
+});
+
+// Instala pacotes da lista fechada WINGET_CATALOG ou roda winget upgrade --all (zero shell interpolation).
+app.post('/winget', (req, res) => {
+    const action = req.body && typeof req.body.action === 'string' ? req.body.action : '';
+    if (action !== 'install' && action !== 'upgrade_all') {
+        return res.status(400).json({ ok: false, error: 'Ação WinGet desconhecida.' });
+    }
+    const dryRun = DEMO_DIR ? true : (req.body.dryRun === true);
+    if (action === 'upgrade_all') {
+        if (dryRun) {
+            return res.json({ ok: true, dryRun: true, action, output: 'Simulação: winget upgrade --all não foi executado.' });
+        }
+        if (busy) return res.status(409).json({ ok: false, error: 'Já existe uma execução em andamento.' });
+        busy = true;
+        execFile('winget.exe', ['upgrade', '--all', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity'],
+            { windowsHide: true, timeout: 15 * 60 * 1000, maxBuffer: 8 * 1024 * 1024 },
+            (err, stdout, stderr) => {
+                release();
+                const out = [String(stdout || '').trim(), String(stderr || '').trim()].filter(Boolean).join('\n').slice(-4000);
+                res.json({ ok: !err, dryRun: false, action, output: out || (err ? 'Erro ao atualizar pacotes via WinGet.' : 'Pacotes verificados.') });
+            }
+        );
+        return;
+    }
+
+    const requested = req.body && Array.isArray(req.body.packages) ? req.body.packages : null;
+    if (!requested || requested.length === 0) {
+        return res.status(400).json({ ok: false, error: 'Selecione pelo menos um aplicativo para instalar.' });
+    }
+    const unique = [];
+    for (const pkg of requested) {
+        if (typeof pkg !== 'string' || !Object.prototype.hasOwnProperty.call(WINGET_BY_ID, pkg)) {
+            return res.status(400).json({ ok: false, error: 'Pacote fora da lista fechada WinGet: ' + String(pkg) });
+        }
+        if (!unique.includes(pkg)) unique.push(pkg);
+    }
+    if (dryRun) {
+        return res.json({
+            ok: true,
+            dryRun: true,
+            action,
+            results: unique.map(id => ({ id, name: WINGET_BY_ID[id].name, status: 'simulated', message: 'Simulação: nenhum pacote foi instalado.' }))
+        });
+    }
+    if (busy) return res.status(409).json({ ok: false, error: 'Já existe uma execução em andamento.' });
+    busy = true;
+    const results = [];
+    const runNext = (idx) => {
+        if (idx >= unique.length) {
+            release();
+            return res.json({ ok: true, dryRun: false, action, results });
+        }
+        const id = unique[idx];
+        execFile('winget.exe', ['install', '--id', id, '-e', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity'],
+            { windowsHide: true, timeout: 5 * 60 * 1000, maxBuffer: 4 * 1024 * 1024 },
+            (err, stdout, stderr) => {
+                const msg = String(stdout || stderr || '').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ').slice(0, 180);
+                results.push({ id, name: WINGET_BY_ID[id].name, status: err ? 'error' : 'installed', message: msg || (err ? 'Erro na instalação.' : 'Instalado via WinGet.') });
                 runNext(idx + 1);
             }
         );

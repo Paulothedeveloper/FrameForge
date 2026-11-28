@@ -47,13 +47,23 @@
           what: 'Cria uma tarefa que, a cada 5 minutos, põe o CapCut e o OBS em prioridade alta. A tarefa volta ao desfazer; o arquivo do script fica.' },
         { id: 'gpu', title: 'Ajustes por fabricante de GPU', undo: 'auto',
           what: 'NVIDIA: preferir desempenho. AMD: PowerPlay ligado. Intel não tem ajuste público e fica como está.' },
-        { id: 'win11bloat', title: 'Lixos do Windows 11', undo: 'auto',
+        { id: 'win11bloat', title: 'Lixos do Windows 11', undo: 'auto', cat: 'interface',
           what: 'Desliga Widgets, Copilot, sugestões e anúncios no Menu Iniciar/Tela de Bloqueio e gravação em segundo plano do Game Bar. Tudo volta ao desfazer.' },
-        { id: 'gaming', title: 'Otimização para jogos', undo: 'auto',
+        { id: 'win11ai', title: 'IA, Recall e drivers do Update', undo: 'auto', cat: 'privacy',
+          what: 'Desativa a captura de tela do Windows Recall (DisableAIDataAnalysis) e impede o Windows Update de sobrescrever drivers de GPU silenciosamente.' },
+        { id: 'privacydeep', title: 'Privacidade profunda do Windows', undo: 'auto', cat: 'privacy',
+          what: 'Desliga histórico de atividades (Timeline), rastreamento de abertura de apps, personalização de digitação/tinta e pedidos de feedback. Funciona no Win 7, 10 e 11.' },
+        { id: 'explorer', title: 'Explorer e interface produtiva', undo: 'auto', cat: 'interface',
+          what: 'Mostra extensões de arquivo e itens ocultos, abre o Explorer direto em Este Computador, remove sugestões web da busca e limpa botões extras da barra. Win 7, 10 e 11.' },
+        { id: 'networkpro', title: 'Rede avançada e QoS', undo: 'auto', cat: 'performance',
+          what: 'Zera a reserva de 20 % de banda do QoS, desativa o upload P2P do Windows Update (Delivery Optimization) e amplia o cache local de DNS. Win 7, 10 e 11.' },
+        { id: 'inputlag', title: 'Mouse 1:1 e atalhos de acessibilidade', undo: 'auto', cat: 'gaming',
+          what: 'Remove a aceleração do ponteiro do mouse para precisão 1:1 em jogos e edição e desliga os popups de Teclas de Aderência, Alternância e Filtragem. Win 7, 10 e 11.' },
+        { id: 'gaming', title: 'Otimização para jogos', undo: 'auto', cat: 'gaming',
           what: 'Ativa o Modo de Jogo do Windows e define prioridade alta de GPU, CPU, agendamento e E/S para o perfil multimídia de jogos. Tudo volta ao desfazer.' },
-        { id: 'dev', title: 'Ambiente de desenvolvimento', undo: 'auto',
+        { id: 'dev', title: 'Ambiente de desenvolvimento', undo: 'auto', cat: 'dev',
           what: 'Ativa caminhos longos (LongPaths) para evitar erro MAX_PATH em node_modules/Git/Rust/.NET e habilita o Modo Desenvolvedor para symlinks sem Admin.' },
-        { id: 'hags', title: 'Agendamento de GPU por hardware', undo: 'auto', optIn: true,
+        { id: 'hags', title: 'Agendamento de GPU por hardware', undo: 'auto', optIn: true, cat: 'performance',
           what: 'Opcional. Liga o HAGS, que muda o uso de VRAM e pode piorar alguns editores. Só vale depois de reiniciar.' }
     ];
     const BY_ID = Object.fromEntries(MODULES.map(m => [m.id, m]));
@@ -61,16 +71,16 @@
 
     const PRESETS = [
         { id: 'max', title: 'Máquina dedicada', desc: 'Todos os ajustes, menos os opcionais. Para um PC usado só para produzir vídeo.', items: DEFAULT_ON },
-        { id: 'editing', title: 'Edição de vídeo', desc: 'CapCut, DaVinci Resolve e Premiere. Foco em CPU, disco e renderização.',
-          items: ['power', 'hibernation', 'registry', 'services', 'temp', 'diskcleanup', 'ssdopt', 'pagefile', 'defender', 'video', 'boot', 'gpu'] },
-        { id: 'streaming', title: 'Transmissão ao vivo', desc: 'OBS Studio e transmissão em tempo real. Foco em rede, GPU e prioridade do processo.',
-          items: ['power', 'registry', 'services', 'network', 'defender', 'video', 'background', 'priority', 'gpu', 'boot'] },
-        { id: 'gaming', title: 'Jogos', desc: 'Prioridade de GPU e CPU para jogos, Game Mode ativo, rede otimizada e menos interrupções em segundo plano.',
-          items: ['power', 'registry', 'services', 'network', 'ssdopt', 'background', 'gpu', 'win11bloat', 'gaming'] },
-        { id: 'dev', title: 'Desenvolvimento', desc: 'Caminhos longos (LongPaths), Modo Desenvolvedor para symlinks, disco e memória prontos para compilar sem mexer em busca ou virtualização.',
-          items: ['power', 'registry', 'temp', 'ssdopt', 'pagefile', 'background', 'win11bloat', 'dev'] },
-        { id: 'privacy', title: 'Privacidade e limpeza', desc: 'Limpeza e privacidade, sem mexer em registro de desempenho nem em drivers.',
-          items: ['telemetry', 'win11bloat', 'services', 'updates', 'background', 'temp', 'diskcleanup'] }
+        { id: 'editing', title: 'Edição de vídeo', desc: 'CapCut, DaVinci Resolve e Premiere. Foco em CPU, disco, interface limpa e drivers estáveis.',
+          items: ['power', 'hibernation', 'registry', 'services', 'temp', 'diskcleanup', 'ssdopt', 'pagefile', 'defender', 'video', 'boot', 'gpu', 'win11ai', 'explorer'] },
+        { id: 'streaming', title: 'Transmissão ao vivo', desc: 'OBS Studio e transmissão em tempo real. Foco em rede, QoS, GPU e prioridade do processo.',
+          items: ['power', 'registry', 'services', 'network', 'networkpro', 'defender', 'video', 'background', 'priority', 'gpu', 'boot'] },
+        { id: 'gaming', title: 'Jogos', desc: 'Prioridade de GPU e CPU para jogos, mouse 1:1 sem aceleração, Game Mode, rede/QoS e menos interrupções em segundo plano.',
+          items: ['power', 'registry', 'services', 'network', 'networkpro', 'ssdopt', 'background', 'gpu', 'win11bloat', 'win11ai', 'inputlag', 'gaming'] },
+        { id: 'dev', title: 'Desenvolvimento', desc: 'Caminhos longos (LongPaths), Modo Desenvolvedor, extensões visíveis no Explorer, disco e rede prontos para compilar.',
+          items: ['power', 'registry', 'temp', 'ssdopt', 'pagefile', 'background', 'win11bloat', 'win11ai', 'explorer', 'networkpro', 'dev'] },
+        { id: 'privacy', title: 'Privacidade e limpeza', desc: 'Telemetria, Recall/IA, histórico de atividades, lixos do Windows e limpeza profunda sem mexer em drivers.',
+          items: ['telemetry', 'win11bloat', 'win11ai', 'privacydeep', 'services', 'updates', 'background', 'temp', 'diskcleanup'] }
     ];
 
     // Qual ponto de partida combina com os programas instalados. null = nenhum.
