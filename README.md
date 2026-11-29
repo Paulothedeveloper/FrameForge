@@ -10,7 +10,7 @@
 *Mede o hardware antes de mexer, simula antes de aplicar e desfaz qualquer mudança em 1 clique pelo diário local.*
 
 <p>
-  <a href="https://github.com/Paulothedeveloper/FrameForge/releases"><img src="https://img.shields.io/badge/release-v2.10.0-E8B931?style=for-the-badge" alt="Release v2.10.0"/></a>
+  <a href="https://github.com/Paulothedeveloper/FrameForge/releases"><img src="https://img.shields.io/badge/release-v3.0.0-E8B931?style=for-the-badge" alt="Release v3.0.0"/></a>
   <img src="https://img.shields.io/badge/Windows-7%20%7C%2010%20%7C%2011-1C1A17?style=for-the-badge&logo=windows&logoColor=ECE6DA" alt="Windows 7/10/11"/>
   <img src="https://img.shields.io/badge/Node.js%20%2B%20PowerShell%20%2B%20WPF-6BD18F?style=for-the-badge" alt="Stack"/>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge" alt="MIT License"/></a>
@@ -112,16 +112,16 @@ A maioria dos scripts de "otimização de Windows" aplica centenas de chaves de 
 - [Node.js 18+](https://nodejs.org/)
 - [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) e WebView2 Runtime (já incluso no Windows 11).
 
-### Instalar e Abrir
+### Instalar como Software Padrão do Windows (`.exe` + Menu Iniciar + Aplicativos Instalados)
 ```powershell
 git clone https://github.com/Paulothedeveloper/FrameForge.git
 cd FrameForge
 npm install
 dotnet build app-shell\FrameForge.csproj -c Release -o app-dist
-.\app-dist\FrameForge.exe
+.\app-dist\FrameForge.exe --install
 ```
 
-Ou dê duplo clique em **`EXECUTAR AQUI.bat`** na pasta do projeto.
+O instalador nativo copia o executável para `%LOCALAPPDATA%\Programs\FrameForge\FrameForge.exe`, cria os atalhos no **Menu Iniciar** e na **Área de Trabalho** e registra o programa em **Configurações → Aplicativos Instalados** do Windows (com desinstalador limpo `--uninstall`). Sem `.bat`, sem janela de PowerShell.
 
 ### Suítes de Teste Automatizadas (5 suítes)
 ```powershell

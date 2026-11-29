@@ -1,6 +1,7 @@
 using System.IO;
 using System.Threading;
 using System.Windows;
+using Application = System.Windows.Application;
 
 namespace FrameForgeApp;
 
@@ -15,10 +16,39 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        if (e.Args.Contains("--install", StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                string src = FrameForgeApp.MainWindow.ResolveAppRoot();
+                AppInstaller.InstallFrom(src, createDesktopShortcut: !e.Args.Contains("--no-desktop", StringComparer.OrdinalIgnoreCase));
+                if (!e.Args.Contains("--silent", StringComparer.OrdinalIgnoreCase))
+                    System.Windows.MessageBox.Show("FrameForge v3.0.0 instalado em Programas com atalhos no Menu Iniciar e Área de Trabalho.", "FrameForge", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                LogError("Install", ex);
+                if (!e.Args.Contains("--silent", StringComparer.OrdinalIgnoreCase))
+                    System.Windows.MessageBox.Show("Falha ao instalar: " + ex.Message, "FrameForge", MessageBoxButton.OK, MessageBoxImage.Error);
+                Environment.ExitCode = 1;
+            }
+            Shutdown();
+            return;
+        }
+
+        if (e.Args.Contains("--uninstall", StringComparer.OrdinalIgnoreCase))
+        {
+            var ans = System.Windows.MessageBox.Show("Desinstalar o FrameForge do seu computador? (Os backups do histórico em ProgramData são preservados.)", "Desinstalar FrameForge", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (ans == MessageBoxResult.Yes) AppInstaller.Uninstall();
+            Shutdown();
+            return;
+        }
+
         DispatcherUnhandledException += (_, ex) =>
         {
             LogError("DispatcherUnhandledException", ex.Exception);
-            MessageBox.Show("Erro no FrameForge: " + ex.Exception.Message, "FrameForge", MessageBoxButton.OK, MessageBoxImage.Error);
+            System.Windows.MessageBox.Show("Erro no FrameForge: " + ex.Exception.Message, "FrameForge", MessageBoxButton.OK, MessageBoxImage.Error);
             ex.Handled = true;
         };
 
