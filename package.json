@@ -1,6 +1,6 @@
-{
+﻿{
   "name": "frameforge",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Professional Windows optimizer for video production - CapCut, OBS Studio, DaVinci Resolve",
   "main": "server.js",
   "scripts": {

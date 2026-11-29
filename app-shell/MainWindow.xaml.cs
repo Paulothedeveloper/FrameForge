@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -540,7 +540,7 @@ public partial class MainWindow : Window
             _tray = new WinForms.NotifyIcon
             {
                 Icon = icon,
-                Text = "FrameForge v3.0.0",
+                Text = "FrameForge v3.1.0",
                 ContextMenuStrip = menu,
                 Visible = true,
             };

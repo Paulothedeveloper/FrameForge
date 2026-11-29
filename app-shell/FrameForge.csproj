@@ -10,7 +10,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>FrameForge</AssemblyName>
     <RootNamespace>FrameForgeApp</RootNamespace>
-    <Version>3.0.0</Version>
+    <Version>3.1.0</Version>
     <Company>Paulothedeveloper</Company>
     <Product>FrameForge</Product>
   </PropertyGroup>
