@@ -871,6 +871,95 @@ app.post('/shaders', (req, res) => {
     res.json({ ok: true, dryRun: false, results });
 });
 
+// Benchmark real de latencia dos DNS (Mede antes de mexer) + Flush DNS em 1 clique
+app.get('/dns-bench', (req, res) => {
+    const targets = [
+        { id: 'cloudflare', name: 'Cloudflare', ip: '1.1.1.1' },
+        { id: 'google', name: 'Google', ip: '8.8.8.8' },
+        { id: 'quad9', name: 'Quad9', ip: '9.9.9.9' }
+    ];
+    if (DEMO_DIR) {
+        return res.json({
+            ok: true,
+            fastest: 'cloudflare',
+            results: [
+                { id: 'cloudflare', name: 'Cloudflare', ip: '1.1.1.1', ms: 14 },
+                { id: 'google', name: 'Google', ip: '8.8.8.8', ms: 22 },
+                { id: 'quad9', name: 'Quad9', ip: '9.9.9.9', ms: 29 }
+            ]
+        });
+    }
+    const ps = `$r = @(); foreach ($t in @(@{id='cloudflare';name='Cloudflare';ip='1.1.1.1'},@{id='google';name='Google';ip='8.8.8.8'},@{id='quad9';name='Quad9';ip='9.9.9.9'})) { $p = New-Object System.Net.NetworkInformation.Ping; $vals = @(); 1..2 | ForEach-Object { try { $x = $p.Send($t.ip, 1000); if ($x.Status -eq 'Success') { $vals += [int]$x.RoundtripTime } } catch {} }; $ms = if ($vals.Count -gt 0) { [int][math]::Round(($vals | Measure-Object -Average).Average) } else { $null }; $r += [pscustomobject]@{ id=$t.id; name=$t.name; ip=$t.ip; ms=$ms } }; $r | ConvertTo-Json -Compress`;
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { timeout: 15000, windowsHide: true }, (err, stdout) => {
+        if (err) return res.status(500).json({ ok: false, error: 'Falha ao medir ping dos DNS.' });
+        try {
+            const parsed = JSON.parse((stdout || '[]').trim());
+            const results = Array.isArray(parsed) ? parsed : [parsed];
+            const valid = results.filter(x => typeof x.ms === 'number').sort((a, b) => a.ms - b.ms);
+            res.json({ ok: true, fastest: valid[0] ? valid[0].id : null, results });
+        } catch (e) {
+            res.status(500).json({ ok: false, error: 'Resposta inválida do benchmark de DNS.' });
+        }
+    });
+});
+
+app.post('/dns-flush', (req, res) => {
+    const dryRun = DEMO_DIR ? true : (req.body && req.body.dryRun === true);
+    if (dryRun) return res.json({ ok: true, dryRun: true, message: 'Simulação: executaria ipconfig /flushdns.' });
+    execFile('ipconfig.exe', ['/flushdns'], { timeout: 10000, windowsHide: true }, (err) => {
+        if (err) return res.status(500).json({ ok: false, error: err.message });
+        res.json({ ok: true, dryRun: false, message: 'Cache DNS do Windows limpo com sucesso (ipconfig /flushdns).' });
+    });
+});
+
+// Perfis de Windows Update (Chris Titus WinUtil style: "Padrao" vs "So Seguranca")
+app.get('/wu-policy', (req, res) => {
+    if (DEMO_DIR) return res.json({ ok: true, mode: 'default', label: 'Padrão do Windows' });
+    const ps = `$p = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate'; $d = 0; if (Test-Path $p) { $v = (Get-ItemProperty -Path $p -Name DeferFeatureUpdatesPeriodInDays -ErrorAction SilentlyContinue).DeferFeatureUpdatesPeriodInDays; if ($v -ge 180) { $d = [int]$v } }; [pscustomobject]@{ mode = if ($d -ge 180) { 'security' } else { 'default' }; deferDays = $d } | ConvertTo-Json -Compress`;
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { timeout: 8000, windowsHide: true }, (err, stdout) => {
+        if (err) return res.json({ ok: true, mode: 'default', deferDays: 0 });
+        try {
+            const d = JSON.parse((stdout || '{}').trim());
+            res.json({ ok: true, mode: d.mode || 'default', deferDays: d.deferDays || 0 });
+        } catch (e) { res.json({ ok: true, mode: 'default', deferDays: 0 }); }
+    });
+});
+
+app.post('/wu-policy', (req, res) => {
+    const mode = req.body && req.body.mode;
+    if (mode !== 'default' && mode !== 'security') {
+        return res.status(400).json({ ok: false, error: 'Modo inválido (use default ou security).' });
+    }
+    const dryRun = DEMO_DIR ? true : (req.body.dryRun === true);
+    if (dryRun) {
+        return res.json({
+            ok: true,
+            dryRun: true,
+            mode,
+            message: mode === 'security'
+                ? 'Simulação: aplicaria política "Só Segurança" (atrasa updates de recurso por 365 dias e mantém patches de segurança + Defender).'
+                : 'Simulação: restauraria Windows Update para o padrão da Microsoft.'
+        });
+    }
+    if (!ELEVATED) {
+        return res.status(403).json({ ok: false, error: 'Abra o FrameForge em Modo Admin para alterar a política do Windows Update.' });
+    }
+    const ps = mode === 'security'
+        ? `$p='HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate'; New-Item -Path $p -Force | Out-Null; Set-ItemProperty -Path $p -Name DeferFeatureUpdates -Type DWord -Value 1; Set-ItemProperty -Path $p -Name DeferFeatureUpdatesPeriodInDays -Type DWord -Value 365; Set-ItemProperty -Path $p -Name DeferQualityUpdates -Type DWord -Value 1; Set-ItemProperty -Path $p -Name DeferQualityUpdatesPeriodInDays -Type DWord -Value 4`
+        : `$p='HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate'; if (Test-Path $p) { foreach ($n in @('DeferFeatureUpdates','DeferFeatureUpdatesPeriodInDays','DeferQualityUpdates','DeferQualityUpdatesPeriodInDays')) { Remove-ItemProperty -Path $p -Name $n -ErrorAction SilentlyContinue } }`;
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { timeout: 15000, windowsHide: true }, (err, stdout, stderr) => {
+        if (err) return res.status(500).json({ ok: false, error: (stderr || err.message).trim() });
+        res.json({
+            ok: true,
+            dryRun: false,
+            mode,
+            message: mode === 'security'
+                ? 'Perfil "Só Segurança" aplicado (updates de recurso adiados por 365 dias; patches de segurança e Defender mantidos).'
+                : 'Política do Windows Update restaurada para o padrão.'
+        });
+    });
+});
+
 // Criar Ponto de Restauracao do Windows (seguro, somente quando elevado ou simulacao)
 app.post('/restore-point', (req, res) => {
     const dryRun = DEMO_DIR ? true : (req.body && req.body.dryRun === true);

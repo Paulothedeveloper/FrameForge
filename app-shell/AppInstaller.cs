@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Security.Principal;
@@ -14,7 +14,7 @@ namespace FrameForgeApp;
 /// </summary>
 internal static class AppInstaller
 {
-    public const string AppVersion = "3.0.0";
+    public const string AppVersion = "3.1.0";
     private const string UninstallKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FrameForge";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
 

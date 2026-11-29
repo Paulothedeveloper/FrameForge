@@ -1199,7 +1199,7 @@
         </div>
         <button class="btn btn-sm" id="ff-autostart-btn" type="button" style="width:100%; justify-content:center; margin-top:6px;">Iniciar com Windows: OFF</button>
         <div class="rail-meta" data-i18n="descriptor">Otimizador de Windows para edição de vídeo e transmissão</div>
-        <div class="rail-foot">FrameForge · <span class="ver num">v3.0.0</span></div>
+        <div class="rail-foot">FrameForge · <span class="ver num">v3.1.0</span></div>
       </div>
     </aside>
 
@@ -1701,6 +1701,8 @@
               <button class="btn btn-sm" type="button" data-dns-preset="cloudflare">Cloudflare (1.1.1.1)</button>
               <button class="btn btn-sm" type="button" data-dns-preset="google">Google (8.8.8.8)</button>
               <button class="btn btn-sm" type="button" data-dns-preset="quad9">Quad9 (9.9.9.9)</button>
+              <button class="btn btn-primary btn-sm" id="dns-bench-btn" type="button">Medir Ping dos DNS</button>
+              <button class="btn btn-sm" id="dns-flush-btn" type="button">Limpar Cache DNS</button>
             </div>
             <div class="rocker-wrap" id="extras-dry-wrap">
               <span class="section-note">Simular sem alterar</span>
@@ -1720,6 +1722,22 @@
           <div class="callout" id="dns-feedback" hidden>
             <span class="callout-tag" id="dns-fb-tag">DNS</span>
             <div class="callout-body" id="dns-fb-msg"></div>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-head">
+            <h2 class="section-title">Perfis de Windows Update (estilo WinUtil)</h2>
+            <span class="section-note" id="wu-policy-note">Verificando política...</span>
+          </div>
+          <p class="section-note" style="margin-bottom:10px;">O perfil <strong>Só Segurança</strong> adia grandes atualizações de recurso (365 dias) que costumam quebrar drivers de vídeo/edição, mantendo patches de segurança e Windows Defender ativos.</p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button class="btn btn-sm" id="wu-default-btn" type="button">Padrão do Windows</button>
+            <button class="btn btn-primary btn-sm" id="wu-security-btn" type="button">Só Segurança (Recomendado)</button>
+          </div>
+          <div class="callout" id="wu-feedback" hidden style="margin-top:10px;">
+            <span class="callout-tag">Windows Update</span>
+            <div class="callout-body" id="wu-fb-msg"></div>
           </div>
         </section>
 
@@ -5047,6 +5065,74 @@
         }
       );
     });
+
+    document.getElementById('dns-bench-btn').addEventListener('click', async () => {
+      const fb = document.getElementById('dns-feedback');
+      const msg = document.getElementById('dns-fb-msg');
+      document.getElementById('dns-fb-tag').textContent = 'Benchmark DNS';
+      fb.className = 'callout is-info';
+      msg.textContent = 'Medindo latência real na sua conexão (Cloudflare, Google, Quad9)...';
+      fb.hidden = false;
+      try {
+        const res = await fetch('/dns-bench');
+        const d = await res.json();
+        if (!res.ok || !d.ok) throw new Error(d.error || 'Falha no benchmark');
+        const rows = (d.results || []).map(r => {
+          const best = r.id === d.fastest ? ' · MAIS RÁPIDO' : '';
+          return `<strong>${esc(r.name)} (${esc(r.ip)})</strong>: ${typeof r.ms === 'number' ? esc(r.ms + ' ms') : 'sem resposta'}${best}`;
+        });
+        fb.className = 'callout is-ok';
+        msg.innerHTML = rows.join(' &nbsp;|&nbsp; ');
+      } catch (err) {
+        fb.className = 'callout is-danger';
+        msg.textContent = err.message;
+      }
+    });
+    document.getElementById('dns-flush-btn').addEventListener('click', async () => {
+      const fb = document.getElementById('dns-feedback');
+      const msg = document.getElementById('dns-fb-msg');
+      document.getElementById('dns-fb-tag').textContent = 'Flush DNS';
+      try {
+        const res = await fetch('/dns-flush', { method: 'POST', headers: FF_HEADERS, body: JSON.stringify({ dryRun: extrasDryRun }) });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
+        fb.className = 'callout is-ok';
+        msg.textContent = d.message;
+        fb.hidden = false;
+      } catch (err) {
+        fb.className = 'callout is-danger';
+        msg.textContent = err.message;
+        fb.hidden = false;
+      }
+    });
+    async function loadWuPolicy() {
+      try {
+        const res = await fetch('/wu-policy');
+        const d = await res.json();
+        const n = document.getElementById('wu-policy-note');
+        if (n) n.textContent = d.mode === 'security' ? 'Ativo: Só Segurança (updates de recurso adiados)' : 'Ativo: Padrão do Windows';
+      } catch {}
+    }
+    async function applyWuPolicy(mode) {
+      const fb = document.getElementById('wu-feedback');
+      const msg = document.getElementById('wu-fb-msg');
+      try {
+        const res = await fetch('/wu-policy', { method: 'POST', headers: FF_HEADERS, body: JSON.stringify({ mode, dryRun: extrasDryRun }) });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
+        fb.className = 'callout is-ok';
+        msg.textContent = d.message;
+        fb.hidden = false;
+        if (!d.dryRun) loadWuPolicy();
+      } catch (err) {
+        fb.className = 'callout is-danger';
+        msg.textContent = err.message;
+        fb.hidden = false;
+      }
+    }
+    document.getElementById('wu-default-btn').addEventListener('click', () => applyWuPolicy('default'));
+    document.getElementById('wu-security-btn').addEventListener('click', () => applyWuPolicy('security'));
+    loadWuPolicy();
 
     document.getElementById('diag-run-btn').addEventListener('click', runDiagnostics);
     document.getElementById('diag-export-btn').addEventListener('click', exportDiagnosticsTxt);
