@@ -11,8 +11,13 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using IOPath = System.IO.Path;
+using Color = System.Windows.Media.Color;
+using Point = System.Windows.Point;
+using Size = System.Windows.Size;
+using WinForms = System.Windows.Forms;
 
 namespace FrameForgeApp;
 
@@ -28,6 +33,8 @@ public partial class MainWindow : Window
     private OverlayWindow? _hud;
     private OverlayConfig _hudCfg = new();
     private HwndSource? _hwndSource;
+    private WinForms.NotifyIcon? _tray;
+    private readonly DispatcherTimer _nativePerfTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     private const int HotkeyHudId = 0x4646; // 'FF'
     private const int HotkeyBenchId = 0x4647; // 'FG'
     private const uint ModCtrlShift = 0x0002 | 0x0004;
@@ -60,6 +67,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         BuildSplashVisuals();
+        SetupAdminButton();
+        SetupTray();
+        _nativePerfTimer.Tick += (_, _) => PushNativeTelemetry();
         Loaded += OnLoaded;
         SourceInitialized += (_, _) =>
         {
@@ -219,12 +229,13 @@ public partial class MainWindow : Window
         LoadingOverlay.BeginAnimation(OpacityProperty, fade);
     }
 
-    private static string ResolveAppRoot()
+    internal static string ResolveAppRoot()
     {
         string baseDir = AppContext.BaseDirectory;
         if (File.Exists(IOPath.Combine(baseDir, "server.js"))) return baseDir;
         string? parent = Directory.GetParent(baseDir.TrimEnd(IOPath.DirectorySeparatorChar))?.FullName;
         if (parent != null && File.Exists(IOPath.Combine(parent, "server.js"))) return parent;
+        if (File.Exists(IOPath.Combine(AppInstaller.InstallDir, "server.js"))) return AppInstaller.InstallDir;
         return IOPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FrameForge");
     }
 
@@ -311,6 +322,8 @@ public partial class MainWindow : Window
                 _recoveryAttempts = 0;
                 _stageText = "Pronto";
                 _webReady = true;
+                if (!_nativePerfTimer.IsEnabled) _nativePerfTimer.Start();
+                PushNativeTelemetry();
                 if (!SystemParameters.ClientAreaAnimation || _sw.Elapsed.TotalSeconds >= MinIntroSec)
                 {
                     TriggerHandoff();
@@ -392,6 +405,15 @@ public partial class MainWindow : Window
                 _hud?.SetCorner(cp.GetString() ?? "tl");
                 return;
             }
+            if (kind == "ff-elevate") { RelaunchAsAdmin(); return; }
+            if (kind == "ff-autostart")
+            {
+                bool want = root.TryGetProperty("enabled", out var en) ? en.GetBoolean() : !AppInstaller.GetAutostart();
+                try { AppInstaller.SetAutostart(want); } catch { }
+                PushNativeTelemetry();
+                return;
+            }
+            if (kind == "ff-check-update") { _ = CheckUpdateAsync(); return; }
             if (kind != "ff-hud") return;
             if (root.TryGetProperty("config", out var c))
             {
@@ -471,9 +493,126 @@ public partial class MainWindow : Window
         });
     }
 
+    private void SetupAdminButton()
+    {
+        if (AdminTopBtn == null) return;
+        if (AppInstaller.IsElevated())
+        {
+            AdminTopBtn.Content = "ADMIN ATIVO";
+            AdminTopBtn.Foreground = new SolidColorBrush(Color.FromRgb(0x6B, 0xD1, 0x8F));
+            AdminTopBtn.IsEnabled = false;
+            AdminTopBtn.ToolTip = "Executando com privilégios de Administrador";
+        }
+    }
+
+    private void Elevate_Click(object sender, RoutedEventArgs e) => RelaunchAsAdmin();
+
+    private void RelaunchAsAdmin()
+    {
+        if (AppInstaller.IsElevated()) return;
+        try
+        {
+            string exe = Environment.ProcessPath ?? AppInstaller.InstalledExe;
+            StopServer();
+            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas" });
+            Close();
+        }
+        catch { }
+    }
+
+    private void SetupTray()
+    {
+        try
+        {
+            string icoPath = IOPath.Combine(ResolveAppRoot(), "favicon.ico");
+            var icon = File.Exists(icoPath)
+                ? new System.Drawing.Icon(icoPath)
+                : System.Drawing.SystemIcons.Application;
+            var menu = new WinForms.ContextMenuStrip();
+            menu.Items.Add("Abrir FrameForge", null, (_, _) => Dispatcher.Invoke(RestoreFromTray));
+            menu.Items.Add("Overlay FPS (Ctrl+Shift+F)", null, (_, _) => Dispatcher.Invoke(() => SetHudVisible(_hud == null || !_hud.IsVisible)));
+            menu.Items.Add("Gravar Benchmark (Ctrl+Shift+R)", null, (_, _) => Dispatcher.Invoke(ToggleBench));
+            if (!AppInstaller.IsElevated())
+                menu.Items.Add("Reiniciar como Administrador", null, (_, _) => Dispatcher.Invoke(RelaunchAsAdmin));
+            menu.Items.Add(new WinForms.ToolStripSeparator());
+            menu.Items.Add("Sair", null, (_, _) => Dispatcher.Invoke(Close));
+
+            _tray = new WinForms.NotifyIcon
+            {
+                Icon = icon,
+                Text = "FrameForge v3.0.0",
+                ContextMenuStrip = menu,
+                Visible = true,
+            };
+            _tray.DoubleClick += (_, _) => Dispatcher.Invoke(RestoreFromTray);
+        }
+        catch { }
+    }
+
+    private void RestoreFromTray()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void PushNativeTelemetry()
+    {
+        try
+        {
+            var m = _fps.Read();
+            Web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "ff-native-perf",
+                cpuPct = m.CpuPct,
+                ramUsedGb = Math.Round(m.RamUsedGb, 1),
+                ramTotalGb = Math.Round(m.RamTotalGb, 1),
+                ramPct = m.RamPct,
+                elevated = AppInstaller.IsElevated(),
+                autostart = AppInstaller.GetAutostart(),
+                version = AppInstaller.AppVersion
+            }));
+        }
+        catch { }
+    }
+
+    private async Task CheckUpdateAsync()
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("FrameForge/" + AppInstaller.AppVersion);
+            string json = await http.GetStringAsync("https://api.github.com/repos/Paulothedeveloper/FrameForge/tags?per_page=1");
+            using var doc = JsonDocument.Parse(json);
+            string latest = doc.RootElement.GetArrayLength() > 0
+                ? (doc.RootElement[0].GetProperty("name").GetString() ?? "v" + AppInstaller.AppVersion)
+                : "v" + AppInstaller.AppVersion;
+            bool upToDate = string.Equals(latest.TrimStart('v'), AppInstaller.AppVersion, StringComparison.OrdinalIgnoreCase);
+            Dispatcher.Invoke(() => Web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "ff-update-status",
+                ok = true,
+                latest,
+                current = "v" + AppInstaller.AppVersion,
+                upToDate
+            })));
+        }
+        catch (Exception ex)
+        {
+            Dispatcher.Invoke(() => Web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "ff-update-status",
+                ok = false,
+                error = ex.Message
+            })));
+        }
+    }
+
     private void OnClosed(object? sender, EventArgs e)
     {
         _closing = true;
+        _nativePerfTimer.Stop();
+        try { if (_tray != null) { _tray.Visible = false; _tray.Dispose(); _tray = null; } } catch { }
         if (_hwndSource != null)
         {
             try { UnregisterHotKey(_hwndSource.Handle, HotkeyHudId); } catch { }

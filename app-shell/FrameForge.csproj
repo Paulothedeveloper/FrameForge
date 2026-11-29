@@ -5,12 +5,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>..\favicon.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>FrameForge</AssemblyName>
     <RootNamespace>FrameForgeApp</RootNamespace>
-    <Version>2.10.0</Version>
-    <Company>FrameForge</Company>
+    <Version>3.0.0</Version>
+    <Company>Paulothedeveloper</Company>
     <Product>FrameForge</Product>
   </PropertyGroup>
   <ItemGroup>

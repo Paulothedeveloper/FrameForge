@@ -1193,9 +1193,13 @@
             <button class="dd-opt" role="option" data-lang="zh-Hans" aria-selected="false"><span>简体中文</span><span class="num">ZH</span></button>
           </div>
         </div>
-        <button class="btn btn-sm" id="ff-tut-open-btn" type="button" style="width:100%; justify-content:center; margin-top:6px;">Tutorial guiado</button>
+        <div style="display:flex; gap:6px; margin-top:6px;">
+          <button class="btn btn-sm" id="ff-tut-open-btn" type="button" style="flex:1; justify-content:center;">Tutorial</button>
+          <button class="btn btn-sm" id="ff-update-btn" type="button" style="flex:1; justify-content:center;">Atualizar</button>
+        </div>
+        <button class="btn btn-sm" id="ff-autostart-btn" type="button" style="width:100%; justify-content:center; margin-top:6px;">Iniciar com Windows: OFF</button>
         <div class="rail-meta" data-i18n="descriptor">Otimizador de Windows para edição de vídeo e transmissão</div>
-        <div class="rail-foot">FrameForge · <span class="ver num">v2.10.0</span></div>
+        <div class="rail-foot">FrameForge · <span class="ver num">v3.0.0</span></div>
       </div>
     </aside>
 
@@ -1215,6 +1219,7 @@
             <p class="screen-sub" data-i18n="subInicio">Leitura local feita agora. Nenhuma configuração foi alterada.</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn" id="ff-restore-point-btn" type="button">Criar Ponto de Restauração</button>
             <button class="btn" id="rescan-btn" type="button" data-i18n="btnRescan">Ler novamente</button>
             <button class="btn btn-primary" type="button" data-screen="modulos" data-i18n="btnReviewPlan">Revisar módulos</button>
           </div>
@@ -1223,6 +1228,7 @@
         <div class="callout is-warn" id="admin-banner" hidden>
           <span class="callout-tag" data-i18n="tagReadOnly">Só leitura</span>
           <div class="callout-body" id="admin-banner-text" data-i18n="nonAdminMsg">Permissão de administrador indisponível. O programa segue só com leitura e simulação.</div>
+          <button class="btn btn-primary btn-sm" id="ff-elevate-banner-btn" type="button">Reiniciar como Admin</button>
         </div>
 
         <div class="callout is-warn" id="machine-notice" hidden>
@@ -4975,6 +4981,23 @@
     if (window.chrome && window.chrome.webview) {
       window.chrome.webview.addEventListener('message', (ev) => {
         const d = ev.data || {};
+        if (d.type === 'ff-native-perf') {
+          const cpuEl = document.getElementById('perf-cpu');
+          const ramEl = document.getElementById('perf-ram');
+          const ramSub = document.getElementById('perf-ram-sub');
+          if (cpuEl && typeof d.cpuPct === 'number') cpuEl.textContent = d.cpuPct + '%';
+          if (ramEl && typeof d.ramPct === 'number') ramEl.textContent = d.ramPct + '%';
+          if (ramSub && d.ramTotalGb > 0) ramSub.textContent = `${d.ramUsedGb} / ${d.ramTotalGb} GB (leitura nativa)`;
+          const asBtn = document.getElementById('ff-autostart-btn');
+          if (asBtn) asBtn.textContent = d.autostart ? 'Iniciar com Windows: ON' : 'Iniciar com Windows: OFF';
+          return;
+        }
+        if (d.type === 'ff-update-status') {
+          if (!d.ok) showToast('Não foi possível verificar atualizações: ' + (d.error || 'sem conexão'), 'warn');
+          else if (d.upToDate) showToast(`FrameForge ${d.current} está atualizado!`, 'ok');
+          else showToast(`Nova versão disponível no GitHub: ${d.latest} (atual: ${d.current})`, 'warn');
+          return;
+        }
         if (d.type !== 'ff-bench') return;
         const btn = document.getElementById('ff-bench-toggle-btn');
         const out = document.getElementById('ff-bench-result');
@@ -4991,6 +5014,39 @@
         }
       });
     }
+
+    document.getElementById('ff-elevate-banner-btn').addEventListener('click', () => {
+      if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage({ type: 'ff-elevate' });
+      else showToast('Abra pelo aplicativo desktop FrameForge.exe para elevar em 1 clique.', 'warn');
+    });
+    document.getElementById('ff-autostart-btn').addEventListener('click', () => {
+      if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage({ type: 'ff-autostart' });
+      else showToast('Disponível no aplicativo desktop FrameForge.exe.', 'warn');
+    });
+    document.getElementById('ff-update-btn').addEventListener('click', () => {
+      if (window.chrome && window.chrome.webview) {
+        showToast('Verificando atualizações no GitHub...', 'info');
+        window.chrome.webview.postMessage({ type: 'ff-check-update' });
+      } else showToast('Disponível no aplicativo desktop FrameForge.exe.', 'warn');
+    });
+    document.getElementById('ff-restore-point-btn').addEventListener('click', () => {
+      openConfirmModal(
+        'Criar Ponto de Restauração do Windows',
+        '<p>Cria um ponto oficial de restauração do Windows ("FrameForge Pre-Optimization") antes de aplicar otimizações.</p>',
+        'Criar agora',
+        async () => {
+          showToast('Criando Ponto de Restauração do Windows...', 'info');
+          try {
+            const res = await fetch('/restore-point', { method: 'POST', headers: FF_HEADERS, body: JSON.stringify({ dryRun: false }) });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            showToast(data.message || 'Ponto de Restauração criado!', 'ok');
+          } catch (err) {
+            showToast(err.message, 'warn');
+          }
+        }
+      );
+    });
 
     document.getElementById('diag-run-btn').addEventListener('click', runDiagnostics);
     document.getElementById('diag-export-btn').addEventListener('click', exportDiagnosticsTxt);

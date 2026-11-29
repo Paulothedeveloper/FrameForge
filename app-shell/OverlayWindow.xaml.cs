@@ -5,6 +5,8 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Color = System.Windows.Media.Color;
+using Point = System.Windows.Point;
 
 namespace FrameForgeApp;
 

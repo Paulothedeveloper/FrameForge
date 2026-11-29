@@ -871,6 +871,26 @@ app.post('/shaders', (req, res) => {
     res.json({ ok: true, dryRun: false, results });
 });
 
+// Criar Ponto de Restauracao do Windows (seguro, somente quando elevado ou simulacao)
+app.post('/restore-point', (req, res) => {
+    const dryRun = DEMO_DIR ? true : (req.body && req.body.dryRun === true);
+    if (dryRun) {
+        return res.json({ ok: true, dryRun: true, message: 'Simulação: criaria o ponto "FrameForge Pre-Optimization" via Checkpoint-Computer.' });
+    }
+    if (!ELEVATED) {
+        return res.status(403).json({ ok: false, error: 'Abra o FrameForge em Modo Admin para criar um Ponto de Restauração do Windows.' });
+    }
+    execFile('powershell.exe', [
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
+        'Enable-ComputerRestore -Drive "$env:SystemDrive\\" -ErrorAction SilentlyContinue; Checkpoint-Computer -Description "FrameForge Pre-Optimization" -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop'
+    ], { timeout: 90000, windowsHide: true }, (err, stdout, stderr) => {
+        if (err) {
+            return res.status(500).json({ ok: false, error: (stderr || err.message || 'Falha ao criar ponto de restauração').trim() });
+        }
+        res.json({ ok: true, dryRun: false, message: 'Ponto de Restauração "FrameForge Pre-Optimization" criado com sucesso.' });
+    });
+});
+
 // Reboot endpoint
 app.post('/reboot', (req, res) => {
     if (DEMO_DIR) return res.json({ success: false, demo: true });
