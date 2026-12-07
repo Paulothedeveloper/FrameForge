@@ -52,6 +52,9 @@ public partial class App : Application
             ex.Handled = true;
         };
 
+        // Rastro no log: o app sumia depois do login sem deixar nada escrito.
+        Log($"inicio pid={Environment.ProcessId} args=[{string.Join(' ', e.Args)}]");
+        SessionEnding += (_, se) => Log($"sessao do Windows terminando: {se.ReasonSessionEnding}");
         _mutex = new Mutex(true, MutexName, out bool createdNew);
         // Reinicio como administrador: espera a instancia antiga sair em vez de desistir.
         if (!createdNew && e.Args.Contains("--relaunch"))
@@ -67,6 +70,7 @@ public partial class App : Application
                 ev.Set();
             }
             catch { }
+            Log("saindo: ja havia outra instancia");
             Shutdown();
             return;
         }
@@ -107,16 +111,19 @@ public partial class App : Application
         _activateEvent = null;
         try { _mutex?.ReleaseMutex(); } catch { }
         _mutex?.Dispose();
+        Log($"saida pid={Environment.ProcessId} codigo={e.ApplicationExitCode}");
         base.OnExit(e);
     }
 
-    internal static void LogError(string context, Exception ex)
+    internal static void LogError(string context, Exception ex) => Log($"{context}: {ex}");
+
+    internal static void Log(string text)
     {
         try
         {
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FrameForge", ".logs");
             Directory.CreateDirectory(dir);
-            File.AppendAllText(Path.Combine(dir, "app-shell.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {context}: {ex}\r\n");
+            File.AppendAllText(Path.Combine(dir, "app-shell.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {text}\r\n");
         }
         catch { }
     }
