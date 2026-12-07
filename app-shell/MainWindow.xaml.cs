@@ -513,8 +513,9 @@ public partial class MainWindow : Window
         try
         {
             string exe = Environment.ProcessPath ?? AppInstaller.InstalledExe;
+            // So para o servidor depois do "Sim" no UAC: cancelar lancava excecao e deixava a janela sem motor.
+            Process.Start(new ProcessStartInfo(exe, "--relaunch") { UseShellExecute = true, Verb = "runas" });
             StopServer();
-            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas" });
             Close();
         }
         catch { }

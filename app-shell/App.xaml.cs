@@ -53,6 +53,12 @@ public partial class App : Application
         };
 
         _mutex = new Mutex(true, MutexName, out bool createdNew);
+        // Reinicio como administrador: espera a instancia antiga sair em vez de desistir.
+        if (!createdNew && e.Args.Contains("--relaunch"))
+        {
+            try { createdNew = _mutex.WaitOne(8000); }
+            catch (AbandonedMutexException) { createdNew = true; }
+        }
         if (!createdNew)
         {
             try
