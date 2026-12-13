@@ -29,5 +29,7 @@ Todo mapa tem as faixas **Exceções** (casos reais de erro do código, com linh
 
 | # | Mapa | Responde |
 |---|---|---|
+| 00 | [[00 Feature journal.canvas\|Feature journal]] | Motor local (server.js): rotas que a página chama para detectar, otimizar, desfazer e ajustar o Windows |
+| 01 | [[01 Feature app shell.canvas\|Feature app shell]] | Janela nativa que sobe o motor local, abre a página e mostra o HUD de FPS |
 
 Voltar: [[Home]]

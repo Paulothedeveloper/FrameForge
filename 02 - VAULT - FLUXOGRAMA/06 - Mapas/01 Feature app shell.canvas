@@ -1,0 +1,155 @@
+{
+	"nodes": [
+		{
+			"id": "6e592daa71e44943",
+			"type": "group",
+			"x": -40,
+			"y": 2400,
+			"width": 1520,
+			"height": 220,
+			"label": "Ligações"
+		},
+		{
+			"id": "aa40fa9afb094f30",
+			"type": "group",
+			"x": -40,
+			"y": 1970,
+			"width": 1520,
+			"height": 280,
+			"label": "Furos",
+			"color": "1"
+		},
+		{
+			"id": "f71adc958c0e41d6",
+			"type": "group",
+			"x": -40,
+			"y": 1540,
+			"width": 1520,
+			"height": 280,
+			"label": "Exceções",
+			"color": "1"
+		},
+		{
+			"id": "4445d77053174115",
+			"type": "group",
+			"x": -40,
+			"y": 1110,
+			"width": 1520,
+			"height": 280,
+			"label": "Saída",
+			"color": "4"
+		},
+		{
+			"id": "a1eb309c72514fb2",
+			"type": "group",
+			"x": -40,
+			"y": 680,
+			"width": 1520,
+			"height": 280,
+			"label": "Passos"
+		},
+		{
+			"id": "5cebdf3f60894667",
+			"type": "group",
+			"x": -40,
+			"y": 250,
+			"width": 1520,
+			"height": 280,
+			"label": "Entrada",
+			"color": "6"
+		},
+		{
+			"id": "165a2c6b5cac4a95",
+			"type": "text",
+			"x": 0,
+			"y": 0,
+			"width": 1440,
+			"height": 170,
+			"text": "# 01 Feature app shell\nFeature: app shell\nO que responde: a janela nativa (WPF + WebView2) que sobe o motor local, abre a página e mostra o HUD de FPS por cima do jogo.\nFonte: código contra **62fe37c** (2 itens do inventário)."
+		},
+		{
+			"id": "575283469aff4549",
+			"type": "text",
+			"x": 0,
+			"y": 320,
+			"width": 440,
+			"height": 170,
+			"text": "### tela: MainWindow\n`app-shell/MainWindow.xaml:1`\nJanela principal: splash, sobe node server.js e carrega a página no WebView2. Aberta pelo App ao iniciar o FrameForge.exe `app-shell/App.xaml.cs:79`.",
+			"color": "6"
+		},
+		{
+			"id": "e9471d7fc701455d",
+			"type": "text",
+			"x": 500,
+			"y": 320,
+			"width": 440,
+			"height": 170,
+			"text": "### tela: OverlayWindow\n`app-shell/OverlayWindow.xaml:1`\nHUD transparente de FPS, CPU e ping sobre o jogo. Aberta pelo MainWindow (atalho Ctrl+Shift+F ou botão) `app-shell/MainWindow.xaml.cs:376`.",
+			"color": "6"
+		},
+		{
+			"id": "afb5f0213e0347ce",
+			"type": "text",
+			"x": 0,
+			"y": 750,
+			"width": 440,
+			"height": 170,
+			"text": "### Passos\n1. Acha a pasta com server.js `app-shell/MainWindow.xaml.cs:235`.\n2. Escolhe porta livre e roda node server.js `app-shell/MainWindow.xaml.cs:438`.\n3. Espera a página responder (60 x 200 ms) `app-shell/MainWindow.xaml.cs:282`.\n4. Navega o WebView2 para http://127.0.0.1:porta `app-shell/MainWindow.xaml.cs:332`."
+		},
+		{
+			"id": "ae9e695209f04bab",
+			"type": "text",
+			"x": 0,
+			"y": 1180,
+			"width": 440,
+			"height": 170,
+			"text": "### Saída\nPágina aberta no WebView2; ao fechar, StopServer encerra a árvore do node `app-shell/MainWindow.xaml.cs:629`.",
+			"color": "4"
+		},
+		{
+			"id": "8258fd75e2834d42",
+			"type": "text",
+			"x": 0,
+			"y": 1610,
+			"width": 440,
+			"height": 170,
+			"text": "## Exceções\n- Sem server.js: splash mostra \"server.js não encontrado.\" `app-shell/MainWindow.xaml.cs:268`.\n- Motor não respondeu: \"O motor local não respondeu.\" `app-shell/MainWindow.xaml.cs:296`.\n- Erro geral: \"Falha ao iniciar o FrameForge.\" `app-shell/MainWindow.xaml.cs:338`.\n- WebView2 caiu: recarrega a página `app-shell/MainWindow.xaml.cs:470`.",
+			"color": "1"
+		},
+		{
+			"id": "632faaa5fd63499b",
+			"type": "text",
+			"x": 0,
+			"y": 2040,
+			"width": 440,
+			"height": 170,
+			"text": "### Furos desta feature\n[[FUROS]] F01: StopServer mata o node sem POST /quit `app-shell/MainWindow.xaml.cs:634`.",
+			"color": "1"
+		},
+		{
+			"id": "9b3e2c4219744831",
+			"type": "text",
+			"x": 0,
+			"y": 2470,
+			"width": 1440,
+			"height": 110,
+			"text": "### Ligações\nVizinhos: [[00 Feature journal.canvas|00 Feature journal]] · [[FUROS]] · [[Home dos Mapas]]"
+		}
+	],
+	"edges": [
+		{
+			"id": "a0d232fdfa1e424e",
+			"fromNode": "e9471d7fc701455d",
+			"toNode": "afb5f0213e0347ce",
+			"toEnd": "arrow",
+			"label": "abre e mostra a página"
+		},
+		{
+			"id": "098a3255f46f4528",
+			"fromNode": "afb5f0213e0347ce",
+			"toNode": "ae9e695209f04bab",
+			"toEnd": "arrow",
+			"label": "motor pronto"
+		}
+	]
+}

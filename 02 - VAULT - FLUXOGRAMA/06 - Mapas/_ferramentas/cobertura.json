@@ -1,0 +1,333 @@
+{
+ "projeto": "FRAMEFORGE",
+ "commit": "62fe37c",
+ "mapas": 2,
+ "itens": 26,
+ "cobertos": 26,
+ "features": [
+  {
+   "nome": "journal",
+   "itens": 24,
+   "mapeados": 24,
+   "fluxo": "00 Feature journal",
+   "arquivos": 1
+  },
+  {
+   "nome": "app shell",
+   "itens": 2,
+   "mapeados": 2,
+   "fluxo": "01 Feature app shell",
+   "arquivos": 2
+  }
+ ],
+ "features_sem_fluxo": [],
+ "itens_em_fluxo_de_feature_pct": 100.0,
+ "exigir_features": true,
+ "justificadas": [],
+ "faltas": [],
+ "fantasmas": [],
+ "cobertura_pct": 100.0,
+ "por_tipo": {
+  "endpoint": {
+   "total": 24,
+   "cobertos": 24,
+   "faltas": 0,
+   "justificadas": 0
+  },
+  "tela": {
+   "total": 2,
+   "cobertos": 2,
+   "faltas": 0,
+   "justificadas": 0
+  }
+ },
+ "lista_cobertos": [
+  {
+   "chave": "endpoint:GET /bloatware",
+   "tipo": "endpoint",
+   "nome": "GET /bloatware",
+   "arquivo": "server.js",
+   "linha": 457,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:GET /diagnostics",
+   "tipo": "endpoint",
+   "nome": "GET /diagnostics",
+   "arquivo": "server.js",
+   "linha": 151,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:GET /dns",
+   "tipo": "endpoint",
+   "nome": "GET /dns",
+   "arquivo": "server.js",
+   "linha": 673,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:GET /dns-bench",
+   "tipo": "endpoint",
+   "nome": "GET /dns-bench",
+   "arquivo": "server.js",
+   "linha": 875,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:GET /hardware",
+   "tipo": "endpoint",
+   "nome": "GET /hardware",
+   "arquivo": "server.js",
+   "linha": 117,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:GET /journal",
+   "tipo": "endpoint",
+   "nome": "GET /journal",
+   "arquivo": "server.js",
+   "linha": 185,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:GET /perf",
+   "tipo": "endpoint",
+   "nome": "GET /perf",
+   "arquivo": "server.js",
+   "linha": 142,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:GET /shaders",
+   "tipo": "endpoint",
+   "nome": "GET /shaders",
+   "arquivo": "server.js",
+   "linha": 820,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:GET /startup-items",
+   "tipo": "endpoint",
+   "nome": "GET /startup-items",
+   "arquivo": "server.js",
+   "linha": 724,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:GET /winget",
+   "tipo": "endpoint",
+   "nome": "GET /winget",
+   "arquivo": "server.js",
+   "linha": 569,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:GET /wu-policy",
+   "tipo": "endpoint",
+   "nome": "GET /wu-policy",
+   "arquivo": "server.js",
+   "linha": 916,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /debloat",
+   "tipo": "endpoint",
+   "nome": "POST /debloat",
+   "arquivo": "server.js",
+   "linha": 485,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /dns",
+   "tipo": "endpoint",
+   "nome": "POST /dns",
+   "arquivo": "server.js",
+   "linha": 695,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /dns-flush",
+   "tipo": "endpoint",
+   "nome": "POST /dns-flush",
+   "arquivo": "server.js",
+   "linha": 906,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /optimize",
+   "tipo": "endpoint",
+   "nome": "POST /optimize",
+   "arquivo": "server.js",
+   "linha": 206,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /quit",
+   "tipo": "endpoint",
+   "nome": "POST /quit",
+   "arquivo": "server.js",
+   "linha": 992,
+   "mapas": [
+    "00 Feature journal",
+    "01 Feature app shell"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /reboot",
+   "tipo": "endpoint",
+   "nome": "POST /reboot",
+   "arquivo": "server.js",
+   "linha": 984,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /repair",
+   "tipo": "endpoint",
+   "nome": "POST /repair",
+   "arquivo": "server.js",
+   "linha": 382,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /restore-point",
+   "tipo": "endpoint",
+   "nome": "POST /restore-point",
+   "arquivo": "server.js",
+   "linha": 964,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /shaders",
+   "tipo": "endpoint",
+   "nome": "POST /shaders",
+   "arquivo": "server.js",
+   "linha": 833,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /startup-toggle",
+   "tipo": "endpoint",
+   "nome": "POST /startup-toggle",
+   "arquivo": "server.js",
+   "linha": 754,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /undo",
+   "tipo": "endpoint",
+   "nome": "POST /undo",
+   "arquivo": "server.js",
+   "linha": 330,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /winget",
+   "tipo": "endpoint",
+   "nome": "POST /winget",
+   "arquivo": "server.js",
+   "linha": 602,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "endpoint:POST /wu-policy",
+   "tipo": "endpoint",
+   "nome": "POST /wu-policy",
+   "arquivo": "server.js",
+   "linha": 928,
+   "mapas": [
+    "00 Feature journal"
+   ],
+   "feature": "journal"
+  },
+  {
+   "chave": "tela:MainWindow",
+   "tipo": "tela",
+   "nome": "MainWindow",
+   "arquivo": "app-shell/MainWindow.xaml",
+   "linha": 1,
+   "mapas": [
+    "01 Feature app shell"
+   ],
+   "feature": "app shell"
+  },
+  {
+   "chave": "tela:OverlayWindow",
+   "tipo": "tela",
+   "nome": "OverlayWindow",
+   "arquivo": "app-shell/OverlayWindow.xaml",
+   "linha": 1,
+   "mapas": [
+    "01 Feature app shell"
+   ],
+   "feature": "app shell"
+  }
+ ]
+}

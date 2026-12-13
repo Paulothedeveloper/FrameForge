@@ -1,0 +1,556 @@
+{
+ "projeto": "FRAMEFORGE",
+ "repo": "frameforge-36",
+ "commit": "62fe37c",
+ "arquivos_lidos": 60,
+ "detectores": {
+  "agendadores": 0,
+  "astro": 0,
+  "cloudflare": 0,
+  "colecoes": 0,
+  "dotnet": 2,
+  "electron": 0,
+  "firebase-functions": 0,
+  "firebase-rules": 0,
+  "flutter": 0,
+  "http-servidor": 24,
+  "nextjs": 0,
+  "python": 0,
+  "segredos": 0,
+  "sql": 0,
+  "supabase": 0,
+  "tauri": 0,
+  "telas": 0
+ },
+ "total": 26,
+ "por_tipo": {
+  "endpoint": 24,
+  "tela": 2
+ },
+ "por_feature": {
+  "app shell": 2,
+  "journal": 24
+ },
+ "itens": [
+  {
+   "tipo": "endpoint",
+   "nome": "GET /bloatware",
+   "arquivo": "server.js",
+   "linha": 457,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "GET /bloatware",
+     "trecho"
+    ],
+    [
+     "/bloatware",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "GET /diagnostics",
+   "arquivo": "server.js",
+   "linha": 151,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "GET /diagnostics",
+     "trecho"
+    ],
+    [
+     "/diagnostics",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "GET /dns",
+   "arquivo": "server.js",
+   "linha": 673,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "GET /dns",
+     "trecho"
+    ],
+    [
+     "/dns",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "GET /dns-bench",
+   "arquivo": "server.js",
+   "linha": 875,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "GET /dns-bench",
+     "trecho"
+    ],
+    [
+     "/dns-bench",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "GET /hardware",
+   "arquivo": "server.js",
+   "linha": 117,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "GET /hardware",
+     "trecho"
+    ],
+    [
+     "/hardware",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "GET /journal",
+   "arquivo": "server.js",
+   "linha": 185,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "GET /journal",
+     "trecho"
+    ],
+    [
+     "/journal",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "GET /perf",
+   "arquivo": "server.js",
+   "linha": 142,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "GET /perf",
+     "trecho"
+    ],
+    [
+     "/perf",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "GET /shaders",
+   "arquivo": "server.js",
+   "linha": 820,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "GET /shaders",
+     "trecho"
+    ],
+    [
+     "/shaders",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "GET /startup-items",
+   "arquivo": "server.js",
+   "linha": 724,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "GET /startup-items",
+     "trecho"
+    ],
+    [
+     "/startup-items",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "GET /winget",
+   "arquivo": "server.js",
+   "linha": 569,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "GET /winget",
+     "trecho"
+    ],
+    [
+     "/winget",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "GET /wu-policy",
+   "arquivo": "server.js",
+   "linha": 916,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "GET /wu-policy",
+     "trecho"
+    ],
+    [
+     "/wu-policy",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /debloat",
+   "arquivo": "server.js",
+   "linha": 485,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /debloat",
+     "trecho"
+    ],
+    [
+     "/debloat",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /dns",
+   "arquivo": "server.js",
+   "linha": 695,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /dns",
+     "trecho"
+    ],
+    [
+     "/dns",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /dns-flush",
+   "arquivo": "server.js",
+   "linha": 906,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /dns-flush",
+     "trecho"
+    ],
+    [
+     "/dns-flush",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /optimize",
+   "arquivo": "server.js",
+   "linha": 206,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /optimize",
+     "trecho"
+    ],
+    [
+     "/optimize",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /quit",
+   "arquivo": "server.js",
+   "linha": 992,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /quit",
+     "trecho"
+    ],
+    [
+     "/quit",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /reboot",
+   "arquivo": "server.js",
+   "linha": 984,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /reboot",
+     "trecho"
+    ],
+    [
+     "/reboot",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /repair",
+   "arquivo": "server.js",
+   "linha": 382,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /repair",
+     "trecho"
+    ],
+    [
+     "/repair",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /restore-point",
+   "arquivo": "server.js",
+   "linha": 964,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /restore-point",
+     "trecho"
+    ],
+    [
+     "/restore-point",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /shaders",
+   "arquivo": "server.js",
+   "linha": 833,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /shaders",
+     "trecho"
+    ],
+    [
+     "/shaders",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /startup-toggle",
+   "arquivo": "server.js",
+   "linha": 754,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /startup-toggle",
+     "trecho"
+    ],
+    [
+     "/startup-toggle",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /undo",
+   "arquivo": "server.js",
+   "linha": 330,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /undo",
+     "trecho"
+    ],
+    [
+     "/undo",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /winget",
+   "arquivo": "server.js",
+   "linha": 602,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /winget",
+     "trecho"
+    ],
+    [
+     "/winget",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "endpoint",
+   "nome": "POST /wu-policy",
+   "arquivo": "server.js",
+   "linha": 928,
+   "stack": "http-servidor",
+   "detalhe": "app",
+   "chaves": [
+    [
+     "POST /wu-policy",
+     "trecho"
+    ],
+    [
+     "/wu-policy",
+     "rota"
+    ]
+   ],
+   "feature": "journal",
+   "feature_como": "imports"
+  },
+  {
+   "tipo": "tela",
+   "nome": "MainWindow",
+   "arquivo": "app-shell/MainWindow.xaml",
+   "linha": 1,
+   "stack": "dotnet",
+   "detalhe": "Window XAML",
+   "chaves": [
+    [
+     "MainWindow",
+     "palavra"
+    ],
+    [
+     "app-shell/MainWindow.xaml",
+     "trecho"
+    ]
+   ],
+   "feature": "app shell",
+   "feature_como": "pasta"
+  },
+  {
+   "tipo": "tela",
+   "nome": "OverlayWindow",
+   "arquivo": "app-shell/OverlayWindow.xaml",
+   "linha": 1,
+   "stack": "dotnet",
+   "detalhe": "Window XAML",
+   "chaves": [
+    [
+     "OverlayWindow",
+     "palavra"
+    ],
+    [
+     "app-shell/OverlayWindow.xaml",
+     "trecho"
+    ]
+   ],
+   "feature": "app shell",
+   "feature_como": "pasta"
+  }
+ ]
+}

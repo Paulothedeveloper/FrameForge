@@ -1,0 +1,375 @@
+{
+	"nodes": [
+		{
+			"id": "60338f3a51d94ca1",
+			"type": "group",
+			"x": -40,
+			"y": 4010,
+			"width": 1520,
+			"height": 220,
+			"label": "Ligações"
+		},
+		{
+			"id": "c23cbbbd5ea04acd",
+			"type": "group",
+			"x": -40,
+			"y": 3580,
+			"width": 1520,
+			"height": 280,
+			"label": "Furos",
+			"color": "1"
+		},
+		{
+			"id": "0ffc6d5a926d431c",
+			"type": "group",
+			"x": -40,
+			"y": 3150,
+			"width": 1520,
+			"height": 280,
+			"label": "Exceções",
+			"color": "1"
+		},
+		{
+			"id": "8aaba20f44374507",
+			"type": "group",
+			"x": -40,
+			"y": 2720,
+			"width": 1520,
+			"height": 280,
+			"label": "Saída",
+			"color": "4"
+		},
+		{
+			"id": "3ac5212cd5244c07",
+			"type": "group",
+			"x": -40,
+			"y": 2290,
+			"width": 1520,
+			"height": 280,
+			"label": "Passos"
+		},
+		{
+			"id": "96d8bf4aeada4668",
+			"type": "group",
+			"x": -40,
+			"y": 250,
+			"width": 1520,
+			"height": 1890,
+			"label": "Entrada",
+			"color": "6"
+		},
+		{
+			"id": "a0e14c95f56842a6",
+			"type": "text",
+			"x": 0,
+			"y": 0,
+			"width": 1440,
+			"height": 170,
+			"text": "# 00 Feature journal\nFeature: journal\nO que responde: o motor local (server.js) que a página chama para detectar, otimizar, desfazer pelo diário e ajustar o Windows.\nFonte: código contra **62fe37c** (24 itens do inventário)."
+		},
+		{
+			"id": "daba5d2ecdc34c2b",
+			"type": "text",
+			"x": 0,
+			"y": 320,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: GET /bloatware\n`server.js:457`\nLista quais apps da lista fechada BLOATWARE_CATALOG estão instalados (Get-AppxPackage, só leitura). Chamado pela aba Debloat do index.html.",
+			"color": "6"
+		},
+		{
+			"id": "2162e97a95c347e2",
+			"type": "text",
+			"x": 500,
+			"y": 320,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: GET /diagnostics\n`server.js:151`\nRoda lib/diagnostics.ps1 (ou fixture em demonstração) e devolve o diagnóstico da máquina. Chamado pelo index.html ao abrir.",
+			"color": "6"
+		},
+		{
+			"id": "2cbf1ec2518944d3",
+			"type": "text",
+			"x": 1000,
+			"y": 320,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: GET /dns\n`server.js:673`\nLê adaptadores de rede e DNS atuais via PowerShell. Chamado pela aba Rede do index.html.",
+			"color": "6"
+		},
+		{
+			"id": "dd5c58d474a242ce",
+			"type": "text",
+			"x": 0,
+			"y": 550,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: GET /dns-bench\n`server.js:875`\nMede o ping dos presets de DNS antes de trocar. Chamado pela aba Rede.",
+			"color": "6"
+		},
+		{
+			"id": "7314826030474881",
+			"type": "text",
+			"x": 500,
+			"y": 550,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: GET /hardware\n`server.js:117`\nRoda hardware-detect.ps1 e devolve hardware, apps e perfil, mais o estado do servidor (elevado, demonstração). Primeira chamada do index.html.",
+			"color": "6"
+		},
+		{
+			"id": "1a9285c2984948fe",
+			"type": "text",
+			"x": 1000,
+			"y": 550,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: GET /journal\n`server.js:185`\nLista as execuções ainda não desfeitas do diário (JOURNAL_DIR, server.js:49) via lib/journal-view.js. Chamado pela tela Desfazer.",
+			"color": "6"
+		},
+		{
+			"id": "1d08bd8854aa4710",
+			"type": "text",
+			"x": 0,
+			"y": 780,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: GET /perf\n`server.js:142`\nLê CPU, memória e disco por lib/perf.js para o painel de desempenho do index.html.",
+			"color": "6"
+		},
+		{
+			"id": "8119e613ec434a9f",
+			"type": "text",
+			"x": 500,
+			"y": 780,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: GET /shaders\n`server.js:820`\nMede o tamanho dos caches de shader da lista fechada SHADER_CACHES. Chamado pela aba Limpeza.",
+			"color": "6"
+		},
+		{
+			"id": "fce6ddcb7f54460d",
+			"type": "text",
+			"x": 1000,
+			"y": 780,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: GET /startup-items\n`server.js:724`\nLista os itens de HKCU Run e DisabledRun. Chamado pela aba Inicialização.",
+			"color": "6"
+		},
+		{
+			"id": "043c78a1f62145d9",
+			"type": "text",
+			"x": 0,
+			"y": 1010,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: GET /winget\n`server.js:569`\nVerifica winget.exe e quais apps da lista fechada WINGET_CATALOG estão instalados. Chamado pela aba Apps.",
+			"color": "6"
+		},
+		{
+			"id": "12b56c08d3c54d56",
+			"type": "text",
+			"x": 500,
+			"y": 1010,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: GET /wu-policy\n`server.js:916`\nLê a política atual do Windows Update. Chamado pela aba Windows Update.",
+			"color": "6"
+		},
+		{
+			"id": "b206ac4995774be8",
+			"type": "text",
+			"x": 1000,
+			"y": 1010,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /debloat\n`server.js:485`\nRemove só pacotes presentes em BLOATWARE_CATALOG; trava busy durante a remoção.",
+			"color": "6"
+		},
+		{
+			"id": "e984e3786ae44ed3",
+			"type": "text",
+			"x": 0,
+			"y": 1240,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /dns\n`server.js:695`\nAplica um preset de DNS conhecido nos adaptadores; exige admin e busy livre.",
+			"color": "6"
+		},
+		{
+			"id": "4c6d8c8c6d0d4f87",
+			"type": "text",
+			"x": 500,
+			"y": 1240,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /dns-flush\n`server.js:906`\nRoda ipconfig /flushdns.",
+			"color": "6"
+		},
+		{
+			"id": "167232febe5c4fa5",
+			"type": "text",
+			"x": 1000,
+			"y": 1240,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /optimize\n`server.js:206`\nRoda optimizer.ps1 -Options com as otimizações escolhidas e manda o progresso por SSE; grava o diário em JOURNAL_DIR. Exige admin (ou simulação) e busy livre.",
+			"color": "6"
+		},
+		{
+			"id": "bc818eb5bee84a9a",
+			"type": "text",
+			"x": 0,
+			"y": 1470,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /quit\n`server.js:992`\nEncerra o servidor; com execução em andamento só sai ao terminar (quitWhenIdle). Chamado pelo launcher.ps1:77 ao fechar a janela.",
+			"color": "6"
+		},
+		{
+			"id": "3e9b1bbb81b94b26",
+			"type": "text",
+			"x": 500,
+			"y": 1470,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /reboot\n`server.js:984`\nAgenda reinício em 10 s (shutdown /r); em demonstração não faz nada. Chamado pelo index.html após otimizar.",
+			"color": "6"
+		},
+		{
+			"id": "95d2aa9f9a7a4529",
+			"type": "text",
+			"x": 1000,
+			"y": 1470,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /repair\n`server.js:382`\nAbre ferramenta de reparo da lista (ex.: Diagnóstico de Memória) ou roda verificação com admin.",
+			"color": "6"
+		},
+		{
+			"id": "13f44b1221134e66",
+			"type": "text",
+			"x": 0,
+			"y": 1700,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /restore-point\n`server.js:964`\nCria o Ponto de Restauração \"FrameForge Pre-Optimization\"; exige admin.",
+			"color": "6"
+		},
+		{
+			"id": "f7553a33c23e4331",
+			"type": "text",
+			"x": 500,
+			"y": 1700,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /shaders\n`server.js:833`\nApaga caches de shader só da lista fechada SHADER_CACHES.",
+			"color": "6"
+		},
+		{
+			"id": "d126164d63cd4145",
+			"type": "text",
+			"x": 1000,
+			"y": 1700,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /startup-toggle\n`server.js:754`\nMove um item entre HKCU Run e DisabledRun (reversível).",
+			"color": "6"
+		},
+		{
+			"id": "2cf86ec4e95d49e2",
+			"type": "text",
+			"x": 0,
+			"y": 1930,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /undo\n`server.js:330`\nRoda optimizer.ps1 -Undo (tudo, uma execução do diário ou um item dela); o nome do diário só vale se estiver na pasta listada (lib/journal-view.js).",
+			"color": "6"
+		},
+		{
+			"id": "d3b60e3b1e154589",
+			"type": "text",
+			"x": 500,
+			"y": 1930,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /winget\n`server.js:602`\nInstala pacotes da lista fechada WINGET_CATALOG ou roda winget upgrade --all.",
+			"color": "6"
+		},
+		{
+			"id": "677fb88d8f1e4870",
+			"type": "text",
+			"x": 1000,
+			"y": 1930,
+			"width": 440,
+			"height": 170,
+			"text": "### endpoint: POST /wu-policy\n`server.js:928`\nTroca a política do Windows Update entre default e security; exige admin.",
+			"color": "6"
+		},
+		{
+			"id": "cb8928b1b0f3458d",
+			"type": "text",
+			"x": 0,
+			"y": 2360,
+			"width": 440,
+			"height": 170,
+			"text": "### Passos\n1. Toda requisição passa por localOnly (Host, Origin e X-FrameForge) `server.js:62`.\n2. Ação que muda o sistema trava busy e libera em release `server.js:54`.\n3. Scripts rodam por runPowerShell com tempo limite e taskkill da árvore `server.js:86`.\n4. Otimizar grava o diário em JOURNAL_DIR `server.js:49`; desfazer lê dele `server.js:330`."
+		},
+		{
+			"id": "09d784dd28c14638",
+			"type": "text",
+			"x": 0,
+			"y": 2790,
+			"width": 440,
+			"height": 170,
+			"text": "### Saída\nJSON para a página (GET e a maioria dos POST); /optimize responde em SSE `server.js:206`. Servidor só em 127.0.0.1 `server.js:999`.",
+			"color": "4"
+		},
+		{
+			"id": "f10e6ffaf57c4761",
+			"type": "text",
+			"x": 0,
+			"y": 3220,
+			"width": 440,
+			"height": 170,
+			"text": "## Exceções\n- Origem, host ou cabeçalho inválido: erro do request-guard `server.js:70`.\n- Sem admin: 403 \"abra como Administrador\" `server.js:219`.\n- Outra execução em andamento: 409 `server.js:216`.\n- Pacote ou alvo fora da lista fechada: 400 `server.js:493`.\n- Script falhou ou estourou o tempo: 500 com mensagem `server.js:164`.",
+			"color": "1"
+		},
+		{
+			"id": "6ef42cb949c743d9",
+			"type": "text",
+			"x": 0,
+			"y": 3650,
+			"width": 440,
+			"height": 170,
+			"text": "### Furos desta feature\n[[FUROS]] F01: o app-shell mata o servidor sem chamar /quit, então quitWhenIdle `server.js:992` não protege a execução em andamento.",
+			"color": "1"
+		},
+		{
+			"id": "85acd1dcd43b46ab",
+			"type": "text",
+			"x": 0,
+			"y": 4080,
+			"width": 1440,
+			"height": 110,
+			"text": "### Ligações\nVizinhos: [[01 Feature app shell.canvas|01 Feature app shell]] · [[FUROS]] · [[Home dos Mapas]]"
+		}
+	],
+	"edges": [
+		{
+			"id": "d65a26f10da44073",
+			"fromNode": "677fb88d8f1e4870",
+			"toNode": "cb8928b1b0f3458d",
+			"toEnd": "arrow",
+			"label": "requisição da página"
+		},
+		{
+			"id": "ede7cc2dfb454e0e",
+			"fromNode": "cb8928b1b0f3458d",
+			"toNode": "09d784dd28c14638",
+			"toEnd": "arrow",
+			"label": "resposta"
+		}
+	]
+}

@@ -1,0 +1,15 @@
+Cobertura de FRAMEFORGE contra 62fe37c: 26 de 26 itens do código aparecem nos 2 mapas (100.0% com 0 justificados).
+
+tipo                total  mapeado  falta  justif.
+endpoint               24       24      0        0
+tela                    2        2      0        0
+
+FALTA NO MAPA: nenhuma
+
+MAPA CITA O QUE NÃO EXISTE MAIS: nada
+
+FEATURES (2): 2 com fluxo, 0 sem fluxo; itens dentro de um fluxo de feature: 100.0%
+  - journal: 24 itens, 24 mapeados, fluxo: 00 Feature journal
+  - app shell: 2 itens, 2 mapeados, fluxo: 01 Feature app shell
+
+PORTÃO: APROVADO (cobertura 100% ou faltas justificadas, nenhum fantasma)

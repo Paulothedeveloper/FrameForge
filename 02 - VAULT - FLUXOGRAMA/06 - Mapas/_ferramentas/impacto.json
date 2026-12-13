@@ -1,0 +1,20 @@
+{
+ "projeto": "FRAMEFORGE",
+ "commit": "62fe37c75fb1",
+ "portais": "features (sem portais no fluxo.json)",
+ "unidades": 66,
+ "matriz": {},
+ "processos": [],
+ "sem_processo": [],
+ "raio": {
+  "desde": "HEAD",
+  "ate": "62fe37c75fb17280eb94d1103a56edeab74c4727",
+  "arquivos_mudados": [],
+  "unidades": [],
+  "grava": [],
+  "le": [],
+  "portais_afetados": {},
+  "processos_afetados": []
+ },
+ "ok": true
+}
