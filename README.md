@@ -126,6 +126,7 @@ O instalador nativo copia o executável para `%LOCALAPPDATA%\Programs\FrameForge
 ### Suítes de Teste Automatizadas (5 suítes)
 ```powershell
 node --test tests\model.test.js tests\server.test.js
+dotnet run --project tests\app-shell
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\dryrun.test.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\journal.test.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\journal-security.test.ps1

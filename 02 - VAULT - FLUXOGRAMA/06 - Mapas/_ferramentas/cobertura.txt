@@ -1,4 +1,4 @@
-Cobertura de FRAMEFORGE contra 62fe37c: 26 de 26 itens do código aparecem nos 2 mapas (100.0% com 0 justificados).
+Cobertura de FRAMEFORGE contra dec09b1: 26 de 26 itens do código aparecem nos 2 mapas (100.0% com 0 justificados).
 
 tipo                total  mapeado  falta  justif.
 endpoint               24       24      0        0

@@ -74,7 +74,7 @@
 			"y": 320,
 			"width": 440,
 			"height": 170,
-			"text": "### tela: MainWindow\n`app-shell/MainWindow.xaml:1`\nJanela principal: splash, sobe node server.js e carrega a página no WebView2. Aberta pelo App ao iniciar o FrameForge.exe `app-shell/App.xaml.cs:79`.",
+			"text": "### tela: MainWindow\n`app-shell/MainWindow.xaml:1`\nJanela principal: splash, sobe node server.js e carrega a página no WebView2. Aberta pelo App ao iniciar o FrameForge.exe `app-shell/App.xaml.cs:75`.",
 			"color": "6"
 		},
 		{
@@ -103,7 +103,7 @@
 			"y": 1180,
 			"width": 440,
 			"height": 170,
-			"text": "### Saída\nPágina aberta no WebView2; ao fechar, StopServer encerra a árvore do node `app-shell/MainWindow.xaml.cs:629`.",
+			"text": "### Saída\nPágina aberta no WebView2; ao fechar, StopServer encerra a árvore do node `app-shell/MainWindow.xaml.cs:630`.",
 			"color": "4"
 		},
 		{
@@ -113,7 +113,7 @@
 			"y": 1610,
 			"width": 440,
 			"height": 170,
-			"text": "## Exceções\n- Sem server.js: splash mostra \"server.js não encontrado.\" `app-shell/MainWindow.xaml.cs:268`.\n- Motor não respondeu: \"O motor local não respondeu.\" `app-shell/MainWindow.xaml.cs:296`.\n- Erro geral: \"Falha ao iniciar o FrameForge.\" `app-shell/MainWindow.xaml.cs:338`.\n- WebView2 caiu: recarrega a página `app-shell/MainWindow.xaml.cs:470`.",
+			"text": "## Exceções\n- Sem server.js: splash mostra \"server.js não encontrado.\" `app-shell/MainWindow.xaml.cs:268`.\n- Motor não respondeu: \"O motor local não respondeu.\" `app-shell/MainWindow.xaml.cs:296`.\n- Erro geral: \"Falha ao iniciar o FrameForge.\" `app-shell/MainWindow.xaml.cs:338`.\n- WebView2 caiu: recarrega a página `app-shell/MainWindow.xaml.cs:470`.\n- UAC cancelado no reinício como administrador: servidor segue e a janela fica aberta; com --relaunch a nova instância espera a antiga `app-shell/ShellLifecycle.cs:9` (cenários em `tests/app-shell/ShellLifecycleTests.cs:1`, rodam antes do build Release).",
 			"color": "1"
 		},
 		{
@@ -123,7 +123,7 @@
 			"y": 2040,
 			"width": 440,
 			"height": 170,
-			"text": "### Furos desta feature\n[[FUROS]] F01: StopServer mata o node sem POST /quit `app-shell/MainWindow.xaml.cs:634`.",
+			"text": "### Furos desta feature\n[[FUROS]] F01: StopServer mata o node sem POST /quit `app-shell/MainWindow.xaml.cs:635`.",
 			"color": "1"
 		},
 		{

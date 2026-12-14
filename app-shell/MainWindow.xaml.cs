@@ -454,7 +454,7 @@ public partial class MainWindow : Window
             _server.EnableRaisingEvents = true;
             _server.Exited += (_, _) =>
             {
-                if (_closing || _recoveryAttempts >= 3) return;
+                if (!ShellLifecycle.ShouldRestartServer(_closing, _recoveryAttempts)) return;
                 _recoveryAttempts++;
                 Dispatcher.BeginInvoke(async () =>
                 {
@@ -514,9 +514,10 @@ public partial class MainWindow : Window
         {
             string exe = Environment.ProcessPath ?? AppInstaller.InstalledExe;
             // So para o servidor depois do "Sim" no UAC: cancelar lancava excecao e deixava a janela sem motor.
-            Process.Start(new ProcessStartInfo(exe, "--relaunch") { UseShellExecute = true, Verb = "runas" });
-            StopServer();
-            Close();
+            ShellLifecycle.RelaunchAsAdmin(
+                () => Process.Start(new ProcessStartInfo(exe, "--relaunch") { UseShellExecute = true, Verb = "runas" }),
+                StopServer,
+                Close);
         }
         catch { }
     }
