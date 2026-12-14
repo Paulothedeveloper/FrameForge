@@ -224,7 +224,7 @@
 			"y": 1470,
 			"width": 440,
 			"height": 170,
-			"text": "### endpoint: POST /quit\n`server.js:992`\nEncerra o servidor; com execução em andamento só sai ao terminar (quitWhenIdle). Chamado pelo launcher.ps1:77 ao fechar a janela.",
+			"text": "### endpoint: POST /quit\n`server.js:992`\nEncerra o servidor; com execução em andamento só sai ao terminar (quitWhenIdle). Chamado pelo launcher.ps1:77 e pelo app shell (OnClosing `app-shell/MainWindow.xaml.cs:619`) ao fechar a janela.",
 			"color": "6"
 		},
 		{
@@ -343,8 +343,8 @@
 			"y": 3650,
 			"width": 440,
 			"height": 170,
-			"text": "### Furos desta feature\n[[FUROS]] F01: o app-shell mata o servidor sem chamar /quit, então quitWhenIdle `server.js:992` não protege a execução em andamento.",
-			"color": "1"
+			"text": "### Furos desta feature\n[[FUROS]] F01 (resolvido): o app shell chama POST /quit ao fechar `app-shell/MainWindow.xaml.cs:630`, então quitWhenIdle `server.js:992` protege a execução em andamento.",
+			"color": "4"
 		},
 		{
 			"id": "85acd1dcd43b46ab",

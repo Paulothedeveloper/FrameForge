@@ -226,5 +226,21 @@ check('debloat UWP e win11bloat: lista fechada de 14 apps, validacao estrita e F
     assert.ok(/fetch\('\/debloat',\s*\{\s*method: 'POST',\s*headers: FF_HEADERS/.test(html), 'pagina nao envia FF_HEADERS em /debloat');
 });
 
+check('F01: fechar a janela do app shell pede POST /quit e so mata o node depois do tempo limite', () => {
+    const cs = fs.readFileSync(process.env.FF_MAINWINDOW || path.join(__dirname, '..', 'app-shell', 'MainWindow.xaml.cs'), 'utf8');
+    const closing = (cs.match(/private async void OnClosing\([\s\S]*?\n    \}\n/) || [''])[0];
+    assert.ok(/Closing \+= OnClosing;/.test(cs), 'janela nao trata Closing');
+    assert.ok(/e\.Cancel = true;/.test(closing), 'Closing nao segura o fechamento enquanto pede /quit');
+    assert.ok(/HttpMethod\.Post, _appUrl \+ "quit"/.test(closing), 'Closing nao chama POST /quit');
+    assert.ok(/"Origin", _appUrl\.TrimEnd\('\/'\)/.test(closing) && /"X-FrameForge", "1"/.test(closing), 'POST /quit sem Origin ou X-FrameForge');
+    assert.ok(/"waiting"/.test(closing) && /MessageBoxButton\.YesNo/.test(closing), 'nao pergunta se espera a operacao em andamento');
+    assert.ok(/WaitForExitAsync\(cts\.Token\)/.test(closing) && /QuitWaitLimit/.test(closing), 'nao espera o node sair com tempo limite');
+    assert.ok(!/Kill\(/.test(closing), 'Closing nao pode matar o node direto');
+    // O guard aceita exatamente o que o app shell manda (Host 127.0.0.1:porta e Origin sem a barra final)
+    assert.ok(checkRequest({ method: 'POST', host: '127.0.0.1:47300', origin: 'http://127.0.0.1:47300', marker: '1' }, 47300).ok);
+    const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+    assert.ok(/res\.json\(\{ ok: true, waiting: busy \}\);\s*if \(busy\) quitWhenIdle = true;/.test(srv), '/quit deixou de esperar a execucao em andamento');
+});
+
 if (fails) { console.log(fails + ' FALHA(S)'); process.exit(1); }
 console.log('TODOS OS TESTES PASSARAM');
