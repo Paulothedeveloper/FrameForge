@@ -56,6 +56,9 @@ public partial class MainWindow : Window
     private bool _animActive;
     private bool _webReady;
     private bool _handoffStarted;
+    private DispatcherTimer? _navWatchdog;
+    private const int NavTimeoutSec = 20;
+    private const string WebView2RepairUrl = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
     private string _stageText = "Iniciando motor local...";
 
     private static readonly SolidColorBrush BrushOff = new(Color.FromRgb(0x26, 0x23, 0x1F));
@@ -299,6 +302,7 @@ public partial class MainWindow : Window
             }
 
             _stageText = "Carregando interface...";
+            if (!CheckWebView2Runtime()) return;
             string userData = IOPath.Combine(root, "app-profile-wv2");
             // Prevent Windows 11 WebView2 occlusion / hybrid-GPU black screen stalls
             var envOpts = new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion --disable-gpu-vsync");
@@ -317,8 +321,17 @@ public partial class MainWindow : Window
                     Web.InvalidateVisual();
                 }
             };
-            Web.CoreWebView2.NavigationCompleted += (_, _) =>
+            Web.CoreWebView2.NavigationCompleted += (_, args) =>
             {
+                if (!args.IsSuccess)
+                {
+                    App.Log($"WebView2: navegacao falhou ({args.WebErrorStatus}) url={_appUrl}");
+                    // So a primeira carga vira tela de erro; depois disso o watchdog do servidor tenta de novo.
+                    if (!_webReady)
+                        ShowStartupError("A interface não carregou.", $"Erro de navegação: {args.WebErrorStatus}. Feche e abra o FrameForge de novo; se repetir, reinstale o WebView2 Runtime: {WebView2RepairUrl}");
+                    return;
+                }
+                _navWatchdog?.Stop();
                 _recoveryAttempts = 0;
                 _stageText = "Pronto";
                 _webReady = true;
@@ -329,15 +342,80 @@ public partial class MainWindow : Window
                     TriggerHandoff();
                 }
             };
+            // Sem NavigationCompleted em alguns segundos: tela de erro em vez de tela preta.
+            _navWatchdog = new DispatcherTimer { Interval = TimeSpan.FromSeconds(NavTimeoutSec) };
+            _navWatchdog.Tick += (_, _) =>
+            {
+                _navWatchdog?.Stop();
+                if (_webReady || _closing) return;
+                App.Log($"WebView2: navegacao nao completou em {NavTimeoutSec}s url={_appUrl}");
+                ShowStartupError("A interface não respondeu a tempo.", $"Feche e abra o FrameForge de novo; se repetir, reinstale o WebView2 Runtime: {WebView2RepairUrl}");
+            };
+            _navWatchdog.Start();
             Web.CoreWebView2.Navigate(_appUrl);
+        }
+        catch (WebView2RuntimeNotFoundException ex)
+        {
+            App.LogError("WebView2: runtime ausente", ex);
+            ShowStartupError("WebView2 Runtime não encontrado.", $"Instale o WebView2 Runtime da Microsoft e abra o FrameForge de novo: {WebView2RepairUrl}");
         }
         catch (Exception ex)
         {
-            StopSplashAnimation();
             App.LogError("MainWindow.OnLoaded", ex);
-            LoadingText.Text = "Falha ao iniciar o FrameForge.";
-            LoadingSub.Text = ex.Message;
+            ShowStartupError("Falha ao iniciar o FrameForge.", ex.Message);
         }
+    }
+
+    // Confere o WebView2Loader.dll e a versao do runtime antes de criar o ambiente.
+    private bool CheckWebView2Runtime()
+    {
+        string baseDir = AppContext.BaseDirectory;
+        string arch = RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.Arm64 => "win-arm64",
+            Architecture.X86 => "win-x86",
+            _ => "win-x64",
+        };
+        string[] loaderPaths =
+        {
+            IOPath.Combine(baseDir, "WebView2Loader.dll"),
+            IOPath.Combine(baseDir, "runtimes", arch, "native", "WebView2Loader.dll"),
+        };
+        string? loader = loaderPaths.FirstOrDefault(File.Exists);
+        if (loader == null)
+        {
+            App.Log($"WebView2: WebView2Loader.dll ausente em {string.Join(" | ", loaderPaths)}");
+            ShowStartupError("Arquivo WebView2Loader.dll ausente.", "A instalação do FrameForge está incompleta. Reinstale o FrameForge (FrameForge.exe --install) para copiar o WebView2Loader.dll junto do FrameForge.exe.");
+            return false;
+        }
+
+        string? version;
+        try { version = CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+        catch (Exception ex)
+        {
+            App.LogError("WebView2: runtime ausente", ex);
+            version = null;
+        }
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            ShowStartupError("WebView2 Runtime não encontrado.", $"Instale o WebView2 Runtime da Microsoft e abra o FrameForge de novo: {WebView2RepairUrl}");
+            return false;
+        }
+        App.Log($"WebView2: runtime {version} loader={loader}");
+        return true;
+    }
+
+    // Tela de erro clara no lugar do splash (nunca deixa a janela preta).
+    private void ShowStartupError(string title, string detail)
+    {
+        _navWatchdog?.Stop();
+        StopSplashAnimation();
+        LoadingOverlay.BeginAnimation(OpacityProperty, null);
+        LoadingOverlay.Opacity = 1;
+        LoadingOverlay.Visibility = Visibility.Visible;
+        App.Log($"tela de erro: {title} {detail}");
+        LoadingText.Text = title;
+        LoadingSub.Text = detail + "  Log: %LocalAppData%\\FrameForge\\.logs\\app-shell.log";
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -612,6 +690,7 @@ public partial class MainWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         _closing = true;
+        _navWatchdog?.Stop();
         _nativePerfTimer.Stop();
         try { if (_tray != null) { _tray.Visible = false; _tray.Dispose(); _tray = null; } } catch { }
         if (_hwndSource != null)
