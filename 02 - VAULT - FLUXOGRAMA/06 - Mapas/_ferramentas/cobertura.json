@@ -1,6 +1,6 @@
 {
  "projeto": "FRAMEFORGE",
- "commit": "62fe37c",
+ "commit": "dec09b1",
  "mapas": 2,
  "itens": 26,
  "cobertos": 26,
@@ -314,6 +314,7 @@
    "arquivo": "app-shell/MainWindow.xaml",
    "linha": 1,
    "mapas": [
+    "00 Feature journal",
     "01 Feature app shell"
    ],
    "feature": "app shell"

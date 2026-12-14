@@ -28,6 +28,10 @@ public partial class MainWindow : Window
     private string _appRoot = "";
     private string _appUrl = "";
     private bool _closing;
+    private bool _quitPending;
+    private bool _quitDone;
+    // Tempo maximo esperando uma otimizacao ou desfazer terminar antes de matar o node.
+    private static readonly TimeSpan QuitWaitLimit = TimeSpan.FromMinutes(20);
     private int _recoveryAttempts;
     private readonly FpsTracker _fps = new();
     private OverlayWindow? _hud;
@@ -81,6 +85,7 @@ public partial class MainWindow : Window
                 try { RegisterHotKey(_hwndSource.Handle, HotkeyBenchId, ModCtrlShift, VkR); } catch { }
             }
         };
+        Closing += OnClosing;
         Closed += OnClosed;
         AppDomain.CurrentDomain.ProcessExit += (_, _) => StopServer();
     }
@@ -607,6 +612,56 @@ public partial class MainWindow : Window
                 error = ex.Message
             })));
         }
+    }
+
+    // Fechar a janela pede POST /quit, como o launcher.ps1: com otimizacao ou desfazer em
+    // andamento o servidor so sai ao terminar. Matar a arvore so no fim do tempo limite.
+    private async void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_quitDone || _server is not { HasExited: false }) return;
+        e.Cancel = true;
+        if (_quitPending) return;
+        _quitPending = true;
+
+        bool accepted = false, waiting = false;
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            using var req = new HttpRequestMessage(HttpMethod.Post, _appUrl + "quit");
+            req.Headers.TryAddWithoutValidation("Origin", _appUrl.TrimEnd('/'));
+            req.Headers.TryAddWithoutValidation("X-FrameForge", "1");
+            using var r = await http.SendAsync(req);
+            if (r.IsSuccessStatusCode)
+            {
+                using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+                accepted = true;
+                waiting = doc.RootElement.TryGetProperty("waiting", out var w) && w.ValueKind == JsonValueKind.True;
+            }
+        }
+        catch { }
+
+        // Daqui em diante a saida do node e esperada: o Exited nao reinicia o servidor.
+        _closing = true;
+        TimeSpan limit = accepted ? TimeSpan.FromSeconds(5) : TimeSpan.Zero;
+        if (waiting)
+        {
+            var ans = System.Windows.MessageBox.Show(
+                "Uma otimização ou um desfazer está em andamento.\n\n" +
+                "Sim: esperar terminar e fechar sozinho (recomendado).\n" +
+                "Não: fechar agora, interrompendo a operação no meio.",
+                "Fechar o FrameForge", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.Yes);
+            limit = ans == MessageBoxResult.Yes ? QuitWaitLimit : TimeSpan.Zero;
+            if (ans == MessageBoxResult.Yes) Title = "FrameForge (fecha ao terminar a operação)";
+        }
+
+        var server = _server;
+        if (server != null && limit > TimeSpan.Zero)
+        {
+            using var cts = new CancellationTokenSource(limit);
+            try { await server.WaitForExitAsync(cts.Token); } catch { }
+        }
+        _quitDone = true;
+        Close();
     }
 
     private void OnClosed(object? sender, EventArgs e)
