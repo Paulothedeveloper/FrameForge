@@ -34,6 +34,8 @@ app-profile-wv2/
 app-dist/
 app-shell/bin/
 app-shell/obj/
+tests/app-shell/bin/
+tests/app-shell/obj/
 
 CLAUDE.md
 branding/concepts/
