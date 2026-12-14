@@ -509,16 +509,13 @@ public partial class MainWindow : Window
 
     private void RelaunchAsAdmin()
     {
-        if (AppInstaller.IsElevated()) return;
-        try
-        {
-            string exe = Environment.ProcessPath ?? AppInstaller.InstalledExe;
-            // So para o servidor depois do "Sim" no UAC: cancelar lancava excecao e deixava a janela sem motor.
-            Process.Start(new ProcessStartInfo(exe, "--relaunch") { UseShellExecute = true, Verb = "runas" });
-            StopServer();
-            Close();
-        }
-        catch { }
+        string exe = Environment.ProcessPath ?? AppInstaller.InstalledExe;
+        // So para o servidor depois do "Sim" no UAC: cancelar lancava excecao e deixava a janela sem motor.
+        ShellLifecycle.RelaunchAsAdmin(
+            AppInstaller.IsElevated(),
+            () => Process.Start(new ProcessStartInfo(exe, ShellLifecycle.RelaunchArg) { UseShellExecute = true, Verb = "runas" }),
+            StopServer,
+            Close);
     }
 
     private void SetupTray()
@@ -628,13 +625,7 @@ public partial class MainWindow : Window
 
     private void StopServer()
     {
-        try
-        {
-            if (_server is { HasExited: false })
-                _server.Kill(entireProcessTree: true);
-        }
-        catch { }
-        try { _server?.Dispose(); } catch { }
+        ShellLifecycle.StopServer(_server);
         _server = null;
     }
 

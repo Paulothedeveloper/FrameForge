@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Testes das regras da janela principal sem WPF: roda em Windows e Linux. Uso: dotnet run (pasta tests/shell) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FrameForgeApp.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\app-shell\ShellLifecycle.cs" Link="ShellLifecycle.cs" />
+  </ItemGroup>
+</Project>

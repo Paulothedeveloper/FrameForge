@@ -38,3 +38,5 @@ app-shell/obj/
 CLAUDE.md
 branding/concepts/
 docs/ui-validacao/
+tests/shell/bin/
+tests/shell/obj/
