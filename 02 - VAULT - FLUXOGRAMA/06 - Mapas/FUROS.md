@@ -32,7 +32,7 @@ Regra: furo é REGISTRADO aqui, nunca corrigido por quem mapeia. Cada furo tem p
 **Mapas:** [[00 Feature journal.canvas|00 Feature journal]] · [[01 Feature app shell.canvas|01 Feature app shell]]
 
 **Evidência:**
-- `app-shell/MainWindow.xaml.cs:634` (StopServer: Kill(entireProcessTree: true))
+- `app-shell/ShellLifecycle.cs:43` (StopServer: Kill(entireProcessTree: true))
 - `server.js:992` (/quit espera a execução em andamento com quitWhenIdle)
 - `launcher.ps1:77` (o lançador PowerShell chama /quit)
 
