@@ -125,11 +125,13 @@ O instalador nativo copia o executável para `%LOCALAPPDATA%\Programs\FrameForge
 
 ### Suítes de Teste Automatizadas (5 suítes)
 ```powershell
-node --test tests\model.test.js tests\server.test.js
+node --test tests\model.test.js tests\server.test.js tests\webview2.test.js
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\dryrun.test.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\journal.test.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\journal-security.test.ps1
 ```
+
+O runtime do WebView2 sai a cada 2 semanas. A cada release, leia as notas de versão e rode `node tests\webview2.test.js`: ele recusa flag de navegador removida pelo runtime (ex.: `msAbydosHandwritingAttr`, a partir da v159), só aceita as flags já conferidas e confirma que a página que o app abre carrega. Depois abra o FrameForge.exe e confira que não há tela preta.
 
 ---
 
