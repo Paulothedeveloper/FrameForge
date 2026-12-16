@@ -157,7 +157,7 @@
               </StackPanel>
 
               <TextBlock x:Name="LoadingText" Text="0%  ·  Iniciando motor local..." FontFamily="Consolas" FontSize="12" Foreground="#E8B931" HorizontalAlignment="Center" Margin="0,14,0,0"/>
-              <TextBlock x:Name="LoadingSub" Text="Lendo a máquina. Nada será alterado nesta etapa." FontFamily="Segoe UI" FontSize="12" Foreground="#9C9588" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="LoadingSub" Text="Lendo a máquina. Nada será alterado nesta etapa." FontFamily="Segoe UI" FontSize="12" Foreground="#9C9588" Margin="0,4,0,0" HorizontalAlignment="Center" MaxWidth="520" TextWrapping="Wrap" TextAlignment="Center"/>
             </StackPanel>
           </Grid>
         </Border>
