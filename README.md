@@ -132,6 +132,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\journal.test.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\journal-security.test.ps1
 ```
 
+O runtime do WebView2 sai a cada 2 semanas. A cada release, leia as notas de versão e rode `node tests\webview2.test.js`: ele recusa flag de navegador removida pelo runtime (ex.: `msAbydosHandwritingAttr`, a partir da v159), só aceita as flags já conferidas e confirma que a página que o app abre carrega. Depois abra o FrameForge.exe e confira que não há tela preta.
+
 ---
 
 ## Perguntas Frequentes (FAQ)

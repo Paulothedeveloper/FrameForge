@@ -84,7 +84,7 @@
 			"y": 320,
 			"width": 440,
 			"height": 170,
-			"text": "### tela: OverlayWindow\n`app-shell/OverlayWindow.xaml:1`\nHUD transparente de FPS, CPU e ping sobre o jogo. Aberta pelo MainWindow (atalho Ctrl+Shift+F ou botão) `app-shell/MainWindow.xaml.cs:376`.",
+			"text": "### tela: OverlayWindow\n`app-shell/OverlayWindow.xaml:1`\nHUD transparente de FPS, CPU e ping sobre o jogo. Aberta pelo MainWindow (atalho Ctrl+Shift+F ou botão) `app-shell/MainWindow.xaml.cs:381`.",
 			"color": "6"
 		},
 		{
@@ -94,7 +94,7 @@
 			"y": 750,
 			"width": 440,
 			"height": 170,
-			"text": "### Passos\n1. Acha a pasta com server.js `app-shell/MainWindow.xaml.cs:235`.\n2. Escolhe porta livre e roda node server.js `app-shell/MainWindow.xaml.cs:438`.\n3. Espera a página responder (60 x 200 ms) `app-shell/MainWindow.xaml.cs:282`.\n4. Navega o WebView2 para http://127.0.0.1:porta `app-shell/MainWindow.xaml.cs:332`."
+			"text": "### Passos\n1. Acha a pasta com server.js `app-shell/MainWindow.xaml.cs:240`.\n2. Escolhe porta livre e roda node server.js `app-shell/MainWindow.xaml.cs:443`.\n3. Espera a página responder (60 x 200 ms) `app-shell/MainWindow.xaml.cs:287`.\n4. Navega o WebView2 para http://127.0.0.1:porta `app-shell/MainWindow.xaml.cs:337`."
 		},
 		{
 			"id": "ae9e695209f04bab",

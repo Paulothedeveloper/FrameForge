@@ -343,7 +343,7 @@
 			"y": 3650,
 			"width": 440,
 			"height": 170,
-			"text": "### Furos desta feature\n[[FUROS]] F01: o app-shell mata o servidor sem chamar /quit, então quitWhenIdle `server.js:992` não protege a execução em andamento.",
+			"text": "### Furos desta feature\n[[FUROS]] F01 (resolvido): o app-shell agora chama /quit ao fechar, então quitWhenIdle `server.js:992` protege a execução em andamento.",
 			"color": "1"
 		},
 		{
