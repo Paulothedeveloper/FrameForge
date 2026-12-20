@@ -57,11 +57,7 @@ public partial class App : Application
         SessionEnding += (_, se) => Log($"sessao do Windows terminando: {se.ReasonSessionEnding}");
         _mutex = new Mutex(true, MutexName, out bool createdNew);
         // Reinicio como administrador: espera a instancia antiga sair em vez de desistir.
-        if (!createdNew && e.Args.Contains("--relaunch"))
-        {
-            try { createdNew = _mutex.WaitOne(8000); }
-            catch (AbandonedMutexException) { createdNew = true; }
-        }
+        createdNew = ShellLifecycle.AcquireInstance(createdNew, e.Args, () => _mutex.WaitOne(8000));
         if (!createdNew)
         {
             try
