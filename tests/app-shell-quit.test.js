@@ -17,7 +17,7 @@ async function check(name, fn) {
     catch (e) { fails++; console.log('FAIL  ' + name + ' -> ' + e.message); }
 }
 
-const src = fs.readFileSync(path.join(__dirname, '..', 'app-shell', 'MainWindow.xaml.cs'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '..', 'app-shell', 'MainWindow.xaml.cs'), 'utf8').replace(/\r\n/g, '\n');
 function body(name) {
     const i = src.indexOf(name + '(');
     assert.ok(i >= 0, name + ' nao existe');
