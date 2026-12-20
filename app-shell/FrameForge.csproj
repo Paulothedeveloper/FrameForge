@@ -17,4 +17,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
   </ItemGroup>
+  <!-- Portao: o build Release so sai se os cenarios da janela (UAC, instancia antiga, fechamento) passarem. -->
+  <Target Name="ShellLifecycleTests" BeforeTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)\..\tests\app-shell\ShellLifecycle.Tests.csproj&quot;" />
+  </Target>
 </Project>
