@@ -28,6 +28,10 @@ public partial class MainWindow : Window
     private string _appRoot = "";
     private string _appUrl = "";
     private bool _closing;
+    private bool _quitDone;
+    // F01: com otimizacao ou desfazer em andamento, quanto esperar antes de matar o motor.
+    private static readonly TimeSpan QuitWaitBusy = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan QuitWaitIdle = TimeSpan.FromSeconds(5);
     private int _recoveryAttempts;
     private readonly FpsTracker _fps = new();
     private OverlayWindow? _hud;
@@ -83,6 +87,7 @@ public partial class MainWindow : Window
                 try { RegisterHotKey(_hwndSource.Handle, HotkeyBenchId, ModCtrlShift, VkR); } catch { }
             }
         };
+        Closing += OnClosing;
         Closed += OnClosed;
         AppDomain.CurrentDomain.ProcessExit += (_, _) => StopServer();
     }
@@ -663,6 +668,58 @@ public partial class MainWindow : Window
                 error = ex.Message
             })));
         }
+    }
+
+    // F01: em vez de matar o node no meio de /optimize ou /undo, pede POST /quit (o
+    // servidor sai sozinho quando a execucao termina) e so depois do tempo limite
+    // o OnClosed -> StopServer mata a arvore.
+    private async void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_quitDone || _server is not { HasExited: false }) return;
+        e.Cancel = true;
+        if (_closing) return; // ja esperando o servidor sair
+        _closing = true;
+        bool waiting = await RequestServerQuit();
+        var limit = QuitWaitIdle;
+        if (waiting)
+        {
+            var ans = System.Windows.MessageBox.Show(
+                "Há uma otimização ou um desfazer em andamento. Fechar agora interrompe a execução no meio.\n\nSim: esperar terminar (o FrameForge fecha sozinho).\nNão: fechar agora mesmo assim.",
+                "FrameForge", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (ans == MessageBoxResult.Yes)
+            {
+                limit = QuitWaitBusy;
+                Hide();
+                try { _tray?.ShowBalloonTip(4000, "FrameForge", "O FrameForge fecha sozinho quando a execução terminar.", WinForms.ToolTipIcon.Info); } catch { }
+            }
+            else limit = TimeSpan.Zero;
+        }
+        await WaitServerExit(limit);
+        _quitDone = true;
+        Close();
+    }
+
+    // Devolve true se o servidor avisou que vai esperar uma execucao em andamento.
+    private async Task<bool> RequestServerQuit()
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+            using var req = new HttpRequestMessage(HttpMethod.Post, _appUrl + "quit");
+            req.Headers.Add("Origin", $"http://127.0.0.1:{_port}");
+            req.Headers.Add("X-FrameForge", "1");
+            using var r = await http.SendAsync(req);
+            using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+            return doc.RootElement.TryGetProperty("waiting", out var w) && w.ValueKind == JsonValueKind.True;
+        }
+        catch { return false; }
+    }
+
+    private async Task WaitServerExit(TimeSpan limit)
+    {
+        if (_server is not { HasExited: false } || limit <= TimeSpan.Zero) return;
+        using var cts = new CancellationTokenSource(limit);
+        try { await _server.WaitForExitAsync(cts.Token); } catch { }
     }
 
     private void OnClosed(object? sender, EventArgs e)
