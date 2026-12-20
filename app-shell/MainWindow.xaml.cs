@@ -52,6 +52,7 @@ public partial class MainWindow : Window
     private const int SegCount = 24;
     private const int SparkCount = 16;
     private const double MinIntroSec = 1.45;
+    private const int FirstLoadTimeoutSec = 20;
     private readonly System.Windows.Shapes.Path[] _segs = new System.Windows.Shapes.Path[SegCount];
     private readonly Line[] _sparks = new Line[SparkCount];
     private readonly double[] _sparkAngles = new double[SparkCount];
@@ -60,6 +61,7 @@ public partial class MainWindow : Window
     private bool _animActive;
     private bool _webReady;
     private bool _handoffStarted;
+    private bool _errorShown;
     private string _stageText = "Iniciando motor local...";
 
     private static readonly SolidColorBrush BrushOff = new(Color.FromRgb(0x26, 0x23, 0x1F));
@@ -269,9 +271,7 @@ public partial class MainWindow : Window
             string serverJs = IOPath.Combine(root, "server.js");
             if (!File.Exists(serverJs))
             {
-                StopSplashAnimation();
-                LoadingText.Text = "server.js não encontrado.";
-                LoadingSub.Text = root;
+                ShowStartupError("server.js não encontrado.", root, $"server.js ausente em {root}");
                 return;
             }
 
@@ -297,13 +297,28 @@ public partial class MainWindow : Window
 
             if (!ready)
             {
-                StopSplashAnimation();
-                LoadingText.Text = "O motor local não respondeu.";
-                LoadingSub.Text = "Verifique se o Node.js está instalado.";
+                ShowStartupError("O motor local não respondeu.", "Verifique se o Node.js está instalado.", $"node server.js não respondeu em {_appUrl}");
                 return;
             }
 
             _stageText = "Carregando interface...";
+            // Sem loader ou sem runtime o WebView2 fica preto: explica e diz como reparar.
+            string? loaderProblem = WebViewPreflight.LoaderProblem(AppContext.BaseDirectory, WebViewPreflight.CurrentRid());
+            if (loaderProblem != null)
+            {
+                ShowStartupError("Arquivo do WebView2 faltando.", "Reinstale o FrameForge para recolocar o WebView2Loader.dll ao lado do FrameForge.exe.", loaderProblem);
+                return;
+            }
+            string? wvVersion = null;
+            try { wvVersion = CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+            catch (Exception ex) { App.LogError("WebView2.GetAvailableBrowserVersionString", ex); }
+            string? runtimeProblem = WebViewPreflight.RuntimeProblem(wvVersion);
+            if (runtimeProblem != null)
+            {
+                ShowStartupError("Microsoft WebView2 não encontrado.", $"Instale o WebView2 Runtime (Evergreen) em {WebViewPreflight.RuntimeDownloadUrl} e abra o FrameForge de novo.", runtimeProblem);
+                return;
+            }
+            App.Log($"WebView2 runtime {wvVersion}");
             string userData = IOPath.Combine(root, "app-profile-wv2");
             // Prevent Windows 11 WebView2 occlusion / hybrid-GPU black screen stalls
             var envOpts = new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion --disable-gpu-vsync");
@@ -316,15 +331,27 @@ public partial class MainWindow : Window
             Web.CoreWebView2.ProcessFailed += OnWebProcessFailed;
             StateChanged += (_, _) =>
             {
-                if (WindowState != WindowState.Minimized)
+                if (WindowState != WindowState.Minimized && !_errorShown)
                 {
                     Web.Visibility = Visibility.Visible;
                     Web.InvalidateVisual();
                 }
             };
-            Web.CoreWebView2.NavigationCompleted += (_, _) =>
+            Web.CoreWebView2.NavigationCompleted += (_, ne) =>
             {
+                if (!ne.IsSuccess)
+                {
+                    App.Log($"WebView2 navegação falhou: {ne.WebErrorStatus} ({_appUrl})");
+                    // Cancelada = outra navegação (recuperação) tomou o lugar; espera a próxima.
+                    if (ne.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+                    if (!_webReady)
+                    {
+                        ShowStartupError("A interface não carregou.", "Feche e abra o FrameForge. Se repetir, reinstale o WebView2 Runtime.", $"navegação inicial falhou: {ne.WebErrorStatus}");
+                        return;
+                    }
+                }
                 _recoveryAttempts = 0;
+                if (_errorShown) { _errorShown = false; Web.Visibility = Visibility.Visible; }
                 _stageText = "Pronto";
                 _webReady = true;
                 if (!_nativePerfTimer.IsEnabled) _nativePerfTimer.Start();
@@ -335,14 +362,37 @@ public partial class MainWindow : Window
                 }
             };
             Web.CoreWebView2.Navigate(_appUrl);
+            _ = WatchFirstLoadAsync();
         }
         catch (Exception ex)
         {
-            StopSplashAnimation();
             App.LogError("MainWindow.OnLoaded", ex);
-            LoadingText.Text = "Falha ao iniciar o FrameForge.";
-            LoadingSub.Text = ex.Message;
+            ShowStartupError("Falha ao iniciar o FrameForge.", ex.Message, "exceção em OnLoaded (detalhe acima)");
         }
+    }
+
+    private async Task WatchFirstLoadAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(FirstLoadTimeoutSec));
+        if (_webReady || _closing || _errorShown) return;
+        ShowStartupError("A interface não carregou.", "Feche e abra o FrameForge. Se repetir, reinstale o WebView2 Runtime.", $"navegação não completou em {FirstLoadTimeoutSec}s ({_appUrl})");
+    }
+
+    // Tela de erro no lugar da tela preta: motivo no log e passo de reparo na janela.
+    private void ShowStartupError(string title, string repair, string reason)
+    {
+        App.Log($"tela de erro: {title} motivo: {reason}");
+        StopSplashAnimation();
+        _errorShown = true;
+        _handoffStarted = false;
+        // O WebView2 é uma janela nativa por cima do WPF: escondido, a tela de erro aparece.
+        Web.Visibility = Visibility.Collapsed;
+        LoadingOverlay.BeginAnimation(OpacityProperty, null);
+        LoadingOverlay.Opacity = 1;
+        LoadingOverlay.Visibility = Visibility.Visible;
+        StatusHint.Text = "  ·  Erro ao iniciar";
+        LoadingText.Text = title;
+        LoadingSub.Text = repair + " Detalhes em %LOCALAPPDATA%\\FrameForge\\.logs\\app-shell.log";
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -475,7 +525,13 @@ public partial class MainWindow : Window
     private void OnWebProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
         App.LogError($"WebView2.ProcessFailed ({e.ProcessFailedKind})", new Exception(e.Reason.ToString()));
-        if (_closing || _recoveryAttempts >= 4) return;
+        if (_closing) return;
+        // Navegador do WebView2 morto (ex.: taskkill de fora) ou recuperação esgotada: sem isso fica preto.
+        if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited || _recoveryAttempts >= 4)
+        {
+            Dispatcher.BeginInvoke(() => ShowStartupError("A interface do FrameForge parou.", "Feche e abra o FrameForge.", $"ProcessFailed {e.ProcessFailedKind}, tentativas {_recoveryAttempts}"));
+            return;
+        }
         _recoveryAttempts++;
         Dispatcher.BeginInvoke(async () =>
         {
