@@ -10,13 +10,14 @@
 *Mede o hardware antes de mexer, simula antes de aplicar e desfaz qualquer mudança em 1 clique pelo diário local.*
 
 <p>
-  <a href="https://github.com/Paulothedeveloper/FrameForge/releases"><img src="https://img.shields.io/badge/release-v3.1.0-E8B931?style=for-the-badge" alt="Release v3.1.0"/></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/release-v3.1.0-E8B931?style=for-the-badge" alt="Release v3.1.0"/></a>
   <img src="https://img.shields.io/badge/Windows-7%20%7C%2010%20%7C%2011-1C1A17?style=for-the-badge&logo=windows&logoColor=ECE6DA" alt="Windows 7/10/11"/>
   <img src="https://img.shields.io/badge/Node.js%20%2B%20PowerShell%20%2B%20WPF-6BD18F?style=for-the-badge" alt="Stack"/>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge" alt="MIT License"/></a>
 </p>
 
 <p>
+  <a href="https://paulocodex.com/frameforge">Página do produto</a> ·
   <a href="#-interface-real-forge-ui-v2">Interface</a> ·
   <a href="#-filosofia-mede-antes-de-mexer">Filosofia</a> ·
   <a href="#-recursos-completos">Recursos</a> ·
